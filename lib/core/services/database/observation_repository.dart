@@ -1,0 +1,25 @@
+import 'app_database.dart';
+
+class NewObservationInput {
+  const NewObservationInput({
+    required this.userId,
+    required this.title,
+    required this.body,
+    required this.cropType,
+    this.lat,
+    this.lng,
+  });
+
+  final String userId;
+  final String title;
+  final String body;
+  final String cropType;
+  final double? lat;
+  final double? lng;
+}
+
+abstract class ObservationRepository {
+  Future<Observation> createObservation(NewObservationInput input);
+  Stream<List<Observation>> watchObservationsForUser(String userId);
+  Future<List<Observation>> getObservationsForUser(String userId);
+}

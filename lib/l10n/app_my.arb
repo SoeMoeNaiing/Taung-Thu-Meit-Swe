@@ -1,0 +1,14 @@
+{
+  "@@locale": "my",
+  "appTitle": "တောင်သူမိတ်ဆွေ",
+  "languageToggle": "ဘာသာစကားပြောင်းရန်",
+  "openObservations": "စိုက်ခင်းမှတ်တမ်းများ",
+  "observationsTitle": "စိုက်ခင်းမှတ်တမ်းများ",
+  "observationTitleHint": "မှတ်တမ်းခေါင်းစဉ်",
+  "observationBodyHint": "စိုက်ခင်းအခြေအနေ မှတ်စု",
+  "cropTypeHint": "သီးနှံအမျိုးအစား (ဥပမာ - စပါး)",
+  "saveObservation": "မှတ်တမ်းသိမ်းရန်",
+  "noObservationsYet": "မှတ်တမ်းမရှိသေးပါ။",
+  "validationRequired": "ခေါင်းစဉ်၊ သီးနှံအမျိုးအစားနှင့် မှတ်စုကို ဖြည့်စွက်ပါ။",
+  "featureDisabled": "ဤလုပ်ဆောင်ချက်ကို လောလောဆယ် ပိတ်ထားပါသည်။"
+}

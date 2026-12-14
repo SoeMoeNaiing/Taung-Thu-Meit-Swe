@@ -1,0 +1,47 @@
+{
+  "@@locale": "en",
+  "appTitle": "Taung Thu Meit Swe",
+  "@appTitle": {
+    "description": "Application title"
+  },
+  "languageToggle": "Switch language",
+  "@languageToggle": {
+    "description": "Label for locale switcher"
+  },
+  "openObservations": "Field observations",
+  "@openObservations": {
+    "description": "Button label to open field observations"
+  },
+  "observationsTitle": "Field observations",
+  "@observationsTitle": {
+    "description": "Observations screen title"
+  },
+  "observationTitleHint": "Observation title",
+  "@observationTitleHint": {
+    "description": "Hint for observation title field"
+  },
+  "observationBodyHint": "Notes from the field",
+  "@observationBodyHint": {
+    "description": "Hint for observation notes field"
+  },
+  "cropTypeHint": "Crop type (e.g. paddy)",
+  "@cropTypeHint": {
+    "description": "Hint for crop type field"
+  },
+  "saveObservation": "Save observation",
+  "@saveObservation": {
+    "description": "Button label to save an observation"
+  },
+  "noObservationsYet": "No observations saved yet.",
+  "@noObservationsYet": {
+    "description": "Empty state text when user has no observations"
+  },
+  "validationRequired": "Please fill in title, crop type, and notes.",
+  "@validationRequired": {
+    "description": "Validation error when required observation fields are blank"
+  },
+  "featureDisabled": "This feature is currently disabled.",
+  "@featureDisabled": {
+    "description": "Shown when feature flag is off"
+  }
+}
