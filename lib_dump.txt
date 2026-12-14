@@ -1,0 +1,4776 @@
+# File tree: lib/
+```
+lib
+├── app.dart
+├── core
+│   ├── flags
+│   │   └── feature_flags.dart
+│   ├── i18n
+│   │   └── locale_controller.dart
+│   ├── models
+│   │   └── weather_snapshot.dart
+│   ├── routing
+│   │   └── app_router.dart
+│   ├── services
+│   │   ├── ai
+│   │   │   └── disease_detector.dart
+│   │   ├── auth
+│   │   │   ├── anonymous_auth.dart
+│   │   │   └── session_provider.dart
+│   │   ├── database
+│   │   │   ├── app_database.dart
+│   │   │   ├── database_providers.dart
+│   │   │   ├── drift_observation_repository.dart
+│   │   │   └── observation_repository.dart
+│   │   ├── location
+│   │   │   ├── device_location_service.dart
+│   │   │   ├── location_provider.dart
+│   │   │   └── myanmar_locations.dart
+│   │   ├── recovery
+│   │   │   ├── recovery_code_provider.dart
+│   │   │   └── recovery_code_service.dart
+│   │   ├── shops
+│   │   │   └── agro_shop_catalog.dart
+│   │   ├── storage
+│   │   ├── sync
+│   │   │   ├── appwrite_observation_sync_service.dart
+│   │   │   ├── observation_sync_service.dart
+│   │   │   └── sync_provider.dart
+│   │   ├── voice
+│   │   │   ├── speech_to_text_service.dart
+│   │   │   └── text_to_speech_service.dart
+│   │   └── weather
+│   │       ├── cache_weather_service.dart
+│   │       ├── open_meteo_weather_service.dart
+│   │       ├── weather_provider.dart
+│   │       └── weather_service.dart
+│   ├── theme
+│   │   └── app_theme.dart
+│   ├── utils
+│   └── widgets
+├── features
+│   ├── disease_scan
+│   ├── home
+│   │   ├── home_screen.dart
+│   │   └── widgets
+│   ├── observations
+│   │   ├── observations_controller.dart
+│   │   └── observations_screen.dart
+│   ├── settings
+│   ├── voice_assistant
+│   └── weather
+├── l10n
+│   ├── app_en.arb
+│   ├── app_localizations.dart
+│   ├── app_localizations_en.dart
+│   ├── app_localizations_my.dart
+│   └── app_my.arb
+└── main.dart
+
+29 directories, 37 files
+```
+
+## `lib/app.dart`
+```dart
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:taung_thu_meit_swe/l10n/app_localizations.dart';
+
+import 'core/i18n/locale_controller.dart';
+import 'core/routing/app_router.dart';
+import 'core/theme/app_theme.dart';
+
+class TaungThuMeitSweApp extends ConsumerWidget {
+  const TaungThuMeitSweApp({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final locale = ref.watch(localeControllerProvider);
+    final router = ref.watch(appRouterProvider);
+
+    return MaterialApp.router(
+      onGenerateTitle: (context) => AppLocalizations.of(context)!.appTitle,
+      locale: locale,
+      supportedLocales: AppLocalizations.supportedLocales,
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      theme: AppTheme.light(languageCode: locale.languageCode),
+      routerConfig: router,
+    );
+  }
+}
+
+```
+
+## `lib/core/flags/feature_flags.dart`
+```dart
+class FeatureFlags {
+  static const bool observations = true; // Iteration 1
+  static const bool offlineSync = false; // Iteration 2
+  static const bool recoveryCode = false; // Iteration 2
+  static const bool realWeather = false; // Iteration 3
+  static const bool voiceAssistant = false; // Iteration 4
+  static const bool diseaseDetector = false; // Iteration 5
+  static const bool realSTT = false; // Iteration 6
+  static const bool realTTS = false; // Iteration 6
+}
+
+```
+
+## `lib/core/i18n/locale_controller.dart`
+```dart
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+class LocaleController extends StateNotifier<Locale> {
+  LocaleController(this._prefs) : super(_loadInitialLocale(_prefs));
+
+  static const String _prefKey = 'app_locale_code';
+  final SharedPreferences _prefs;
+
+  static Locale _loadInitialLocale(SharedPreferences prefs) {
+    final saved = prefs.getString(_prefKey);
+    if (saved == 'en' || saved == 'my') {
+      return Locale(saved!);
+    }
+    return const Locale('my');
+  }
+
+  Future<void> toggleLocale() async {
+    final nextCode = state.languageCode == 'my' ? 'en' : 'my';
+    await setLocale(Locale(nextCode));
+  }
+
+  Future<void> setLocale(Locale locale) async {
+    if (locale.languageCode != 'my' && locale.languageCode != 'en') {
+      return;
+    }
+    await _prefs.setString(_prefKey, locale.languageCode);
+    state = locale;
+  }
+}
+
+final sharedPreferencesProvider = Provider<SharedPreferences>((ref) {
+  throw UnimplementedError(
+    'SharedPreferences must be overridden in ProviderScope',
+  );
+});
+
+final localeControllerProvider =
+    StateNotifierProvider<LocaleController, Locale>((ref) {
+      final prefs = ref.watch(sharedPreferencesProvider);
+      return LocaleController(prefs);
+    });
+
+```
+
+## `lib/core/models/weather_snapshot.dart`
+```dart
+import 'dart:convert';
+
+class WeatherSnapshot {
+  const WeatherSnapshot({
+    required this.temperatureCelsius,
+    required this.weatherCode,
+    required this.fetchedAt,
+    this.isFromCache = false,
+  });
+
+  final double temperatureCelsius;
+  final int weatherCode;
+  final DateTime fetchedAt;
+  final bool isFromCache;
+
+  WeatherSnapshot copyWith({
+    double? temperatureCelsius,
+    int? weatherCode,
+    DateTime? fetchedAt,
+    bool? isFromCache,
+  }) {
+    return WeatherSnapshot(
+      temperatureCelsius: temperatureCelsius ?? this.temperatureCelsius,
+      weatherCode: weatherCode ?? this.weatherCode,
+      fetchedAt: fetchedAt ?? this.fetchedAt,
+      isFromCache: isFromCache ?? this.isFromCache,
+    );
+  }
+
+  factory WeatherSnapshot.fromOpenMeteo(Map<String, dynamic> json) {
+    final current = (json['current'] as Map<String, dynamic>? ?? const {});
+    final temp = (current['temperature_2m'] as num?)?.toDouble() ?? 0.0;
+    final code = (current['weather_code'] as num?)?.toInt() ?? 0;
+    return WeatherSnapshot(
+      temperatureCelsius: temp,
+      weatherCode: code,
+      fetchedAt: DateTime.now().toUtc(),
+      isFromCache: false,
+    );
+  }
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    'temperatureCelsius': temperatureCelsius,
+    'weatherCode': weatherCode,
+    'fetchedAt': fetchedAt.toIso8601String(),
+  };
+
+  factory WeatherSnapshot.fromJson(
+    Map<String, dynamic> json, {
+    bool isFromCache = true,
+  }) {
+    return WeatherSnapshot(
+      temperatureCelsius:
+          (json['temperatureCelsius'] as num?)?.toDouble() ?? 0.0,
+      weatherCode: (json['weatherCode'] as num?)?.toInt() ?? 0,
+      fetchedAt:
+          DateTime.tryParse(json['fetchedAt'] as String? ?? '')?.toUtc() ??
+          DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
+      isFromCache: isFromCache,
+    );
+  }
+
+  String encode() => jsonEncode(toJson());
+
+  static WeatherSnapshot? tryDecode(String? raw, {bool isFromCache = true}) {
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is Map<String, dynamic>) {
+        return WeatherSnapshot.fromJson(decoded, isFromCache: isFromCache);
+      }
+      return null;
+    } catch (_) {
+      return null;
+    }
+  }
+}
+
+```
+
+## `lib/core/routing/app_router.dart`
+```dart
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../features/home/home_screen.dart';
+import '../../features/observations/observations_screen.dart';
+
+final appRouterProvider = Provider<GoRouter>((ref) {
+  return GoRouter(
+    initialLocation: '/',
+    routes: [
+      GoRoute(
+        path: '/',
+        name: 'home',
+        builder: (context, state) => const HomeScreen(),
+      ),
+      GoRoute(
+        path: '/observations',
+        name: 'observations',
+        builder: (context, state) => const ObservationsScreen(),
+      ),
+    ],
+  );
+});
+
+```
+
+## `lib/core/services/ai/disease_detector.dart`
+```dart
+class DiseaseResult {
+  const DiseaseResult({
+    required this.label,
+    required this.confidence,
+    required this.adviceKey,
+  });
+
+  final String label;
+  final double confidence;
+  final String adviceKey;
+}
+
+abstract class DiseaseDetector {
+  Future<DiseaseResult> detect(String imagePath);
+}
+
+class FakeDiseaseDetector implements DiseaseDetector {
+  @override
+  Future<DiseaseResult> detect(String imagePath) async {
+    return const DiseaseResult(
+      label: 'healthy_leaf_sample',
+      confidence: 0.87,
+      adviceKey: 'diseaseSampleHealthy',
+    );
+  }
+}
+
+```
+
+## `lib/core/services/auth/anonymous_auth.dart`
+```dart
+import 'package:appwrite/appwrite.dart';
+import 'package:logger/logger.dart';
+
+class AnonymousAuth {
+  AnonymousAuth({Client? client, Logger? logger})
+    : _logger = logger ?? Logger(),
+      _client =
+          client ?? Client().setEndpoint(_endpoint).setProject(_projectId);
+
+  static const String _endpoint = String.fromEnvironment(
+    'APPWRITE_ENDPOINT',
+    defaultValue: 'https://sgp.cloud.appwrite.io/v1',
+  );
+
+  static const String _projectId = String.fromEnvironment(
+    'APPWRITE_PROJECT_ID',
+    defaultValue: '6b1fa9d600081c5223b0',
+  );
+
+  final Client _client;
+  final Logger _logger;
+
+  Future<String?> ensureSession() async {
+    final account = Account(_client);
+    try {
+      final session = await account.getSession(sessionId: 'current');
+      return session.userId;
+    } catch (_) {
+      try {
+        final created = await account.createAnonymousSession();
+        return created.userId;
+      } catch (e, stack) {
+        _logger.w(
+          'Anonymous session unavailable (offline or error)',
+          error: e,
+          stackTrace: stack,
+        );
+        return null;
+      }
+    }
+  }
+}
+
+```
+
+## `lib/core/services/auth/session_provider.dart`
+```dart
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+const String kFallbackGuestUserId = 'local-guest';
+
+class CurrentUserIdNotifier extends Notifier<String> {
+  @override
+  String build() => kFallbackGuestUserId;
+
+  void setUserId(String userId) {
+    if (userId.isNotEmpty) {
+      state = userId;
+    }
+  }
+}
+
+final currentUserIdProvider = NotifierProvider<CurrentUserIdNotifier, String>(
+  CurrentUserIdNotifier.new,
+);
+
+```
+
+## `lib/core/services/database/app_database.dart`
+```dart
+import 'dart:io';
+
+import 'package:drift/drift.dart';
+import 'package:drift/native.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+
+part 'app_database.g.dart';
+
+class Observations extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get remoteId => text().nullable()();
+  TextColumn get userId => text()();
+  TextColumn get title => text()();
+  TextColumn get body => text()();
+  TextColumn get cropType => text()();
+  RealColumn get lat => real().nullable()();
+  RealColumn get lng => real().nullable()();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get updatedAt => dateTime()();
+  BoolColumn get synced => boolean().withDefault(const Constant(false))();
+}
+
+@DriftDatabase(tables: [Observations])
+class AppDatabase extends _$AppDatabase {
+  AppDatabase([QueryExecutor? executor]) : super(executor ?? _openConnection());
+
+  @override
+  int get schemaVersion => 1;
+}
+
+LazyDatabase _openConnection() {
+  return LazyDatabase(() async {
+    final dir = await getApplicationDocumentsDirectory();
+    final file = File(p.join(dir.path, 'taung_thu_meit_swe.sqlite'));
+    return NativeDatabase.createInBackground(file);
+  });
+}
+
+```
+
+## `lib/core/services/database/database_providers.dart`
+```dart
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'app_database.dart';
+import 'drift_observation_repository.dart';
+import 'observation_repository.dart';
+
+final appDatabaseProvider = Provider<AppDatabase>((ref) {
+  final db = AppDatabase();
+  ref.onDispose(db.close);
+  return db;
+});
+
+final observationRepositoryProvider = Provider<ObservationRepository>((ref) {
+  final db = ref.watch(appDatabaseProvider);
+  return DriftObservationRepository(db);
+});
+
+```
+
+## `lib/core/services/database/drift_observation_repository.dart`
+```dart
+import 'package:drift/drift.dart';
+
+import 'app_database.dart';
+import 'observation_repository.dart';
+
+class DriftObservationRepository implements ObservationRepository {
+  DriftObservationRepository(this._db);
+
+  final AppDatabase _db;
+
+  @override
+  Future<Observation> createObservation(NewObservationInput input) async {
+    final now = DateTime.now().toUtc();
+    final companion = ObservationsCompanion.insert(
+      userId: input.userId,
+      title: input.title,
+      body: input.body,
+      cropType: input.cropType,
+      lat: Value(input.lat),
+      lng: Value(input.lng),
+      createdAt: now,
+      updatedAt: now,
+      synced: const Value(false),
+    );
+    final id = await _db.into(_db.observations).insert(companion);
+    return (_db.select(
+      _db.observations,
+    )..where((tbl) => tbl.id.equals(id))).getSingle();
+  }
+
+  @override
+  Stream<List<Observation>> watchObservationsForUser(String userId) {
+    return (_db.select(_db.observations)
+          ..where((tbl) => tbl.userId.equals(userId))
+          ..orderBy([
+            (tbl) => OrderingTerm.desc(tbl.createdAt),
+            (tbl) => OrderingTerm.desc(tbl.id),
+          ]))
+        .watch();
+  }
+
+  @override
+  Future<List<Observation>> getObservationsForUser(String userId) {
+    return (_db.select(_db.observations)
+          ..where((tbl) => tbl.userId.equals(userId))
+          ..orderBy([
+            (tbl) => OrderingTerm.desc(tbl.createdAt),
+            (tbl) => OrderingTerm.desc(tbl.id),
+          ]))
+        .get();
+  }
+
+  @override
+  Future<List<Observation>> getUnsyncedObservationsForUser(String userId) {
+    return (_db.select(_db.observations)
+          ..where((tbl) => tbl.userId.equals(userId) & tbl.synced.equals(false))
+          ..orderBy([(tbl) => OrderingTerm.asc(tbl.id)]))
+        .get();
+  }
+
+  @override
+  Future<void> markObservationSynced({
+    required int localId,
+    required String remoteId,
+  }) async {
+    await (_db.update(
+      _db.observations,
+    )..where((tbl) => tbl.id.equals(localId))).write(
+      ObservationsCompanion(
+        remoteId: Value(remoteId),
+        synced: const Value(true),
+        updatedAt: Value(DateTime.now().toUtc()),
+      ),
+    );
+  }
+}
+
+```
+
+## `lib/core/services/database/observation_repository.dart`
+```dart
+import 'app_database.dart';
+
+class NewObservationInput {
+  const NewObservationInput({
+    required this.userId,
+    required this.title,
+    required this.body,
+    required this.cropType,
+    this.lat,
+    this.lng,
+  });
+
+  final String userId;
+  final String title;
+  final String body;
+  final String cropType;
+  final double? lat;
+  final double? lng;
+}
+
+abstract class ObservationRepository {
+  Future<Observation> createObservation(NewObservationInput input);
+  Stream<List<Observation>> watchObservationsForUser(String userId);
+  Future<List<Observation>> getObservationsForUser(String userId);
+  Future<List<Observation>> getUnsyncedObservationsForUser(String userId);
+  Future<void> markObservationSynced({
+    required int localId,
+    required String remoteId,
+  });
+}
+
+```
+
+## `lib/core/services/location/device_location_service.dart`
+```dart
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:geolocator/geolocator.dart';
+
+class DeviceCoordinates {
+  const DeviceCoordinates({required this.lat, required this.lng});
+
+  final double lat;
+  final double lng;
+}
+
+abstract class DeviceLocationService {
+  Future<DeviceCoordinates?> resolveCurrentPosition();
+}
+
+class GeolocatorDeviceLocationService implements DeviceLocationService {
+  @override
+  Future<DeviceCoordinates?> resolveCurrentPosition() async {
+    final serviceEnabled = await Geolocator.isLocationServiceEnabled();
+    if (!serviceEnabled) return null;
+
+    var permission = await Geolocator.checkPermission();
+    if (permission == LocationPermission.denied) {
+      permission = await Geolocator.requestPermission();
+    }
+    if (permission == LocationPermission.denied ||
+        permission == LocationPermission.deniedForever) {
+      return null;
+    }
+
+    try {
+      final pos = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.low,
+          timeLimit: Duration(seconds: 8),
+        ),
+      );
+      return DeviceCoordinates(lat: pos.latitude, lng: pos.longitude);
+    } catch (_) {
+      final lastKnown = await Geolocator.getLastKnownPosition();
+      if (lastKnown != null) {
+        return DeviceCoordinates(
+          lat: lastKnown.latitude,
+          lng: lastKnown.longitude,
+        );
+      }
+      return null;
+    }
+  }
+}
+
+final deviceLocationServiceProvider = Provider<DeviceLocationService>(
+  (ref) => GeolocatorDeviceLocationService(),
+);
+
+```
+
+## `lib/core/services/location/location_provider.dart`
+```dart
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../i18n/locale_controller.dart';
+import 'myanmar_locations.dart';
+
+const String _kOnboardingDoneKey = 'farm_location_onboarding_done_v1';
+const String _kRegionIdKey = 'farm_location_region_id_v1';
+const String _kTownIdKey = 'farm_location_town_id_v1';
+const String _kLatKey = 'farm_location_lat_v1';
+const String _kLngKey = 'farm_location_lng_v1';
+const String _kIsGpsKey = 'farm_location_is_gps_v1';
+
+class FarmLocationState {
+  const FarmLocationState({
+    required this.location,
+    required this.hasCompletedOnboarding,
+  });
+
+  final FarmLocation location;
+  final bool hasCompletedOnboarding;
+
+  FarmLocationState copyWith({
+    FarmLocation? location,
+    bool? hasCompletedOnboarding,
+  }) {
+    return FarmLocationState(
+      location: location ?? this.location,
+      hasCompletedOnboarding:
+          hasCompletedOnboarding ?? this.hasCompletedOnboarding,
+    );
+  }
+}
+
+class FarmLocationController extends Notifier<FarmLocationState> {
+  @override
+  FarmLocationState build() {
+    final prefs = ref.watch(sharedPreferencesProvider);
+    final done = prefs.getBool(_kOnboardingDoneKey) ?? false;
+    final regionId = prefs.getString(_kRegionIdKey);
+    final townId = prefs.getString(_kTownIdKey);
+    final isGps = prefs.getBool(_kIsGpsKey) ?? false;
+
+    final region = regionById(regionId);
+    final town = townById(region, townId);
+
+    final lat = prefs.getDouble(_kLatKey) ?? town.lat;
+    final lng = prefs.getDouble(_kLngKey) ?? town.lng;
+
+    return FarmLocationState(
+      location: FarmLocation(
+        lat: lat,
+        lng: lng,
+        isGps: isGps,
+        regionId: isGps ? null : region.id,
+        townId: isGps ? null : town.id,
+      ),
+      hasCompletedOnboarding: done,
+    );
+  }
+
+  Future<void> selectRegionAndTown({
+    required String regionId,
+    required String townId,
+  }) async {
+    final prefs = ref.read(sharedPreferencesProvider);
+    final region = regionById(regionId);
+    final town = townById(region, townId);
+
+    await prefs.setString(_kRegionIdKey, region.id);
+    await prefs.setString(_kTownIdKey, town.id);
+    await prefs.setDouble(_kLatKey, town.lat);
+    await prefs.setDouble(_kLngKey, town.lng);
+    await prefs.setBool(_kIsGpsKey, false);
+    await prefs.setBool(_kOnboardingDoneKey, true);
+
+    state = FarmLocationState(
+      location: FarmLocation(
+        lat: town.lat,
+        lng: town.lng,
+        isGps: false,
+        regionId: region.id,
+        townId: town.id,
+      ),
+      hasCompletedOnboarding: true,
+    );
+  }
+
+  Future<void> useGpsCoordinates({
+    required double lat,
+    required double lng,
+  }) async {
+    final prefs = ref.read(sharedPreferencesProvider);
+    await prefs.setDouble(_kLatKey, lat);
+    await prefs.setDouble(_kLngKey, lng);
+    await prefs.setBool(_kIsGpsKey, true);
+    await prefs.setBool(_kOnboardingDoneKey, true);
+
+    state = FarmLocationState(
+      location: FarmLocation(lat: lat, lng: lng, isGps: true),
+      hasCompletedOnboarding: true,
+    );
+  }
+
+  Future<void> markOnboardingCompleteWithoutChange() async {
+    final prefs = ref.read(sharedPreferencesProvider);
+    await prefs.setBool(_kOnboardingDoneKey, true);
+    state = state.copyWith(hasCompletedOnboarding: true);
+  }
+
+  Future<void> reopenSetup() async {
+    final prefs = ref.read(sharedPreferencesProvider);
+    await prefs.setBool(_kOnboardingDoneKey, false);
+    state = state.copyWith(hasCompletedOnboarding: false);
+  }
+}
+
+final farmLocationControllerProvider =
+    NotifierProvider<FarmLocationController, FarmLocationState>(
+      FarmLocationController.new,
+    );
+
+```
+
+## `lib/core/services/location/myanmar_locations.dart`
+```dart
+class TownOption {
+  const TownOption({
+    required this.id,
+    required this.nameEn,
+    required this.nameMy,
+    required this.lat,
+    required this.lng,
+  });
+
+  final String id;
+  final String nameEn;
+  final String nameMy;
+  final double lat;
+  final double lng;
+}
+
+class RegionOption {
+  const RegionOption({
+    required this.id,
+    required this.nameEn,
+    required this.nameMy,
+    required this.towns,
+  });
+
+  final String id;
+  final String nameEn;
+  final String nameMy;
+  final List<TownOption> towns;
+}
+
+class FarmLocation {
+  const FarmLocation({
+    required this.lat,
+    required this.lng,
+    required this.isGps,
+    this.regionId,
+    this.townId,
+  });
+
+  final double lat;
+  final double lng;
+  final bool isGps;
+  final String? regionId;
+  final String? townId;
+
+  static const FarmLocation fallback = FarmLocation(
+    lat: 18.94,
+    lng: 96.43,
+    isGps: false,
+    regionId: 'bago',
+    townId: 'taungoo',
+  );
+}
+
+const List<RegionOption> kMyanmarRegions = [
+  RegionOption(
+    id: 'bago',
+    nameEn: 'Bago Region',
+    nameMy: 'ပဲခူးတိုင်းဒေသကြီး',
+    towns: [
+      TownOption(
+        id: 'taungoo',
+        nameEn: 'Taungoo',
+        nameMy: 'တောင်ငူ',
+        lat: 18.9430,
+        lng: 96.4337,
+      ),
+      TownOption(
+        id: 'pyay',
+        nameEn: 'Pyay',
+        nameMy: 'ပြည်',
+        lat: 18.8246,
+        lng: 95.2222,
+      ),
+      TownOption(
+        id: 'bago_town',
+        nameEn: 'Bago',
+        nameMy: 'ပဲခူး',
+        lat: 17.3352,
+        lng: 96.4814,
+      ),
+    ],
+  ),
+  RegionOption(
+    id: 'mandalay',
+    nameEn: 'Mandalay Region',
+    nameMy: 'မန္တလေးတိုင်းဒေသကြီး',
+    towns: [
+      TownOption(
+        id: 'mandalay_city',
+        nameEn: 'Mandalay',
+        nameMy: 'မန္တလေး',
+        lat: 21.9588,
+        lng: 96.0891,
+      ),
+      TownOption(
+        id: 'meiktila',
+        nameEn: 'Meiktila',
+        nameMy: 'မိတ္ထီလာ',
+        lat: 20.8778,
+        lng: 95.8584,
+      ),
+      TownOption(
+        id: 'kyaukse',
+        nameEn: 'Kyaukse',
+        nameMy: 'ကျောက်ဆည်',
+        lat: 21.6083,
+        lng: 96.1333,
+      ),
+    ],
+  ),
+  RegionOption(
+    id: 'sagaing',
+    nameEn: 'Sagaing Region',
+    nameMy: 'စစ်ကိုင်းတိုင်းဒေသကြီး',
+    towns: [
+      TownOption(
+        id: 'monywa',
+        nameEn: 'Monywa',
+        nameMy: 'မုံရွာ',
+        lat: 22.1086,
+        lng: 95.1358,
+      ),
+      TownOption(
+        id: 'shwebo',
+        nameEn: 'Shwebo',
+        nameMy: 'ရွှေဘို',
+        lat: 22.5692,
+        lng: 95.6961,
+      ),
+    ],
+  ),
+  RegionOption(
+    id: 'ayeyarwady',
+    nameEn: 'Ayeyarwady Region',
+    nameMy: 'ဧရာဝတီတိုင်းဒေသကြီး',
+    towns: [
+      TownOption(
+        id: 'pathein',
+        nameEn: 'Pathein',
+        nameMy: 'ပုသိမ်',
+        lat: 16.7792,
+        lng: 94.7321,
+      ),
+      TownOption(
+        id: 'hinthada',
+        nameEn: 'Hinthada',
+        nameMy: 'ဟင်္သာတ',
+        lat: 17.6489,
+        lng: 95.4581,
+      ),
+    ],
+  ),
+  RegionOption(
+    id: 'shan',
+    nameEn: 'Shan State',
+    nameMy: 'ရှမ်းပြည်နယ်',
+    towns: [
+      TownOption(
+        id: 'taunggyi',
+        nameEn: 'Taunggyi',
+        nameMy: 'တောင်ကြီး',
+        lat: 20.7892,
+        lng: 97.0378,
+      ),
+      TownOption(
+        id: 'lashio',
+        nameEn: 'Lashio',
+        nameMy: 'လားရှိုး',
+        lat: 22.9359,
+        lng: 97.7498,
+      ),
+    ],
+  ),
+];
+
+RegionOption regionById(String? id) {
+  return kMyanmarRegions.firstWhere(
+    (r) => r.id == id,
+    orElse: () => kMyanmarRegions.first,
+  );
+}
+
+TownOption townById(RegionOption region, String? townId) {
+  return region.towns.firstWhere(
+    (t) => t.id == townId,
+    orElse: () => region.towns.first,
+  );
+}
+
+```
+
+## `lib/core/services/recovery/recovery_code_provider.dart`
+```dart
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../auth/session_provider.dart';
+import '../../i18n/locale_controller.dart';
+import 'recovery_code_service.dart';
+
+final recoveryCodeServiceProvider = Provider<RecoveryCodeService>((ref) {
+  final prefs = ref.watch(sharedPreferencesProvider);
+  return LocalRecoveryCodeService(
+    readString: (key) async => prefs.getString(key),
+    writeString: (key, value) => prefs.setString(key, value),
+  );
+});
+
+final currentRecoveryCodeProvider = FutureProvider.autoDispose<String>((
+  ref,
+) async {
+  final userId = ref.watch(currentUserIdProvider);
+  final service = ref.watch(recoveryCodeServiceProvider);
+  return service.getOrCreateRecoveryCode(userId);
+});
+
+class RecoveryRestoreController extends AsyncNotifier<String?> {
+  @override
+  Future<String?> build() async => null;
+
+  Future<String?> restoreFromCode(String rawCode) async {
+    state = const AsyncLoading<String?>();
+    try {
+      final service = ref.read(recoveryCodeServiceProvider);
+      final restoredUserId = await service.restoreUserIdFromCode(rawCode);
+      if (restoredUserId != null && restoredUserId.isNotEmpty) {
+        ref.read(currentUserIdProvider.notifier).setUserId(restoredUserId);
+      }
+      state = AsyncData<String?>(restoredUserId);
+      return restoredUserId;
+    } catch (e, stack) {
+      state = AsyncError<String?>(e, stack);
+      return null;
+    }
+  }
+}
+
+final recoveryRestoreControllerProvider =
+    AsyncNotifierProvider.autoDispose<RecoveryRestoreController, String?>(
+      RecoveryRestoreController.new,
+    );
+
+```
+
+## `lib/core/services/recovery/recovery_code_service.dart`
+```dart
+import 'dart:math';
+
+abstract class RecoveryCodeService {
+  Future<String> getOrCreateRecoveryCode(String userId);
+  Future<String?> restoreUserIdFromCode(String code);
+}
+
+class LocalRecoveryCodeService implements RecoveryCodeService {
+  LocalRecoveryCodeService({
+    required this.readString,
+    required this.writeString,
+    Random? random,
+  }) : _random = random ?? Random.secure();
+
+  static const String _alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  static const String _userToCodePrefix = 'recovery_code_for_user_';
+  static const String _codeToUserPrefix = 'recovery_user_for_code_';
+
+  final Future<String?> Function(String key) readString;
+  final Future<bool> Function(String key, String value) writeString;
+  final Random _random;
+
+  String generateCode({int length = 6}) {
+    final buffer = StringBuffer();
+    for (var i = 0; i < length; i++) {
+      buffer.write(_alphabet[_random.nextInt(_alphabet.length)]);
+    }
+    return buffer.toString();
+  }
+
+  @override
+  Future<String> getOrCreateRecoveryCode(String userId) async {
+    final userKey = '$_userToCodePrefix$userId';
+    final existing = await readString(userKey);
+    if (existing != null && existing.length == 6) {
+      return existing;
+    }
+
+    final code = generateCode(length: 6);
+    await writeString(userKey, code);
+    await writeString('$_codeToUserPrefix$code', userId);
+    return code;
+  }
+
+  @override
+  Future<String?> restoreUserIdFromCode(String code) async {
+    final normalized = code.trim().toUpperCase();
+    if (normalized.length != 6) {
+      return null;
+    }
+    return readString('$_codeToUserPrefix$normalized');
+  }
+}
+
+```
+
+## `lib/core/services/shops/agro_shop_catalog.dart`
+```dart
+import 'dart:convert';
+import 'dart:math' as math;
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../location/location_provider.dart';
+import '../location/myanmar_locations.dart';
+
+class MedicationProduct {
+  const MedicationProduct({
+    required this.id,
+    required this.diseaseCode,
+    required this.nameEn,
+    required this.nameMy,
+    required this.activeIngredient,
+    required this.dosageEn,
+    required this.dosageMy,
+    required this.priceMmk,
+  });
+
+  final String id;
+  final String diseaseCode;
+  final String nameEn;
+  final String nameMy;
+  final String activeIngredient;
+  final String dosageEn;
+  final String dosageMy;
+  final int priceMmk;
+}
+
+class AgroShop {
+  const AgroShop({
+    required this.id,
+    required this.nameEn,
+    required this.nameMy,
+    required this.regionId,
+    required this.townId,
+    required this.addressEn,
+    required this.addressMy,
+    required this.phone,
+    required this.lat,
+    required this.lng,
+    required this.medications,
+  });
+
+  final String id;
+  final String nameEn;
+  final String nameMy;
+  final String regionId;
+  final String townId;
+  final String addressEn;
+  final String addressMy;
+  final String phone;
+  final double lat;
+  final double lng;
+  final List<MedicationProduct> medications;
+}
+
+class ShopOrderRecord {
+  const ShopOrderRecord({
+    required this.orderId,
+    required this.shopId,
+    required this.shopNameEn,
+    required this.shopNameMy,
+    required this.medicationNameEn,
+    required this.medicationNameMy,
+    required this.priceMmk,
+    required this.createdAtIso,
+    this.synced = false,
+  });
+
+  final String orderId;
+  final String shopId;
+  final String shopNameEn;
+  final String shopNameMy;
+  final String medicationNameEn;
+  final String medicationNameMy;
+  final int priceMmk;
+  final String createdAtIso;
+  final bool synced;
+
+  Map<String, dynamic> toJson() => {
+    'orderId': orderId,
+    'shopId': shopId,
+    'shopNameEn': shopNameEn,
+    'shopNameMy': shopNameMy,
+    'medicationNameEn': medicationNameEn,
+    'medicationNameMy': medicationNameMy,
+    'priceMmk': priceMmk,
+    'createdAtIso': createdAtIso,
+    'synced': synced,
+  };
+
+  factory ShopOrderRecord.fromJson(Map<String, dynamic> map) {
+    return ShopOrderRecord(
+      orderId: map['orderId'] as String,
+      shopId: map['shopId'] as String,
+      shopNameEn: map['shopNameEn'] as String,
+      shopNameMy: map['shopNameMy'] as String,
+      medicationNameEn: map['medicationNameEn'] as String,
+      medicationNameMy: map['medicationNameMy'] as String,
+      priceMmk: (map['priceMmk'] as num).toInt(),
+      createdAtIso: map['createdAtIso'] as String,
+      synced: (map['synced'] as bool?) ?? false,
+    );
+  }
+}
+
+const List<MedicationProduct> kDefaultDiseaseMedications = [
+  MedicationProduct(
+    id: 'med_tricyclazole_75',
+    diseaseCode: 'rice_leaf_blast',
+    nameEn: 'Tricyclazole 75% WP (Blast Shield)',
+    nameMy: 'ထရိုင်ဆိုက်ကလာဇိုး ၇၅% (ရွက်ခြောက်ကာကွယ်ဆေး)',
+    activeIngredient: 'Tricyclazole 75%',
+    dosageEn: '15g per 16L sprayer tank, spray early morning.',
+    dosageMy:
+        'ရေ ၁၆ လီတာပုံး ၁ ပုံးလျှင် ၁၅ ဂရမ်နှုန်းဖြင့် မနက်ပိုင်းဖျန်းပါ။',
+    priceMmk: 14500,
+  ),
+  MedicationProduct(
+    id: 'med_isoprothiolane_40',
+    diseaseCode: 'rice_leaf_blast',
+    nameEn: 'Isoprothiolane 40% EC',
+    nameMy: 'အိုင်ဆိုပရိုသိုင်အိုလိန်း ၄၀% အရည်',
+    activeIngredient: 'Isoprothiolane 40%',
+    dosageEn: '25ml per 16L tank, repeat after 10 days if needed.',
+    dosageMy: 'ရေ ၁၆ လီတာပုံး ၁ ပုံးလျှင် ၂၅ မီလီလီတာနှုန်း ဖျန်းပါ။',
+    priceMmk: 18000,
+  ),
+];
+
+const List<AgroShop> kRegionalAgroShops = [
+  AgroShop(
+    id: 'shop_taungoo_shwe_pyi',
+    nameEn: 'Shwe Pyi Agro Input Center',
+    nameMy: 'ရွှေပြည် စိုက်ပျိုးရေးဆေးဆိုင်',
+    regionId: 'bago',
+    townId: 'taungoo',
+    addressEn: 'Bayinnaung Road, Taungoo',
+    addressMy: 'ဘုရင့်နောင်လမ်း၊ တောင်ငူမြို့',
+    phone: '09-428110234',
+    lat: 18.9430,
+    lng: 96.4337,
+    medications: kDefaultDiseaseMedications,
+  ),
+  AgroShop(
+    id: 'shop_bago_yoma_green',
+    nameEn: 'Bago Yoma Green Farm Supply',
+    nameMy: 'ပဲခူးရိုးမ အစိမ်းရောင် စိုက်ပျိုးရေးဆိုင်',
+    regionId: 'bago',
+    townId: 'bago',
+    addressEn: 'Yangon-Mandalay Main Road, Bago',
+    addressMy: 'ရန်ကုန်-မန္တလေးလမ်းမကြီး၊ ပဲခူးမြို့',
+    phone: '09-250441890',
+    lat: 17.3352,
+    lng: 96.4814,
+    medications: kDefaultDiseaseMedications,
+  ),
+  AgroShop(
+    id: 'shop_ayeyarwady_pathein',
+    nameEn: 'Delta Paddy Care Agro Shop',
+    nameMy: 'မြစ်ဝကျွန်းပေါ် စပါးသမား စိုက်ပျိုးရေးဆိုင်',
+    regionId: 'ayeyarwady',
+    townId: 'pathein',
+    addressEn: 'Strand Road, Pathein',
+    addressMy: 'ကမ်းနားလမ်း၊ ပုသိမ်မြို့',
+    phone: '09-798332110',
+    lat: 16.7792,
+    lng: 94.7321,
+    medications: kDefaultDiseaseMedications,
+  ),
+  AgroShop(
+    id: 'shop_mandalay_mya_sein',
+    nameEn: 'Mya Sein Yaung Agro Depot',
+    nameMy: 'မြစိမ်းရောင် စိုက်ပျိုးရေးဆေးဆိုင်',
+    regionId: 'mandalay',
+    townId: 'mandalay',
+    addressEn: '78th Street, Mandalay',
+    addressMy: '၇၈ လမ်း၊ မန္တလေးမြို့',
+    phone: '09-402551789',
+    lat: 21.9588,
+    lng: 96.0891,
+    medications: kDefaultDiseaseMedications,
+  ),
+  AgroShop(
+    id: 'shop_yangon_hlaing',
+    nameEn: 'Ayeyar Hlaing Agro Trading',
+    nameMy: 'ဧရာလှိုင် စိုက်ပျိုးရေးဆေးဆိုင်',
+    regionId: 'yangon',
+    townId: 'yangon',
+    addressEn: 'Bayintnaung Market Zone, Yangon',
+    addressMy: 'ဘုရင့်နောင်ပွဲရုံတန်း၊ ရန်ကုန်မြို့',
+    phone: '09-51488920',
+    lat: 16.8409,
+    lng: 96.1735,
+    medications: kDefaultDiseaseMedications,
+  ),
+  AgroShop(
+    id: 'shop_shan_taunggyi',
+    nameEn: 'Highland Harvest Agro Supply',
+    nameMy: 'တောင်ပေါ်ရတနာ စိုက်ပျိုးရေးဆိုင်',
+    regionId: 'shan',
+    townId: 'taunggyi',
+    addressEn: 'Bogyoke Aung San Road, Taunggyi',
+    addressMy: 'ဗိုလ်ချုပ်အောင်ဆန်းလမ်း၊ တောင်ကြီးမြို့',
+    phone: '09-428319044',
+    lat: 20.7892,
+    lng: 97.0378,
+    medications: kDefaultDiseaseMedications,
+  ),
+];
+
+double _distanceSq(double lat1, double lng1, double lat2, double lng2) {
+  final dLat = lat1 - lat2;
+  final dLng = lng1 - lng2;
+  return math.sqrt(dLat * dLat + dLng * dLng);
+}
+
+List<AgroShop> shopsForLocation(FarmLocation location) {
+  if (!location.isGps) {
+    final townMatches = kRegionalAgroShops
+        .where(
+          (s) => s.regionId == location.regionId && s.townId == location.townId,
+        )
+        .toList();
+    if (townMatches.isNotEmpty) return townMatches;
+
+    final regionMatches = kRegionalAgroShops
+        .where((s) => s.regionId == location.regionId)
+        .toList();
+    if (regionMatches.isNotEmpty) return regionMatches;
+  }
+
+  final sorted = [...kRegionalAgroShops];
+  sorted.sort(
+    (a, b) => _distanceSq(
+      location.lat,
+      location.lng,
+      a.lat,
+      a.lng,
+    ).compareTo(_distanceSq(location.lat, location.lng, b.lat, b.lng)),
+  );
+  return sorted;
+}
+
+final regionalShopsProvider = Provider<List<AgroShop>>((ref) {
+  final locState = ref.watch(farmLocationControllerProvider);
+  return shopsForLocation(locState.location);
+});
+
+class ShopOrdersController extends Notifier<List<ShopOrderRecord>> {
+  static const _prefsKey = 'agro_shop_orders_v1';
+
+  @override
+  List<ShopOrderRecord> build() {
+    _hydrate();
+    return const [];
+  }
+
+  Future<void> _hydrate() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_prefsKey);
+    if (raw == null || raw.isEmpty) return;
+    final list = (jsonDecode(raw) as List<dynamic>)
+        .map((e) => ShopOrderRecord.fromJson(e as Map<String, dynamic>))
+        .toList();
+    state = list;
+  }
+
+  Future<void> placeOrder({
+    required AgroShop shop,
+    required MedicationProduct medication,
+  }) async {
+    final record = ShopOrderRecord(
+      orderId: 'ORD-${DateTime.now().millisecondsSinceEpoch}',
+      shopId: shop.id,
+      shopNameEn: shop.nameEn,
+      shopNameMy: shop.nameMy,
+      medicationNameEn: medication.nameEn,
+      medicationNameMy: medication.nameMy,
+      priceMmk: medication.priceMmk,
+      createdAtIso: DateTime.now().toIso8601String(),
+    );
+    final updated = [record, ...state];
+    state = updated;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(
+      _prefsKey,
+      jsonEncode(updated.map((e) => e.toJson()).toList()),
+    );
+  }
+}
+
+final shopOrdersControllerProvider =
+    NotifierProvider<ShopOrdersController, List<ShopOrderRecord>>(
+      ShopOrdersController.new,
+    );
+
+```
+
+## `lib/core/services/sync/appwrite_observation_sync_service.dart`
+```dart
+import 'package:appwrite/appwrite.dart';
+
+import '../database/app_database.dart';
+import 'observation_sync_service.dart';
+
+class AppwriteObservationSyncService implements ObservationSyncService {
+  AppwriteObservationSyncService({
+    required this.databases,
+    this.databaseId = 'agrilink',
+    this.collectionId = 'observations',
+  });
+
+  final Databases databases;
+  final String databaseId;
+  final String collectionId;
+
+  @override
+  Future<String> pushObservation(Observation observation) async {
+    final payload = <String, dynamic>{
+      'title': observation.title,
+      'body': observation.body,
+      'cropType': observation.cropType,
+      if (observation.lat != null) 'lat': observation.lat,
+      if (observation.lng != null) 'lng': observation.lng,
+      'createdAt': observation.createdAt.toIso8601String(),
+      'updatedAt': observation.updatedAt.toIso8601String(),
+    };
+
+    // ignore: deprecated_member_use
+    final doc = await databases.createDocument(
+      databaseId: databaseId,
+      collectionId: collectionId,
+      documentId: observation.remoteId ?? ID.unique(),
+      data: payload,
+      permissions: [
+        Permission.read(Role.guests()),
+        Permission.update(Role.guests()),
+        Permission.delete(Role.guests()),
+      ],
+    );
+
+    return doc.$id;
+  }
+}
+
+```
+
+## `lib/core/services/sync/observation_sync_service.dart`
+```dart
+import '../database/app_database.dart';
+import '../database/observation_repository.dart';
+
+abstract class ObservationSyncService {
+  /// Returns the remote document ID if pushed successfully.
+  Future<String> pushObservation(Observation observation);
+}
+
+class FakeObservationSyncService implements ObservationSyncService {
+  final List<Observation> pushed = [];
+
+  @override
+  Future<String> pushObservation(Observation observation) async {
+    pushed.add(observation);
+    return 'remote_${observation.id}_${observation.userId}';
+  }
+}
+
+class ObservationSyncRunner {
+  ObservationSyncRunner({required this.repository, required this.syncService});
+
+  final ObservationRepository repository;
+  final ObservationSyncService syncService;
+
+  Future<int> syncPendingForUser(String userId) async {
+    final pending = await repository.getUnsyncedObservationsForUser(userId);
+    var syncedCount = 0;
+
+    for (final obs in pending) {
+      try {
+        final remoteId = await syncService.pushObservation(obs);
+        await repository.markObservationSynced(
+          localId: obs.id,
+          remoteId: remoteId,
+        );
+        syncedCount++;
+      } catch (_) {
+        break;
+      }
+    }
+
+    return syncedCount;
+  }
+}
+
+```
+
+## `lib/core/services/sync/sync_provider.dart`
+```dart
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../auth/session_provider.dart';
+import '../database/database_providers.dart';
+import 'observation_sync_service.dart';
+
+final observationSyncServiceProvider = Provider<ObservationSyncService>((ref) {
+  return FakeObservationSyncService();
+});
+
+final observationSyncRunnerProvider = Provider<ObservationSyncRunner>((ref) {
+  final repository = ref.watch(observationRepositoryProvider);
+  final syncService = ref.watch(observationSyncServiceProvider);
+  return ObservationSyncRunner(
+    repository: repository,
+    syncService: syncService,
+  );
+});
+
+class SyncActionController extends AsyncNotifier<int?> {
+  @override
+  Future<int?> build() async => null;
+
+  Future<int> syncNow() async {
+    state = const AsyncLoading<int?>();
+    try {
+      final userId = ref.read(currentUserIdProvider);
+      final runner = ref.read(observationSyncRunnerProvider);
+      final count = await runner.syncPendingForUser(userId);
+      state = AsyncData<int?>(count);
+      return count;
+    } catch (e, stack) {
+      state = AsyncError<int?>(e, stack);
+      return 0;
+    }
+  }
+}
+
+final syncActionControllerProvider =
+    AsyncNotifierProvider.autoDispose<SyncActionController, int?>(
+      SyncActionController.new,
+    );
+
+```
+
+## `lib/core/services/voice/speech_to_text_service.dart`
+```dart
+abstract class SpeechToText {
+  Future<String> transcribe(String audioPath);
+}
+
+class FakeSpeechToText implements SpeechToText {
+  @override
+  Future<String> transcribe(String audioPath) async {
+    return 'မိုးရွာနိုင်ခြေ ဘယ်လောက်လဲ';
+  }
+}
+
+```
+
+## `lib/core/services/voice/text_to_speech_service.dart`
+```dart
+class AudioOutput {
+  const AudioOutput({required this.assetOrFilePath, required this.isAsset});
+
+  final String assetOrFilePath;
+  final bool isAsset;
+}
+
+abstract class TextToSpeech {
+  Future<AudioOutput> synthesize(String text, {required String locale});
+}
+
+class FakeTextToSpeech implements TextToSpeech {
+  @override
+  Future<AudioOutput> synthesize(String text, {required String locale}) async {
+    return const AudioOutput(
+      assetOrFilePath: 'assets/audio/sample_reply.mp3',
+      isAsset: true,
+    );
+  }
+}
+
+```
+
+## `lib/core/services/weather/cache_weather_service.dart`
+```dart
+import 'dart:convert';
+
+import '../../models/weather_snapshot.dart';
+import 'weather_service.dart';
+
+typedef ReadCachedString = Future<String?> Function(String key);
+typedef WriteCachedString = Future<void> Function(String key, String value);
+
+class CacheWeatherService implements WeatherService {
+  CacheWeatherService({
+    required this._delegate,
+    required this._readString,
+    required this._writeString,
+    DateTime Function()? clock,
+  }) : _clock = clock ?? DateTime.now;
+
+  final WeatherService _delegate;
+  final ReadCachedString _readString;
+  final WriteCachedString _writeString;
+  final DateTime Function() _clock;
+
+  String _cacheKey(double lat, double lng) =>
+      'weather_snapshot_v2_${lat.toStringAsFixed(2)}_${lng.toStringAsFixed(2)}';
+
+  @override
+  Future<WeatherSnapshot> forLocation(double lat, double lng) async {
+    final key = _cacheKey(lat, lng);
+    try {
+      final fresh = await _delegate.forLocation(lat, lng);
+      await _writeString(
+        key,
+        jsonEncode({
+          'temp': fresh.temperatureCelsius,
+          'code': fresh.weatherCode,
+          'fetchedAt': _clock().toIso8601String(),
+        }),
+      );
+      return fresh;
+    } catch (_) {
+      final cachedRaw = await _readString(key);
+      if (cachedRaw == null || cachedRaw.isEmpty) rethrow;
+      final map = jsonDecode(cachedRaw) as Map<String, dynamic>;
+      return WeatherSnapshot(
+        temperatureCelsius: (map['temp'] as num).toDouble(),
+        weatherCode: (map['code'] as num).toInt(),
+        fetchedAt: DateTime.parse(map['fetchedAt'] as String),
+        isFromCache: true,
+      );
+    }
+  }
+}
+
+```
+
+## `lib/core/services/weather/open_meteo_weather_service.dart`
+```dart
+import 'package:dio/dio.dart';
+
+import '../../models/weather_snapshot.dart';
+import 'weather_service.dart';
+
+class OpenMeteoWeatherService implements WeatherService {
+  OpenMeteoWeatherService({
+    Dio? dio,
+    this.endpoint = 'https://api.open-meteo.com/v1/forecast',
+    this.timezone = 'Asia/Yangon',
+  }) : _dio = dio ?? Dio();
+
+  final Dio _dio;
+  final String endpoint;
+  final String timezone;
+
+  @override
+  Future<WeatherSnapshot> forLocation(double lat, double lng) async {
+    final response = await _dio.get(
+      endpoint,
+      queryParameters: <String, dynamic>{
+        'latitude': lat,
+        'longitude': lng,
+        'current': 'temperature_2m,weather_code',
+        'timezone': timezone,
+      },
+    );
+
+    final data = response.data;
+    if (data is! Map<String, dynamic>) {
+      throw StateError('Invalid response payload from Open-Meteo');
+    }
+
+    return WeatherSnapshot.fromOpenMeteo(data);
+  }
+}
+
+```
+
+## `lib/core/services/weather/weather_provider.dart`
+```dart
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../flags/feature_flags.dart';
+import '../../i18n/locale_controller.dart';
+import '../../models/weather_snapshot.dart';
+import '../location/location_provider.dart';
+import 'cache_weather_service.dart';
+import 'open_meteo_weather_service.dart';
+import 'weather_service.dart';
+
+final weatherServiceProvider = Provider<WeatherService>((ref) {
+  if (!FeatureFlags.realWeather) {
+    return FakeWeatherService();
+  }
+  final prefs = ref.watch(sharedPreferencesProvider);
+  return CacheWeatherService(
+    delegate: OpenMeteoWeatherService(),
+    readString: (key) async => prefs.getString(key),
+    writeString: (key, value) => prefs.setString(key, value),
+  );
+});
+
+final currentWeatherProvider = FutureProvider.autoDispose<WeatherSnapshot>((
+  ref,
+) async {
+  final service = ref.watch(weatherServiceProvider);
+  final loc = ref.watch(farmLocationControllerProvider).location;
+  return service.forLocation(loc.lat, loc.lng);
+});
+
+```
+
+## `lib/core/services/weather/weather_service.dart`
+```dart
+import '../../models/weather_snapshot.dart';
+
+abstract class WeatherService {
+  Future<WeatherSnapshot> forLocation(double lat, double lng);
+}
+
+class FakeWeatherService implements WeatherService {
+  @override
+  Future<WeatherSnapshot> forLocation(double lat, double lng) async {
+    return WeatherSnapshot(
+      temperatureCelsius: 29.5,
+      weatherCode: 1,
+      fetchedAt: DateTime.now().toUtc(),
+    );
+  }
+}
+
+```
+
+## `lib/core/theme/app_theme.dart`
+```dart
+import 'package:flutter/material.dart';
+
+@immutable
+class AppColors extends ThemeExtension<AppColors> {
+  const AppColors({
+    required this.bgPage,
+    required this.bgSurface,
+    required this.borderSubtle,
+    required this.textMain,
+    required this.textMuted,
+    required this.brandPrimary,
+    required this.brandTint,
+    required this.accentHarvest,
+    required this.accentHarvestTint,
+    required this.accentInfo,
+    required this.accentInfoTint,
+  });
+
+  final Color bgPage;
+  final Color bgSurface;
+  final Color borderSubtle;
+  final Color textMain;
+  final Color textMuted;
+  final Color brandPrimary;
+  final Color brandTint;
+  final Color accentHarvest;
+  final Color accentHarvestTint;
+  final Color accentInfo;
+  final Color accentInfoTint;
+
+  static const AppColors light = AppColors(
+    bgPage: Color(0xFFF8FAFC),
+    bgSurface: Color(0xFFFFFFFF),
+    borderSubtle: Color(0xFFE2E8F0),
+    textMain: Color(0xFF0F172A),
+    textMuted: Color(0xFF475569),
+    brandPrimary: Color(0xFF166534),
+    brandTint: Color(0xFFDCFCE7),
+    accentHarvest: Color(0xFFD97706),
+    accentHarvestTint: Color(0xFFFEF3C7),
+    accentInfo: Color(0xFF0284C7),
+    accentInfoTint: Color(0xFFE0F2FE),
+  );
+
+  @override
+  AppColors copyWith({
+    Color? bgPage,
+    Color? bgSurface,
+    Color? borderSubtle,
+    Color? textMain,
+    Color? textMuted,
+    Color? brandPrimary,
+    Color? brandTint,
+    Color? accentHarvest,
+    Color? accentHarvestTint,
+    Color? accentInfo,
+    Color? accentInfoTint,
+  }) {
+    return AppColors(
+      bgPage: bgPage ?? this.bgPage,
+      bgSurface: bgSurface ?? this.bgSurface,
+      borderSubtle: borderSubtle ?? this.borderSubtle,
+      textMain: textMain ?? this.textMain,
+      textMuted: textMuted ?? this.textMuted,
+      brandPrimary: brandPrimary ?? this.brandPrimary,
+      brandTint: brandTint ?? this.brandTint,
+      accentHarvest: accentHarvest ?? this.accentHarvest,
+      accentHarvestTint: accentHarvestTint ?? this.accentHarvestTint,
+      accentInfo: accentInfo ?? this.accentInfo,
+      accentInfoTint: accentInfoTint ?? this.accentInfoTint,
+    );
+  }
+
+  @override
+  AppColors lerp(ThemeExtension<AppColors>? other, double t) {
+    if (other is! AppColors) return this;
+    return AppColors(
+      bgPage: Color.lerp(bgPage, other.bgPage, t)!,
+      bgSurface: Color.lerp(bgSurface, other.bgSurface, t)!,
+      borderSubtle: Color.lerp(borderSubtle, other.borderSubtle, t)!,
+      textMain: Color.lerp(textMain, other.textMain, t)!,
+      textMuted: Color.lerp(textMuted, other.textMuted, t)!,
+      brandPrimary: Color.lerp(brandPrimary, other.brandPrimary, t)!,
+      brandTint: Color.lerp(brandTint, other.brandTint, t)!,
+      accentHarvest: Color.lerp(accentHarvest, other.accentHarvest, t)!,
+      accentHarvestTint: Color.lerp(
+        accentHarvestTint,
+        other.accentHarvestTint,
+        t,
+      )!,
+      accentInfo: Color.lerp(accentInfo, other.accentInfo, t)!,
+      accentInfoTint: Color.lerp(accentInfoTint, other.accentInfoTint, t)!,
+    );
+  }
+}
+
+extension AppColorsContext on BuildContext {
+  AppColors get appColors =>
+      Theme.of(this).extension<AppColors>() ?? AppColors.light;
+}
+
+class AppTheme {
+  static ThemeData light({String languageCode = 'my'}) {
+    const colors = AppColors.light;
+    final isMyanmar = languageCode == 'my';
+    final lineHeight = isMyanmar ? 1.6 : 1.45;
+
+    final baseScheme =
+        ColorScheme.fromSeed(
+          seedColor: colors.brandPrimary,
+          brightness: Brightness.light,
+          surface: colors.bgSurface,
+        ).copyWith(
+          primary: colors.brandPrimary,
+          onPrimary: Colors.white,
+          secondary: colors.accentInfo,
+          onSecondary: Colors.white,
+          surface: colors.bgSurface,
+          onSurface: colors.textMain,
+          outline: colors.borderSubtle,
+        );
+
+    final baseTextTheme = ThemeData.light().textTheme.apply(
+      fontFamily: 'NotoSansMyanmar',
+      bodyColor: colors.textMain,
+      displayColor: colors.textMain,
+    );
+
+    final textTheme = baseTextTheme.copyWith(
+      headlineSmall: baseTextTheme.headlineSmall?.copyWith(
+        fontSize: 22,
+        fontWeight: FontWeight.w700,
+        height: lineHeight,
+      ),
+      titleLarge: baseTextTheme.titleLarge?.copyWith(
+        fontSize: 20,
+        fontWeight: FontWeight.w700,
+        height: lineHeight,
+      ),
+      titleMedium: baseTextTheme.titleMedium?.copyWith(
+        fontSize: 17,
+        fontWeight: FontWeight.w700,
+        height: lineHeight,
+      ),
+      titleSmall: baseTextTheme.titleSmall?.copyWith(
+        fontSize: 15,
+        fontWeight: FontWeight.w600,
+        height: lineHeight,
+      ),
+      bodyLarge: baseTextTheme.bodyLarge?.copyWith(
+        fontSize: 16,
+        height: lineHeight,
+      ),
+      bodyMedium: baseTextTheme.bodyMedium?.copyWith(
+        fontSize: 15,
+        height: lineHeight,
+      ),
+      bodySmall: baseTextTheme.bodySmall?.copyWith(
+        fontSize: 13,
+        height: lineHeight,
+      ),
+      labelLarge: baseTextTheme.labelLarge?.copyWith(
+        fontSize: 15,
+        fontWeight: FontWeight.w600,
+        height: lineHeight,
+      ),
+    );
+
+    return ThemeData(
+      useMaterial3: true,
+      colorScheme: baseScheme,
+      scaffoldBackgroundColor: colors.bgPage,
+      fontFamily: 'NotoSansMyanmar',
+      textTheme: textTheme,
+      extensions: const [colors],
+      appBarTheme: AppBarTheme(
+        backgroundColor: colors.bgSurface,
+        foregroundColor: colors.textMain,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        surfaceTintColor: Colors.transparent,
+        shape: Border(bottom: BorderSide(color: colors.borderSubtle, width: 1)),
+      ),
+      cardTheme: CardThemeData(
+        color: colors.bgSurface,
+        elevation: 0,
+        margin: EdgeInsets.zero,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: colors.borderSubtle, width: 1),
+        ),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          backgroundColor: colors.brandPrimary,
+          foregroundColor: Colors.white,
+          minimumSize: const Size(0, 54),
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: colors.brandPrimary,
+          minimumSize: const Size(0, 48),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          side: BorderSide(color: colors.borderSubtle, width: 1.2),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+        ),
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: colors.bgPage,
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 14,
+          vertical: 14,
+        ),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: colors.borderSubtle),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: colors.borderSubtle),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: colors.brandPrimary, width: 1.6),
+        ),
+      ),
+      snackBarTheme: SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: colors.textMain,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+    );
+  }
+}
+
+```
+
+## `lib/features/home/home_screen.dart`
+```dart
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:permission_handler/permission_handler.dart';
+import 'package:taung_thu_meit_swe/l10n/app_localizations.dart';
+
+import '../../core/i18n/locale_controller.dart';
+import '../../core/services/location/device_location_service.dart';
+import '../../core/services/location/location_provider.dart';
+import '../../core/services/location/myanmar_locations.dart';
+import '../../core/services/recovery/recovery_code_provider.dart';
+import '../../core/services/shops/agro_shop_catalog.dart';
+import '../../core/services/sync/sync_provider.dart';
+import '../../core/services/weather/weather_provider.dart';
+import '../../core/theme/app_theme.dart';
+import '../observations/observations_controller.dart';
+import '../observations/observations_screen.dart';
+
+class HomeScreen extends ConsumerStatefulWidget {
+  const HomeScreen({super.key});
+
+  @override
+  ConsumerState<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends ConsumerState<HomeScreen> {
+  int _selectedIndex = 0;
+
+  // First-time / offline location picker state
+  String _selectedRegionId = kMyanmarRegions.first.id;
+  String _selectedTownId = kMyanmarRegions.first.towns.first.id;
+  bool _gpsLoading = false;
+  bool _gpsFallbackVisible = false;
+
+  // Voice talker spike state + latency stopwatch
+  final Stopwatch _voiceStopwatch = Stopwatch();
+  bool _isListening = false;
+  String? _lastQuestion;
+  String? _lastAnswer;
+  int? _lastLatencyMs;
+
+  // AI disease scan state
+  bool _scanResultVisible = false;
+
+  // Recovery & GPS state
+  bool _locationGranted = false;
+  final _restoreController = TextEditingController();
+  String? _restoreFeedback;
+  bool _restoreSuccess = false;
+
+  @override
+  void dispose() {
+    _restoreController.dispose();
+    super.dispose();
+  }
+
+  void _toggleVoiceTalker(AppLocalizations l10n) {
+    if (!_isListening) {
+      _voiceStopwatch
+        ..reset()
+        ..start();
+      setState(() {
+        _isListening = true;
+      });
+      return;
+    }
+
+    _voiceStopwatch.stop();
+    setState(() {
+      _isListening = false;
+      _lastQuestion = l10n.voiceSamplePrompt;
+      _lastAnswer = l10n.voiceSampleReply;
+      _lastLatencyMs = _voiceStopwatch.elapsedMilliseconds;
+    });
+  }
+
+  void _runDiseaseScan() {
+    setState(() {
+      _scanResultVisible = true;
+    });
+  }
+
+  Future<void> _useGpsOnFirstInstall() async {
+    setState(() {
+      _gpsLoading = true;
+      _gpsFallbackVisible = false;
+    });
+
+    final coords = await ref
+        .read(deviceLocationServiceProvider)
+        .resolveCurrentPosition();
+
+    if (!mounted) return;
+    if (coords != null) {
+      await ref
+          .read(farmLocationControllerProvider.notifier)
+          .useGpsCoordinates(lat: coords.lat, lng: coords.lng);
+      if (!mounted) return;
+      setState(() {
+        _gpsLoading = false;
+        _locationGranted = true;
+        _gpsFallbackVisible = false;
+      });
+    } else {
+      setState(() {
+        _gpsLoading = false;
+        _gpsFallbackVisible = true;
+      });
+    }
+  }
+
+  Future<void> _saveManualLocation() async {
+    await ref
+        .read(farmLocationControllerProvider.notifier)
+        .selectRegionAndTown(
+          regionId: _selectedRegionId,
+          townId: _selectedTownId,
+        );
+    if (!mounted) return;
+    setState(() {
+      _gpsFallbackVisible = false;
+    });
+  }
+
+  Future<void> _requestLocationPermission() async {
+    final status = await Permission.locationWhenInUse.request();
+    if (!mounted) return;
+    setState(() {
+      _locationGranted = status.isGranted;
+    });
+  }
+
+  Future<void> _placeMedicationOrder({
+    required AppLocalizations l10n,
+    required bool isMyanmar,
+    required AgroShop shop,
+    required MedicationProduct medication,
+  }) async {
+    await ref
+        .read(shopOrdersControllerProvider.notifier)
+        .placeOrder(shop: shop, medication: medication);
+    if (!mounted) return;
+    final shopName = isMyanmar ? shop.nameMy : shop.nameEn;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(l10n.shopOrderSuccess(shopName))));
+  }
+
+  String _weatherLabel(AppLocalizations l10n, int code) {
+    if (code >= 95) return l10n.weatherStorm;
+    if (code >= 51) return l10n.weatherRain;
+    if (code >= 2) return l10n.weatherCloudy;
+    return l10n.weatherClear;
+  }
+
+  String _weatherAdvisory(AppLocalizations l10n, int code) {
+    if (code >= 95) return l10n.weatherAdviceStorm;
+    if (code >= 51) return l10n.weatherAdviceRain;
+    if (code >= 2) return l10n.weatherAdviceCloudy;
+    return l10n.weatherAdviceClear;
+  }
+
+  IconData _weatherIcon(int code) {
+    if (code >= 95) return Icons.thunderstorm_outlined;
+    if (code >= 51) return Icons.water_drop_outlined;
+    if (code >= 2) return Icons.cloud_outlined;
+    return Icons.wb_sunny_outlined;
+  }
+
+  String _activeLocationLabel(FarmLocation loc, bool isMyanmar) {
+    if (loc.isGps) {
+      return 'GPS (${loc.lat.toStringAsFixed(2)}, ${loc.lng.toStringAsFixed(2)})';
+    }
+    final region = regionById(loc.regionId);
+    final town = townById(region, loc.townId);
+    final regionName = isMyanmar ? region.nameMy : region.nameEn;
+    final townName = isMyanmar ? town.nameMy : town.nameEn;
+    return '$townName • $regionName';
+  }
+
+  Future<void> _handleRestore(AppLocalizations l10n) async {
+    final restored = await ref
+        .read(recoveryRestoreControllerProvider.notifier)
+        .restoreFromCode(_restoreController.text);
+    if (!mounted) return;
+    setState(() {
+      _restoreSuccess = restored != null && restored.isNotEmpty;
+      _restoreFeedback = _restoreSuccess
+          ? l10n.restoreCodeSuccess
+          : l10n.restoreCodeNotFound;
+    });
+    if (_restoreSuccess) {
+      _restoreController.clear();
+    }
+  }
+
+  Widget _iconBadge({
+    required IconData icon,
+    required Color foreground,
+    required Color background,
+  }) {
+    return Container(
+      width: 40,
+      height: 40,
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Icon(icon, color: foreground, size: 22),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final colors = context.appColors;
+    final locale = ref.watch(localeControllerProvider);
+    final isMyanmar = locale.languageCode == 'my';
+    final locationState = ref.watch(farmLocationControllerProvider);
+    final isLockedToOnboarding = !locationState.hasCompletedOnboarding;
+    final observationsAsync = ref.watch(userObservationsStreamProvider);
+    final pendingCount =
+        observationsAsync.value?.where((o) => o.remoteId == null).length ?? 0;
+
+    return Scaffold(
+      appBar: AppBar(
+        titleSpacing: 16,
+        title: Row(
+          children: [
+            Container(
+              width: 34,
+              height: 34,
+              decoration: BoxDecoration(
+                color: colors.brandTint,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Icon(Icons.eco, color: colors.brandPrimary, size: 20),
+            ),
+            const SizedBox(width: 10),
+            Flexible(
+              child: Text(
+                l10n.appTitle,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.titleMedium
+                    ?.copyWith(fontWeight: FontWeight.w700),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          if (!isLockedToOnboarding) ...[
+            Container(
+              margin: const EdgeInsets.symmetric(vertical: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: pendingCount == 0
+                    ? colors.brandTint
+                    : colors.accentHarvestTint,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    pendingCount == 0 ? Icons.cloud_done : Icons.cloud_off,
+                    size: 14,
+                    color: pendingCount == 0
+                        ? colors.brandPrimary
+                        : colors.accentHarvest,
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    pendingCount == 0
+                        ? l10n.syncStatusSynced
+                        : l10n.syncStatusPending(pendingCount),
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      color: pendingCount == 0
+                          ? colors.brandPrimary
+                          : colors.accentHarvest,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+          ],
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: OutlinedButton(
+              key: const Key('locale_toggle_button'),
+              onPressed: () =>
+                  ref.read(localeControllerProvider.notifier).toggleLocale(),
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size(54, 36),
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                side: BorderSide(
+                  color: colors.brandPrimary.withValues(alpha: 0.35),
+                ),
+              ),
+              child: Text(
+                l10n.languageToggle,
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color: colors.brandPrimary,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+      body: isLockedToOnboarding
+          ? _buildRequiredLocationGate(context, l10n, colors, isMyanmar)
+          : IndexedStack(
+              index: _selectedIndex,
+              children: [
+                _buildAssistantFrontScreen(
+                  context,
+                  l10n,
+                  colors,
+                  isMyanmar,
+                  locationState,
+                ),
+                _buildShopsTab(context, l10n, colors, isMyanmar, locationState),
+                _buildRecordsTab(context, l10n, colors, pendingCount),
+              ],
+            ),
+      bottomNavigationBar: isLockedToOnboarding
+          ? null
+          : Container(
+              decoration: BoxDecoration(
+                border: Border(
+                  top: BorderSide(color: colors.borderSubtle, width: 1),
+                ),
+              ),
+              child: NavigationBar(
+                selectedIndex: _selectedIndex,
+                height: 70,
+                backgroundColor: colors.bgSurface,
+                indicatorColor: colors.brandTint,
+                surfaceTintColor: Colors.transparent,
+                onDestinationSelected: (index) {
+                  setState(() => _selectedIndex = index);
+                },
+                destinations: [
+                  NavigationDestination(
+                    icon: const Icon(Icons.mic_none),
+                    selectedIcon: Icon(Icons.mic, color: colors.brandPrimary),
+                    label: l10n.navAssistant,
+                  ),
+                  NavigationDestination(
+                    icon: const Icon(Icons.storefront_outlined),
+                    selectedIcon: Icon(
+                      Icons.storefront,
+                      color: colors.brandPrimary,
+                    ),
+                    label: l10n.navShops,
+                  ),
+                  NavigationDestination(
+                    icon: const Icon(Icons.inventory_2_outlined),
+                    selectedIcon: Icon(
+                      Icons.inventory_2,
+                      color: colors.brandPrimary,
+                    ),
+                    label: l10n.navRecords,
+                  ),
+                ],
+              ),
+            ),
+    );
+  }
+
+  Widget _buildRequiredLocationGate(
+    BuildContext context,
+    AppLocalizations l10n,
+    AppColors colors,
+    bool isMyanmar,
+  ) {
+    final currentRegion = regionById(_selectedRegionId);
+    final currentTown = townById(currentRegion, _selectedTownId);
+
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(20),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 480),
+          child: Card(
+            key: const Key('required_location_gate'),
+            child: Padding(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      _iconBadge(
+                        icon: Icons.location_on_outlined,
+                        foreground: colors.brandPrimary,
+                        background: colors.brandTint,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              l10n.onboardingTitle,
+                              style: Theme.of(context).textTheme.titleMedium,
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              l10n.onboardingSubtitle,
+                              style: Theme.of(context).textTheme.bodySmall
+                                  ?.copyWith(color: colors.textMuted),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 18),
+                  SizedBox(
+                    height: 56,
+                    child: FilledButton.icon(
+                      key: const Key('use_gps_location_button'),
+                      onPressed: _gpsLoading ? null : _useGpsOnFirstInstall,
+                      icon: _gpsLoading
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : const Icon(Icons.my_location),
+                      label: Text(
+                        l10n.useGpsButton,
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (_gpsFallbackVisible) ...[
+                    const SizedBox(height: 10),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: colors.accentHarvestTint,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(
+                        l10n.gpsFallbackNote,
+                        style: Theme.of(context).textTheme.bodySmall
+                            ?.copyWith(color: colors.accentHarvest),
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 16),
+                  DropdownButtonFormField<String>(
+                    key: const Key('region_dropdown'),
+                    initialValue: currentRegion.id,
+                    decoration: InputDecoration(labelText: l10n.regionLabel),
+                    items: kMyanmarRegions
+                        .map(
+                          (r) => DropdownMenuItem<String>(
+                            value: r.id,
+                            child: Text(isMyanmar ? r.nameMy : r.nameEn),
+                          ),
+                        )
+                        .toList(),
+                    onChanged: (value) {
+                      if (value == null) return;
+                      final nextRegion = regionById(value);
+                      setState(() {
+                        _selectedRegionId = nextRegion.id;
+                        _selectedTownId = nextRegion.towns.first.id;
+                      });
+                    },
+                  ),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    key: const Key('town_dropdown'),
+                    initialValue: currentTown.id,
+                    decoration: InputDecoration(labelText: l10n.townLabel),
+                    items: currentRegion.towns
+                        .map(
+                          (t) => DropdownMenuItem<String>(
+                            value: t.id,
+                            child: Text(isMyanmar ? t.nameMy : t.nameEn),
+                          ),
+                        )
+                        .toList(),
+                    onChanged: (value) {
+                      if (value == null) return;
+                      setState(() => _selectedTownId = value);
+                    },
+                  ),
+                  const SizedBox(height: 16),
+                  SizedBox(
+                    height: 54,
+                    child: OutlinedButton.icon(
+                      key: const Key('save_manual_location_button'),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: colors.accentInfo,
+                        backgroundColor: colors.accentInfoTint.withValues(
+                          alpha: 0.35,
+                        ),
+                        side: BorderSide(color: colors.accentInfo, width: 1.5),
+                      ),
+                      onPressed: _saveManualLocation,
+                      icon: const Icon(Icons.check_circle_outline),
+                      label: Text(
+                        l10n.saveLocationButton,
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildAssistantFrontScreen(
+    BuildContext context,
+    AppLocalizations l10n,
+    AppColors colors,
+    bool isMyanmar,
+    FarmLocationState locationState,
+  ) {
+    final weatherAsync = ref.watch(currentWeatherProvider);
+    final localShops = ref.watch(regionalShopsProvider);
+    final primaryShop = localShops.first;
+    final recommendedMed = kDefaultDiseaseMedications.first;
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+      children: [
+        // 1. Weather & Field Advisory Card (#0284C7 Sky Blue)
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(
+                      Icons.location_on,
+                      size: 16,
+                      color: colors.brandPrimary,
+                    ),
+                    const SizedBox(width: 4),
+                    Expanded(
+                      child: Text(
+                        _activeLocationLabel(locationState.location, isMyanmar),
+                        key: const Key('active_location_label'),
+                        style: Theme.of(context).textTheme.labelMedium
+                            ?.copyWith(
+                              color: colors.brandPrimary,
+                              fontWeight: FontWeight.w700,
+                            ),
+                      ),
+                    ),
+                    InkWell(
+                      key: const Key('weather_change_location_link'),
+                      onTap: () => ref
+                          .read(farmLocationControllerProvider.notifier)
+                          .reopenSetup(),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
+                        child: Text(
+                          l10n.changeLocationButton,
+                          style: Theme.of(context).textTheme.labelSmall
+                              ?.copyWith(color: colors.accentInfo),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                weatherAsync.when(
+                  data: (snap) => Row(
+                    children: [
+                      _iconBadge(
+                        icon: _weatherIcon(snap.weatherCode),
+                        foreground: colors.accentInfo,
+                        background: colors.accentInfoTint,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '${snap.temperatureCelsius.toStringAsFixed(1)} °C',
+                              style: Theme.of(context).textTheme.titleLarge
+                                  ?.copyWith(color: colors.accentInfo),
+                            ),
+                            Text(
+                              _weatherLabel(l10n, snap.weatherCode),
+                              style: Theme.of(context).textTheme.bodySmall
+                                  ?.copyWith(color: colors.textMuted),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (snap.isFromCache)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: colors.accentHarvestTint,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text(
+                            l10n.weatherCachedBadge,
+                            style: Theme.of(context).textTheme.labelSmall
+                                ?.copyWith(
+                                  color: colors.accentHarvest,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                          ),
+                        ),
+                    ],
+                  ),
+                  loading: () => const LinearProgressIndicator(),
+                  error: (_, _) => Text(
+                    l10n.weatherUnavailable,
+                    style: TextStyle(color: colors.textMuted),
+                  ),
+                ),
+                if (weatherAsync.hasValue) ...[
+                  const SizedBox(height: 12),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: colors.bgPage,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      _weatherAdvisory(l10n, weatherAsync.value!.weatherCode),
+                      style: Theme.of(context).textTheme.bodyMedium,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 14),
+
+        // 2. Hero 1: AI Voice Talker (#166534 Deep Paddy Green)
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    _iconBadge(
+                      icon: Icons.record_voice_over,
+                      foreground: colors.brandPrimary,
+                      background: colors.brandTint,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            l10n.voiceTitle,
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                          Text(
+                            _isListening
+                                ? l10n.voiceListeningLabel
+                                : l10n.voicePromptHint,
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(color: colors.textMuted),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                SizedBox(
+                  height: 62,
+                  child: FilledButton.icon(
+                    key: const Key('voice_talker_button'),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: _isListening
+                          ? colors.accentHarvest
+                          : colors.brandPrimary,
+                    ),
+                    onPressed: () => _toggleVoiceTalker(l10n),
+                    icon: Icon(
+                      _isListening ? Icons.stop_circle : Icons.mic,
+                      size: 24,
+                    ),
+                    label: Text(
+                      _isListening ? l10n.voiceListeningLabel : l10n.voiceTitle,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ),
+                if (_lastAnswer != null) ...[
+                  const SizedBox(height: 14),
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: colors.bgPage,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: colors.borderSubtle),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (_lastQuestion != null)
+                          Text(
+                            _lastQuestion!,
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(
+                                  color: colors.textMuted,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                          ),
+                        const SizedBox(height: 6),
+                        Text(
+                          _lastAnswer!,
+                          style: Theme.of(context).textTheme.bodyMedium,
+                        ),
+                        if (_lastLatencyMs != null) ...[
+                          const SizedBox(height: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: colors.accentInfoTint,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(
+                              l10n.voiceLatencyLabel(_lastLatencyMs!),
+                              style: Theme.of(context).textTheme.labelSmall
+                                  ?.copyWith(
+                                    color: colors.accentInfo,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 14),
+
+        // 3. Hero 2: AI Disease Scan + Medication & Shop Ordering
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    _iconBadge(
+                      icon: Icons.biotech_outlined,
+                      foreground: colors.accentInfo,
+                      background: colors.accentInfoTint,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        l10n.diseaseTitle,
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                SizedBox(
+                  height: 58,
+                  child: OutlinedButton.icon(
+                    key: const Key('disease_scan_button'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: colors.accentInfo,
+                      backgroundColor: colors.accentInfoTint.withValues(
+                        alpha: 0.35,
+                      ),
+                      side: BorderSide(color: colors.accentInfo, width: 1.5),
+                    ),
+                    onPressed: _runDiseaseScan,
+                    icon: const Icon(Icons.camera_alt_outlined, size: 22),
+                    label: Text(
+                      l10n.diseaseScanButton,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ),
+                if (_scanResultVisible) ...[
+                  const SizedBox(height: 14),
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: colors.accentHarvestTint,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(
+                              Icons.warning_amber_rounded,
+                              color: colors.accentHarvest,
+                              size: 20,
+                            ),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                l10n.diseaseSampleCondition,
+                                style: Theme.of(context).textTheme.titleSmall
+                                    ?.copyWith(
+                                      color: colors.accentHarvest,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          l10n.diseaseSampleConfidence,
+                          style: Theme.of(context).textTheme.labelMedium
+                              ?.copyWith(color: colors.textMuted),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          l10n.diseaseSampleAction,
+                          style: Theme.of(context).textTheme.bodyMedium,
+                        ),
+                        const SizedBox(height: 12),
+
+                        // Recommended Medication & Local Shop Box
+                        Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: colors.bgSurface,
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: colors.borderSubtle),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                l10n.recommendedMedicationsTitle,
+                                style: Theme.of(context).textTheme.labelLarge
+                                    ?.copyWith(color: colors.brandPrimary),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                isMyanmar
+                                    ? recommendedMed.nameMy
+                                    : recommendedMed.nameEn,
+                                style: Theme.of(context).textTheme.titleSmall,
+                              ),
+                              Text(
+                                isMyanmar
+                                    ? recommendedMed.dosageMy
+                                    : recommendedMed.dosageEn,
+                                style: Theme.of(context).textTheme.bodySmall
+                                    ?.copyWith(color: colors.textMuted),
+                              ),
+                              const SizedBox(height: 8),
+                              Row(
+                                children: [
+                                  Icon(
+                                    Icons.storefront,
+                                    size: 16,
+                                    color: colors.accentInfo,
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Expanded(
+                                    child: Text(
+                                      '${isMyanmar ? primaryShop.nameMy : primaryShop.nameEn} (${recommendedMed.priceMmk} MMK)',
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodySmall
+                                          ?.copyWith(
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 10),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: FilledButton.icon(
+                                      key: const Key(
+                                        'scan_order_from_shop_btn',
+                                      ),
+                                      onPressed: () => _placeMedicationOrder(
+                                        l10n: l10n,
+                                        isMyanmar: isMyanmar,
+                                        shop: primaryShop,
+                                        medication: recommendedMed,
+                                      ),
+                                      icon: const Icon(
+                                        Icons.shopping_bag_outlined,
+                                        size: 18,
+                                      ),
+                                      label: Text(l10n.orderFromShopButton),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  OutlinedButton(
+                                    key: const Key('scan_view_all_shops_btn'),
+                                    onPressed: () =>
+                                        setState(() => _selectedIndex = 1),
+                                    child: Text(l10n.navShops),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        SizedBox(
+                          width: double.infinity,
+                          child: OutlinedButton.icon(
+                            onPressed: () {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(content: Text(l10n.scanSavedMessage)),
+                              );
+                            },
+                            icon: const Icon(Icons.bookmark_add_outlined),
+                            label: Text(l10n.saveScanToRecords),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildShopsTab(
+    BuildContext context,
+    AppLocalizations l10n,
+    AppColors colors,
+    bool isMyanmar,
+    FarmLocationState locationState,
+  ) {
+    final shops = ref.watch(regionalShopsProvider);
+    final orders = ref.watch(shopOrdersControllerProvider);
+    final locationLabel = _activeLocationLabel(
+      locationState.location,
+      isMyanmar,
+    );
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+      children: [
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Row(
+              children: [
+                _iconBadge(
+                  icon: Icons.store_mall_directory_outlined,
+                  foreground: colors.brandPrimary,
+                  background: colors.brandTint,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        l10n.nearbyShopsTitle,
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      Text(
+                        l10n.shopFilterRegionBadge(locationLabel),
+                        style: Theme.of(context).textTheme.bodySmall
+                            ?.copyWith(color: colors.textMuted),
+                      ),
+                    ],
+                  ),
+                ),
+                TextButton(
+                  onPressed: () => ref
+                      .read(farmLocationControllerProvider.notifier)
+                      .reopenSetup(),
+                  child: Text(l10n.changeLocationButton),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        for (final shop in shops) ...[
+          Card(
+            key: Key('shop_card_${shop.id}'),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          isMyanmar ? shop.nameMy : shop.nameEn,
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: colors.brandTint,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          l10n.shopInStockBadge,
+                          style: Theme.of(context).textTheme.labelSmall
+                              ?.copyWith(
+                                color: colors.brandPrimary,
+                                fontWeight: FontWeight.w700,
+                              ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '${isMyanmar ? shop.addressMy : shop.addressEn} • ${shop.phone}',
+                    style: Theme.of(context).textTheme.bodySmall
+                        ?.copyWith(color: colors.textMuted),
+                  ),
+                  const SizedBox(height: 12),
+                  for (final med in shop.medications) ...[
+                    Container(
+                      margin: const EdgeInsets.only(bottom: 10),
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: colors.bgPage,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: colors.borderSubtle),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  isMyanmar ? med.nameMy : med.nameEn,
+                                  style: Theme.of(context).textTheme.titleSmall,
+                                ),
+                              ),
+                              Text(
+                                '${med.priceMmk} MMK',
+                                style: Theme.of(context).textTheme.labelLarge
+                                    ?.copyWith(color: colors.accentInfo),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            isMyanmar ? med.dosageMy : med.dosageEn,
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(color: colors.textMuted),
+                          ),
+                          const SizedBox(height: 10),
+                          SizedBox(
+                            width: double.infinity,
+                            child: FilledButton.icon(
+                              onPressed: () => _placeMedicationOrder(
+                                l10n: l10n,
+                                isMyanmar: isMyanmar,
+                                shop: shop,
+                                medication: med,
+                              ),
+                              icon: const Icon(
+                                Icons.shopping_cart_checkout,
+                                size: 18,
+                              ),
+                              label: Text(l10n.orderFromShopButton),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+        ],
+        if (orders.isNotEmpty) ...[
+          const SizedBox(height: 6),
+          Text(
+            l10n.myOrdersTitle,
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+          const SizedBox(height: 8),
+          for (final order in orders)
+            Card(
+              margin: const EdgeInsets.only(bottom: 8),
+              child: ListTile(
+                leading: _iconBadge(
+                  icon: Icons.receipt_long,
+                  foreground: colors.accentHarvest,
+                  background: colors.accentHarvestTint,
+                ),
+                title: Text(
+                  isMyanmar ? order.medicationNameMy : order.medicationNameEn,
+                ),
+                subtitle: Text(
+                  '${isMyanmar ? order.shopNameMy : order.shopNameEn} • ${order.priceMmk} MMK',
+                ),
+                trailing: Text(
+                  l10n.badgeOffline,
+                  style: TextStyle(
+                    color: colors.accentHarvest,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildRecordsTab(
+    BuildContext context,
+    AppLocalizations l10n,
+    AppColors colors,
+    int pendingCount,
+  ) {
+    final codeAsync = ref.watch(currentRecoveryCodeProvider);
+    final syncState = ref.watch(syncActionControllerProvider);
+
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+          child: Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  codeAsync.when(
+                    data: (code) => Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 10,
+                      ),
+                      decoration: BoxDecoration(
+                        color: colors.brandTint,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  l10n.recoveryCodeLabel,
+                                  style: Theme.of(context).textTheme.labelMedium
+                                      ?.copyWith(color: colors.brandPrimary),
+                                ),
+                                Text(
+                                  code,
+                                  key: const Key('recovery_code_value'),
+                                  style: Theme.of(context).textTheme.titleLarge
+                                      ?.copyWith(
+                                        color: colors.brandPrimary,
+                                        fontWeight: FontWeight.w700,
+                                        letterSpacing: 3,
+                                      ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          FilledButton.tonalIcon(
+                            onPressed: () async {
+                              await Clipboard.setData(
+                                ClipboardData(text: code),
+                              );
+                              if (!context.mounted) return;
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(content: Text(l10n.codeCopiedMessage)),
+                              );
+                            },
+                            icon: const Icon(Icons.copy, size: 16),
+                            label: Text(l10n.copyCodeButton),
+                          ),
+                        ],
+                      ),
+                    ),
+                    loading: () => const LinearProgressIndicator(),
+                    error: (_, _) => const SizedBox.shrink(),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          key: const Key('restore_code_input'),
+                          controller: _restoreController,
+                          textCapitalization: TextCapitalization.characters,
+                          maxLength: 6,
+                          decoration: InputDecoration(
+                            labelText: l10n.restoreCodeHint,
+                            counterText: '',
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      SizedBox(
+                        height: 52,
+                        child: FilledButton(
+                          key: const Key('restore_code_button'),
+                          onPressed: () => _handleRestore(l10n),
+                          child: Text(l10n.restoreCodeButton),
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (_restoreFeedback != null) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      _restoreFeedback!,
+                      style: TextStyle(
+                        color: _restoreSuccess
+                            ? colors.brandPrimary
+                            : colors.accentHarvest,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          key: const Key('sync_now_button'),
+                          onPressed: syncState.isLoading
+                              ? null
+                              : () async {
+                                  final synced = await ref
+                                      .read(
+                                        syncActionControllerProvider.notifier,
+                                      )
+                                      .syncNow();
+                                  if (!context.mounted) return;
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                        l10n.syncCompletedMessage(synced),
+                                      ),
+                                    ),
+                                  );
+                                },
+                          icon: const Icon(Icons.sync, size: 18),
+                          label: Text(l10n.syncNowButton),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      OutlinedButton.icon(
+                        onPressed: _requestLocationPermission,
+                        icon: Icon(
+                          _locationGranted
+                              ? Icons.gps_fixed
+                              : Icons.my_location,
+                          size: 18,
+                          color: _locationGranted
+                              ? colors.brandPrimary
+                              : colors.accentInfo,
+                        ),
+                        label: Text(l10n.checkLocationPermission),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          _locationGranted
+                              ? l10n.locationGrantedLabel
+                              : l10n.locationNeededLabel,
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(color: colors.textMuted),
+                        ),
+                      ),
+                      TextButton.icon(
+                        key: const Key('change_location_button'),
+                        onPressed: () async {
+                          await ref
+                              .read(farmLocationControllerProvider.notifier)
+                              .reopenSetup();
+                          if (!mounted) return;
+                          setState(() => _selectedIndex = 0);
+                        },
+                        icon: const Icon(Icons.edit_location_alt, size: 18),
+                        label: Text(l10n.changeLocationButton),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        const Expanded(child: ObservationsScreen(showAppBar: false)),
+      ],
+    );
+  }
+}
+
+```
+
+## `lib/features/observations/observations_controller.dart`
+```dart
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../core/flags/feature_flags.dart';
+import '../../core/services/auth/session_provider.dart';
+import '../../core/services/database/app_database.dart';
+import '../../core/services/database/database_providers.dart';
+import '../../core/services/database/observation_repository.dart';
+
+final userObservationsStreamProvider =
+    StreamProvider.autoDispose<List<Observation>>((ref) {
+      if (!FeatureFlags.observations) {
+        return const Stream<List<Observation>>.empty();
+      }
+      final userId = ref.watch(currentUserIdProvider);
+      final repo = ref.watch(observationRepositoryProvider);
+      return repo.watchObservationsForUser(userId);
+    });
+
+class ObservationsController extends AsyncNotifier<void> {
+  @override
+  Future<void> build() async {}
+
+  Future<bool> saveObservation({
+    required String title,
+    required String body,
+    required String cropType,
+    double? lat,
+    double? lng,
+  }) async {
+    if (!FeatureFlags.observations) {
+      return false;
+    }
+
+    final trimmedTitle = title.trim();
+    final trimmedBody = body.trim();
+    final trimmedCrop = cropType.trim();
+
+    if (trimmedTitle.isEmpty || trimmedBody.isEmpty || trimmedCrop.isEmpty) {
+      return false;
+    }
+
+    state = const AsyncLoading<void>();
+    try {
+      final userId = ref.read(currentUserIdProvider);
+      final repo = ref.read(observationRepositoryProvider);
+      await repo.createObservation(
+        NewObservationInput(
+          userId: userId,
+          title: trimmedTitle,
+          body: trimmedBody,
+          cropType: trimmedCrop,
+          lat: lat,
+          lng: lng,
+        ),
+      );
+      state = const AsyncData<void>(null);
+      return true;
+    } catch (e, stack) {
+      state = AsyncError<void>(e, stack);
+      return false;
+    }
+  }
+}
+
+final observationsControllerProvider =
+    AsyncNotifierProvider.autoDispose<ObservationsController, void>(
+      ObservationsController.new,
+    );
+
+```
+
+## `lib/features/observations/observations_screen.dart`
+```dart
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:taung_thu_meit_swe/l10n/app_localizations.dart';
+
+import '../../core/flags/feature_flags.dart';
+import '../../core/theme/app_theme.dart';
+import 'observations_controller.dart';
+
+class ObservationsScreen extends ConsumerWidget {
+  const ObservationsScreen({super.key, this.showAppBar = true});
+
+  final bool showAppBar;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context)!;
+    final colors = context.appColors;
+
+    if (!FeatureFlags.observations) {
+      return Scaffold(
+        appBar: showAppBar ? AppBar(title: Text(l10n.observationsTitle)) : null,
+        body: Center(child: Text(l10n.featureDisabled)),
+      );
+    }
+
+    final observationsAsync = ref.watch(userObservationsStreamProvider);
+
+    final content = observationsAsync.when(
+      data: (items) {
+        if (items.isEmpty) {
+          return Center(
+            child: Text(
+              l10n.noObservationsYet,
+              style: TextStyle(color: colors.textMuted),
+            ),
+          );
+        }
+        return ListView.separated(
+          padding: const EdgeInsets.all(16),
+          itemCount: items.length,
+          separatorBuilder: (_, _) => const SizedBox(height: 10),
+          itemBuilder: (context, index) {
+            final item = items[index];
+            final isSynced = item.remoteId != null;
+            return Card(
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: colors.brandTint,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text(
+                            item.cropType,
+                            style: Theme.of(context).textTheme.labelMedium
+                                ?.copyWith(
+                                  color: colors.brandPrimary,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                          ),
+                        ),
+                        const Spacer(),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: isSynced
+                                ? colors.brandTint
+                                : colors.accentHarvestTint,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                isSynced
+                                    ? Icons.cloud_done_outlined
+                                    : Icons.cloud_off_outlined,
+                                size: 14,
+                                color: isSynced
+                                    ? colors.brandPrimary
+                                    : colors.accentHarvest,
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                isSynced ? l10n.badgeSynced : l10n.badgeOffline,
+                                style: Theme.of(context).textTheme.labelSmall
+                                    ?.copyWith(
+                                      color: isSynced
+                                          ? colors.brandPrimary
+                                          : colors.accentHarvest,
+                                    ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      item.title,
+                      style: Theme.of(context).textTheme.titleMedium
+                          ?.copyWith(fontWeight: FontWeight.w600),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      item.body,
+                      style: Theme.of(context).textTheme.bodyMedium
+                          ?.copyWith(color: colors.textMuted),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (err, _) => Center(child: Text('$err')),
+    );
+
+    if (!showAppBar) {
+      return content;
+    }
+
+    return Scaffold(
+      appBar: AppBar(title: Text(l10n.observationsTitle)),
+      body: content,
+    );
+  }
+}
+
+```
+
+## `lib/l10n/app_en.arb`
+```dart
+{
+  "@@locale": "en",
+  "appTitle": "Taung Thu Meit Swe",
+  "languageToggle": "မြန်မာ",
+  "navAssistant": "Assistant",
+  "navRecords": "Records",
+  "syncStatusSynced": "Synced",
+  "syncStatusPending": "{count} offline",
+  "@syncStatusPending": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "syncNowButton": "Sync pending notes",
+  "syncCompletedMessage": "Synced {count} note(s).",
+  "@syncCompletedMessage": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "weatherCachedBadge": "Offline cached",
+  "weatherUnavailable": "Weather unavailable offline.",
+  "weatherClear": "Clear sky",
+  "weatherCloudy": "Partly cloudy",
+  "weatherRain": "Rain / showers",
+  "weatherStorm": "Thunderstorm",
+  "weatherAdviceClear": "Good window for spraying and sun-drying.",
+  "weatherAdviceCloudy": "Mild weather — good for weeding and scouting.",
+  "weatherAdviceRain": "Rain expected — hold fertilizer and check drainage.",
+  "weatherAdviceStorm": "Storm alert — secure gear and stay safe.",
+  "voiceTitle": "AI Voice Talker",
+  "voicePromptHint": "Tap to speak about crops, pests, or weather.",
+  "voiceListeningLabel": "Listening... tap again to stop",
+  "voiceSamplePrompt": "Why are my paddy leaves turning yellow?",
+  "voiceSampleReply": "Check water drainage and nitrogen levels first; inspect stems for pests.",
+  "voiceLatencyLabel": "Response time: {ms} ms",
+  "@voiceLatencyLabel": {
+    "placeholders": {
+      "ms": {
+        "type": "int"
+      }
+    }
+  },
+  "diseaseTitle": "AI Disease Scan",
+  "diseaseScanButton": "Scan crop leaf",
+  "diseaseSampleCondition": "Leaf Blast Risk (Sample)",
+  "diseaseSampleConfidence": "Confidence: 84%",
+  "diseaseSampleAction": "Avoid excess nitrogen and check moisture on upper leaves.",
+  "saveScanToRecords": "Save scan to records",
+  "scanSavedMessage": "Saved scan to records.",
+  "observationsTitle": "Field observations",
+  "noObservationsYet": "No records saved yet.",
+  "featureDisabled": "This feature is currently disabled.",
+  "badgeSynced": "Synced",
+  "badgeOffline": "Offline",
+  "recoverySectionTitle": "Recovery code",
+  "recoveryCodeLabel": "Your 6-char code",
+  "copyCodeButton": "Copy",
+  "codeCopiedMessage": "Code copied.",
+  "restoreCodeHint": "Enter 6-char code",
+  "restoreCodeButton": "Restore",
+  "restoreCodeNotFound": "Code not found.",
+  "restoreCodeSuccess": "Restored.",
+  "locationSectionTitle": "Field GPS",
+  "locationGrantedLabel": "GPS ready for field records",
+  "locationNeededLabel": "Enable GPS for plot location",
+  "checkLocationPermission": "Allow GPS",
+  "onboardingTitle": "Set your farm location",
+  "onboardingSubtitle": "Use GPS or pick your region and town — works offline too.",
+  "useGpsButton": "Use GPS location",
+  "regionLabel": "Region / State",
+  "townLabel": "Town / Township",
+  "saveLocationButton": "Save location",
+  "skipLocationButton": "Later",
+  "changeLocationButton": "Change location",
+  "gpsFallbackNote": "GPS unavailable offline — pick region & town below.",
+  "navShops": "Shops",
+  "recommendedMedicationsTitle": "Recommended medications",
+  "nearbyShopsTitle": "Shops in your area",
+  "orderFromShopButton": "Order from shop",
+  "viewAllShopsButton": "See all local shops",
+  "shopFilterRegionBadge": "Showing shops for {location}",
+  "@shopFilterRegionBadge": {
+    "placeholders": {
+      "location": {
+        "type": "String"
+      }
+    }
+  },
+  "shopInStockBadge": "In stock",
+  "shopOrderSuccess": "Order saved ({shop}) — will sync when online.",
+  "@shopOrderSuccess": {
+    "placeholders": {
+      "shop": {
+        "type": "String"
+      }
+    }
+  },
+  "myOrdersTitle": "Your medication orders",
+  "noShopsInArea": "Showing nearest regional shops for your area."
+}
+
+```
+
+## `lib/l10n/app_localizations.dart`
+```dart
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:intl/intl.dart' as intl;
+
+import 'app_localizations_en.dart';
+import 'app_localizations_my.dart';
+
+// ignore_for_file: type=lint
+
+/// Callers can lookup localized strings with an instance of AppLocalizations
+/// returned by `AppLocalizations.of(context)`.
+///
+/// Applications need to include `AppLocalizations.delegate()` in their app's
+/// `localizationDelegates` list, and the locales they support in the app's
+/// `supportedLocales` list. For example:
+///
+/// ```dart
+/// import 'l10n/app_localizations.dart';
+///
+/// return MaterialApp(
+///   localizationsDelegates: AppLocalizations.localizationsDelegates,
+///   supportedLocales: AppLocalizations.supportedLocales,
+///   home: MyApplicationHome(),
+/// );
+/// ```
+///
+/// ## Update pubspec.yaml
+///
+/// Please make sure to update your pubspec.yaml to include the following
+/// packages:
+///
+/// ```yaml
+/// dependencies:
+///   # Internationalization support.
+///   flutter_localizations:
+///     sdk: flutter
+///   intl: any # Use the pinned version from flutter_localizations
+///
+///   # Rest of dependencies
+/// ```
+///
+/// ## iOS Applications
+///
+/// iOS applications define key application metadata, including supported
+/// locales, in an Info.plist file that is built into the application bundle.
+/// To configure the locales supported by your app, you’ll need to edit this
+/// file.
+///
+/// First, open your project’s ios/Runner.xcworkspace Xcode workspace file.
+/// Then, in the Project Navigator, open the Info.plist file under the Runner
+/// project’s Runner folder.
+///
+/// Next, select the Information Property List item, select Add Item from the
+/// Editor menu, then select Localizations from the pop-up menu.
+///
+/// Select and expand the newly-created Localizations item then, for each
+/// locale your application supports, add a new item and select the locale
+/// you wish to add from the pop-up menu in the Value field. This list should
+/// be consistent with the languages listed in the AppLocalizations.supportedLocales
+/// property.
+abstract class AppLocalizations {
+  AppLocalizations(String locale)
+    : localeName = intl.Intl.canonicalizedLocale(locale.toString());
+
+  final String localeName;
+
+  static AppLocalizations? of(BuildContext context) {
+    return Localizations.of<AppLocalizations>(context, AppLocalizations);
+  }
+
+  static const LocalizationsDelegate<AppLocalizations> delegate =
+      _AppLocalizationsDelegate();
+
+  /// A list of this localizations delegate along with the default localizations
+  /// delegates.
+  ///
+  /// Returns a list of localizations delegates containing this delegate along with
+  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
+  /// and GlobalWidgetsLocalizations.delegate.
+  ///
+  /// Additional delegates can be added by appending to this list in
+  /// MaterialApp. This list does not have to be used at all if a custom list
+  /// of delegates is preferred or required.
+  static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
+      <LocalizationsDelegate<dynamic>>[
+        delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+      ];
+
+  /// A list of this localizations delegate's supported locales.
+  static const List<Locale> supportedLocales = <Locale>[
+    Locale('en'),
+    Locale('my'),
+  ];
+
+  /// No description provided for @appTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Taung Thu Meit Swe'**
+  String get appTitle;
+
+  /// No description provided for @languageToggle.
+  ///
+  /// In en, this message translates to:
+  /// **'မြန်မာ'**
+  String get languageToggle;
+
+  /// No description provided for @navAssistant.
+  ///
+  /// In en, this message translates to:
+  /// **'Assistant'**
+  String get navAssistant;
+
+  /// No description provided for @navRecords.
+  ///
+  /// In en, this message translates to:
+  /// **'Records'**
+  String get navRecords;
+
+  /// No description provided for @syncStatusSynced.
+  ///
+  /// In en, this message translates to:
+  /// **'Synced'**
+  String get syncStatusSynced;
+
+  /// No description provided for @syncStatusPending.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} offline'**
+  String syncStatusPending(int count);
+
+  /// No description provided for @syncNowButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync pending notes'**
+  String get syncNowButton;
+
+  /// No description provided for @syncCompletedMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Synced {count} note(s).'**
+  String syncCompletedMessage(int count);
+
+  /// No description provided for @weatherCachedBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline cached'**
+  String get weatherCachedBadge;
+
+  /// No description provided for @weatherUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Weather unavailable offline.'**
+  String get weatherUnavailable;
+
+  /// No description provided for @weatherClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear sky'**
+  String get weatherClear;
+
+  /// No description provided for @weatherCloudy.
+  ///
+  /// In en, this message translates to:
+  /// **'Partly cloudy'**
+  String get weatherCloudy;
+
+  /// No description provided for @weatherRain.
+  ///
+  /// In en, this message translates to:
+  /// **'Rain / showers'**
+  String get weatherRain;
+
+  /// No description provided for @weatherStorm.
+  ///
+  /// In en, this message translates to:
+  /// **'Thunderstorm'**
+  String get weatherStorm;
+
+  /// No description provided for @weatherAdviceClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Good window for spraying and sun-drying.'**
+  String get weatherAdviceClear;
+
+  /// No description provided for @weatherAdviceCloudy.
+  ///
+  /// In en, this message translates to:
+  /// **'Mild weather — good for weeding and scouting.'**
+  String get weatherAdviceCloudy;
+
+  /// No description provided for @weatherAdviceRain.
+  ///
+  /// In en, this message translates to:
+  /// **'Rain expected — hold fertilizer and check drainage.'**
+  String get weatherAdviceRain;
+
+  /// No description provided for @weatherAdviceStorm.
+  ///
+  /// In en, this message translates to:
+  /// **'Storm alert — secure gear and stay safe.'**
+  String get weatherAdviceStorm;
+
+  /// No description provided for @voiceTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'AI Voice Talker'**
+  String get voiceTitle;
+
+  /// No description provided for @voicePromptHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to speak about crops, pests, or weather.'**
+  String get voicePromptHint;
+
+  /// No description provided for @voiceListeningLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Listening... tap again to stop'**
+  String get voiceListeningLabel;
+
+  /// No description provided for @voiceSamplePrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Why are my paddy leaves turning yellow?'**
+  String get voiceSamplePrompt;
+
+  /// No description provided for @voiceSampleReply.
+  ///
+  /// In en, this message translates to:
+  /// **'Check water drainage and nitrogen levels first; inspect stems for pests.'**
+  String get voiceSampleReply;
+
+  /// No description provided for @voiceLatencyLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Response time: {ms} ms'**
+  String voiceLatencyLabel(int ms);
+
+  /// No description provided for @diseaseTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'AI Disease Scan'**
+  String get diseaseTitle;
+
+  /// No description provided for @diseaseScanButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan crop leaf'**
+  String get diseaseScanButton;
+
+  /// No description provided for @diseaseSampleCondition.
+  ///
+  /// In en, this message translates to:
+  /// **'Leaf Blast Risk (Sample)'**
+  String get diseaseSampleCondition;
+
+  /// No description provided for @diseaseSampleConfidence.
+  ///
+  /// In en, this message translates to:
+  /// **'Confidence: 84%'**
+  String get diseaseSampleConfidence;
+
+  /// No description provided for @diseaseSampleAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Avoid excess nitrogen and check moisture on upper leaves.'**
+  String get diseaseSampleAction;
+
+  /// No description provided for @saveScanToRecords.
+  ///
+  /// In en, this message translates to:
+  /// **'Save scan to records'**
+  String get saveScanToRecords;
+
+  /// No description provided for @scanSavedMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved scan to records.'**
+  String get scanSavedMessage;
+
+  /// No description provided for @observationsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Field observations'**
+  String get observationsTitle;
+
+  /// No description provided for @noObservationsYet.
+  ///
+  /// In en, this message translates to:
+  /// **'No records saved yet.'**
+  String get noObservationsYet;
+
+  /// No description provided for @featureDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'This feature is currently disabled.'**
+  String get featureDisabled;
+
+  /// No description provided for @badgeSynced.
+  ///
+  /// In en, this message translates to:
+  /// **'Synced'**
+  String get badgeSynced;
+
+  /// No description provided for @badgeOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline'**
+  String get badgeOffline;
+
+  /// No description provided for @recoverySectionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Recovery code'**
+  String get recoverySectionTitle;
+
+  /// No description provided for @recoveryCodeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Your 6-char code'**
+  String get recoveryCodeLabel;
+
+  /// No description provided for @copyCodeButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy'**
+  String get copyCodeButton;
+
+  /// No description provided for @codeCopiedMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Code copied.'**
+  String get codeCopiedMessage;
+
+  /// No description provided for @restoreCodeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter 6-char code'**
+  String get restoreCodeHint;
+
+  /// No description provided for @restoreCodeButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore'**
+  String get restoreCodeButton;
+
+  /// No description provided for @restoreCodeNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'Code not found.'**
+  String get restoreCodeNotFound;
+
+  /// No description provided for @restoreCodeSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Restored.'**
+  String get restoreCodeSuccess;
+
+  /// No description provided for @locationSectionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Field GPS'**
+  String get locationSectionTitle;
+
+  /// No description provided for @locationGrantedLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'GPS ready for field records'**
+  String get locationGrantedLabel;
+
+  /// No description provided for @locationNeededLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable GPS for plot location'**
+  String get locationNeededLabel;
+
+  /// No description provided for @checkLocationPermission.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow GPS'**
+  String get checkLocationPermission;
+
+  /// No description provided for @onboardingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Set your farm location'**
+  String get onboardingTitle;
+
+  /// No description provided for @onboardingSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Use GPS or pick your region and town — works offline too.'**
+  String get onboardingSubtitle;
+
+  /// No description provided for @useGpsButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Use GPS location'**
+  String get useGpsButton;
+
+  /// No description provided for @regionLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Region / State'**
+  String get regionLabel;
+
+  /// No description provided for @townLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Town / Township'**
+  String get townLabel;
+
+  /// No description provided for @saveLocationButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Save location'**
+  String get saveLocationButton;
+
+  /// No description provided for @skipLocationButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Later'**
+  String get skipLocationButton;
+
+  /// No description provided for @changeLocationButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Change location'**
+  String get changeLocationButton;
+
+  /// No description provided for @gpsFallbackNote.
+  ///
+  /// In en, this message translates to:
+  /// **'GPS unavailable offline — pick region & town below.'**
+  String get gpsFallbackNote;
+
+  /// No description provided for @navShops.
+  ///
+  /// In en, this message translates to:
+  /// **'Shops'**
+  String get navShops;
+
+  /// No description provided for @recommendedMedicationsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Recommended medications'**
+  String get recommendedMedicationsTitle;
+
+  /// No description provided for @nearbyShopsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Shops in your area'**
+  String get nearbyShopsTitle;
+
+  /// No description provided for @orderFromShopButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Order from shop'**
+  String get orderFromShopButton;
+
+  /// No description provided for @viewAllShopsButton.
+  ///
+  /// In en, this message translates to:
+  /// **'See all local shops'**
+  String get viewAllShopsButton;
+
+  /// No description provided for @shopFilterRegionBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Showing shops for {location}'**
+  String shopFilterRegionBadge(String location);
+
+  /// No description provided for @shopInStockBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'In stock'**
+  String get shopInStockBadge;
+
+  /// No description provided for @shopOrderSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Order saved ({shop}) — will sync when online.'**
+  String shopOrderSuccess(String shop);
+
+  /// No description provided for @myOrdersTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your medication orders'**
+  String get myOrdersTitle;
+
+  /// No description provided for @noShopsInArea.
+  ///
+  /// In en, this message translates to:
+  /// **'Showing nearest regional shops for your area.'**
+  String get noShopsInArea;
+}
+
+class _AppLocalizationsDelegate
+    extends LocalizationsDelegate<AppLocalizations> {
+  const _AppLocalizationsDelegate();
+
+  @override
+  Future<AppLocalizations> load(Locale locale) {
+    return SynchronousFuture<AppLocalizations>(lookupAppLocalizations(locale));
+  }
+
+  @override
+  bool isSupported(Locale locale) =>
+      <String>['en', 'my'].contains(locale.languageCode);
+
+  @override
+  bool shouldReload(_AppLocalizationsDelegate old) => false;
+}
+
+AppLocalizations lookupAppLocalizations(Locale locale) {
+  // Lookup logic when only language code is specified.
+  switch (locale.languageCode) {
+    case 'en':
+      return AppLocalizationsEn();
+    case 'my':
+      return AppLocalizationsMy();
+  }
+
+  throw FlutterError(
+    'AppLocalizations.delegate failed to load unsupported locale "$locale". This is likely '
+    'an issue with the localizations generation tool. Please file an issue '
+    'on GitHub with a reproducible sample app and the gen-l10n configuration '
+    'that was used.',
+  );
+}
+
+```
+
+## `lib/l10n/app_localizations_en.dart`
+```dart
+// ignore: unused_import
+import 'package:intl/intl.dart' as intl;
+
+import 'app_localizations.dart';
+
+// ignore_for_file: type=lint
+
+/// The translations for English (`en`).
+class AppLocalizationsEn extends AppLocalizations {
+  AppLocalizationsEn([String locale = 'en']) : super(locale);
+
+  @override
+  String get appTitle => 'Taung Thu Meit Swe';
+
+  @override
+  String get languageToggle => 'မြန်မာ';
+
+  @override
+  String get navAssistant => 'Assistant';
+
+  @override
+  String get navRecords => 'Records';
+
+  @override
+  String get syncStatusSynced => 'Synced';
+
+  @override
+  String syncStatusPending(int count) {
+    return '$count offline';
+  }
+
+  @override
+  String get syncNowButton => 'Sync pending notes';
+
+  @override
+  String syncCompletedMessage(int count) {
+    return 'Synced $count note(s).';
+  }
+
+  @override
+  String get weatherCachedBadge => 'Offline cached';
+
+  @override
+  String get weatherUnavailable => 'Weather unavailable offline.';
+
+  @override
+  String get weatherClear => 'Clear sky';
+
+  @override
+  String get weatherCloudy => 'Partly cloudy';
+
+  @override
+  String get weatherRain => 'Rain / showers';
+
+  @override
+  String get weatherStorm => 'Thunderstorm';
+
+  @override
+  String get weatherAdviceClear => 'Good window for spraying and sun-drying.';
+
+  @override
+  String get weatherAdviceCloudy =>
+      'Mild weather — good for weeding and scouting.';
+
+  @override
+  String get weatherAdviceRain =>
+      'Rain expected — hold fertilizer and check drainage.';
+
+  @override
+  String get weatherAdviceStorm => 'Storm alert — secure gear and stay safe.';
+
+  @override
+  String get voiceTitle => 'AI Voice Talker';
+
+  @override
+  String get voicePromptHint => 'Tap to speak about crops, pests, or weather.';
+
+  @override
+  String get voiceListeningLabel => 'Listening... tap again to stop';
+
+  @override
+  String get voiceSamplePrompt => 'Why are my paddy leaves turning yellow?';
+
+  @override
+  String get voiceSampleReply =>
+      'Check water drainage and nitrogen levels first; inspect stems for pests.';
+
+  @override
+  String voiceLatencyLabel(int ms) {
+    return 'Response time: $ms ms';
+  }
+
+  @override
+  String get diseaseTitle => 'AI Disease Scan';
+
+  @override
+  String get diseaseScanButton => 'Scan crop leaf';
+
+  @override
+  String get diseaseSampleCondition => 'Leaf Blast Risk (Sample)';
+
+  @override
+  String get diseaseSampleConfidence => 'Confidence: 84%';
+
+  @override
+  String get diseaseSampleAction =>
+      'Avoid excess nitrogen and check moisture on upper leaves.';
+
+  @override
+  String get saveScanToRecords => 'Save scan to records';
+
+  @override
+  String get scanSavedMessage => 'Saved scan to records.';
+
+  @override
+  String get observationsTitle => 'Field observations';
+
+  @override
+  String get noObservationsYet => 'No records saved yet.';
+
+  @override
+  String get featureDisabled => 'This feature is currently disabled.';
+
+  @override
+  String get badgeSynced => 'Synced';
+
+  @override
+  String get badgeOffline => 'Offline';
+
+  @override
+  String get recoverySectionTitle => 'Recovery code';
+
+  @override
+  String get recoveryCodeLabel => 'Your 6-char code';
+
+  @override
+  String get copyCodeButton => 'Copy';
+
+  @override
+  String get codeCopiedMessage => 'Code copied.';
+
+  @override
+  String get restoreCodeHint => 'Enter 6-char code';
+
+  @override
+  String get restoreCodeButton => 'Restore';
+
+  @override
+  String get restoreCodeNotFound => 'Code not found.';
+
+  @override
+  String get restoreCodeSuccess => 'Restored.';
+
+  @override
+  String get locationSectionTitle => 'Field GPS';
+
+  @override
+  String get locationGrantedLabel => 'GPS ready for field records';
+
+  @override
+  String get locationNeededLabel => 'Enable GPS for plot location';
+
+  @override
+  String get checkLocationPermission => 'Allow GPS';
+
+  @override
+  String get onboardingTitle => 'Set your farm location';
+
+  @override
+  String get onboardingSubtitle =>
+      'Use GPS or pick your region and town — works offline too.';
+
+  @override
+  String get useGpsButton => 'Use GPS location';
+
+  @override
+  String get regionLabel => 'Region / State';
+
+  @override
+  String get townLabel => 'Town / Township';
+
+  @override
+  String get saveLocationButton => 'Save location';
+
+  @override
+  String get skipLocationButton => 'Later';
+
+  @override
+  String get changeLocationButton => 'Change location';
+
+  @override
+  String get gpsFallbackNote =>
+      'GPS unavailable offline — pick region & town below.';
+
+  @override
+  String get navShops => 'Shops';
+
+  @override
+  String get recommendedMedicationsTitle => 'Recommended medications';
+
+  @override
+  String get nearbyShopsTitle => 'Shops in your area';
+
+  @override
+  String get orderFromShopButton => 'Order from shop';
+
+  @override
+  String get viewAllShopsButton => 'See all local shops';
+
+  @override
+  String shopFilterRegionBadge(String location) {
+    return 'Showing shops for $location';
+  }
+
+  @override
+  String get shopInStockBadge => 'In stock';
+
+  @override
+  String shopOrderSuccess(String shop) {
+    return 'Order saved ($shop) — will sync when online.';
+  }
+
+  @override
+  String get myOrdersTitle => 'Your medication orders';
+
+  @override
+  String get noShopsInArea => 'Showing nearest regional shops for your area.';
+}
+
+```
+
+## `lib/l10n/app_localizations_my.dart`
+```dart
+// ignore: unused_import
+import 'package:intl/intl.dart' as intl;
+
+import 'app_localizations.dart';
+
+// ignore_for_file: type=lint
+
+/// The translations for Burmese (`my`).
+class AppLocalizationsMy extends AppLocalizations {
+  AppLocalizationsMy([String locale = 'my']) : super(locale);
+
+  @override
+  String get appTitle => 'တောင်သူမိတ်ဆွေ';
+
+  @override
+  String get languageToggle => 'EN';
+
+  @override
+  String get navAssistant => 'မိတ်ဆွေ';
+
+  @override
+  String get navRecords => 'မှတ်တမ်း';
+
+  @override
+  String get syncStatusSynced => 'ချိတ်ဆက်ပြီး';
+
+  @override
+  String syncStatusPending(int count) {
+    return 'အော့ဖ်လိုင်း $count ခု';
+  }
+
+  @override
+  String get syncNowButton => 'ယခု ချိတ်ဆက်သိမ်းဆည်းမည်';
+
+  @override
+  String syncCompletedMessage(int count) {
+    return 'မှတ်တမ်း $count ခု ချိတ်ဆက်ပြီးပါပြီ။';
+  }
+
+  @override
+  String get weatherCachedBadge => 'အော့ဖ်လိုင်း သိမ်းဆည်းမှု';
+
+  @override
+  String get weatherUnavailable => 'အော့ဖ်လိုင်းဖြစ်နေသဖြင့် ရာသီဥတုမရနိုင်ပါ။';
+
+  @override
+  String get weatherClear => 'ကောင်းကင်ကြည်လင်';
+
+  @override
+  String get weatherCloudy => 'တိမ်အသင့်အတင့်';
+
+  @override
+  String get weatherRain => 'မိုးရွာနိုင်သည်';
+
+  @override
+  String get weatherStorm => 'မိုးကြိုးမုန်တိုင်း';
+
+  @override
+  String get weatherAdviceClear =>
+      'ဆေးဖျန်းရန်နှင့် နေလှန်းရန် သင့်တော်သောအချိန်ဖြစ်သည်။';
+
+  @override
+  String get weatherAdviceCloudy =>
+      'ရာသီဥတုမျှတသဖြင့် ပေါင်းရှင်းရန်နှင့် စိုက်ခင်းစစ်ဆေးရန် ကောင်းမွန်သည်။';
+
+  @override
+  String get weatherAdviceRain =>
+      'မိုးရွာနိုင်သဖြင့် မြေဩဇာကျွေးခြင်း ခေတ္တဆိုင်းငံ့ပြီး ရေနုတ်မြောင်းစစ်ဆေးပါ။';
+
+  @override
+  String get weatherAdviceStorm =>
+      'မိုးကြိုးမုန်တိုင်းသတိပြုပါ — ပစ္စည်းများလုံခြုံအောင်သိမ်းပြီး ဘေးကင်းရာနေပါ။';
+
+  @override
+  String get voiceTitle => 'အသံဖြင့် မေးမြန်းရန်';
+
+  @override
+  String get voicePromptHint =>
+      'သီးနှံ၊ ပိုးမွှား သို့မဟုတ် ရာသီဥတုအကြောင်း နှိပ်၍မေးပါ။';
+
+  @override
+  String get voiceListeningLabel => 'နားထောင်နေပါသည်... ရပ်ရန် ထပ်နှိပ်ပါ';
+
+  @override
+  String get voiceSamplePrompt => 'စပါးရွက်များ အဘယ်ကြောင့် ဝါလာသနည်း။';
+
+  @override
+  String get voiceSampleReply =>
+      'ရေထုတ်မြောင်းနှင့် နိုက်ထရိုဂျင်အခြေအနေကို ဦးစွာစစ်ဆေးပြီး ပင်စည်ပိုးမွှား ကြည့်ပါ။';
+
+  @override
+  String voiceLatencyLabel(int ms) {
+    return 'တုံ့ပြန်ချိန် - $ms ms';
+  }
+
+  @override
+  String get diseaseTitle => 'အရွက်ရောဂါ စစ်ဆေးရန်';
+
+  @override
+  String get diseaseScanButton => 'အရွက် ဓာတ်ပုံစစ်ဆေးမည်';
+
+  @override
+  String get diseaseSampleCondition => 'ရွက်ခြောက်ရောဂါ ဖြစ်နိုင်ခြေ (နမူနာ)';
+
+  @override
+  String get diseaseSampleConfidence => 'ယုံကြည်မှု - ၈၄%';
+
+  @override
+  String get diseaseSampleAction =>
+      'နိုက်ထရိုဂျင်လွန်ကဲမှု လျှော့ချပြီး အပေါ်ရွက်စိုထိုင်းမှု စစ်ဆေးပါ။';
+
+  @override
+  String get saveScanToRecords => 'မှတ်တမ်းထဲ သိမ်းမည်';
+
+  @override
+  String get scanSavedMessage => 'မှတ်တမ်းထဲ သိမ်းပြီးပါပြီ။';
+
+  @override
+  String get observationsTitle => 'စိုက်ခင်းမှတ်တမ်းများ';
+
+  @override
+  String get noObservationsYet => 'သိမ်းထားသော မှတ်တမ်းမရှိသေးပါ။';
+
+  @override
+  String get featureDisabled => 'ဤလုပ်ဆောင်ချက်ကို လောလောဆယ် ပိတ်ထားပါသည်။';
+
+  @override
+  String get badgeSynced => 'ချိတ်ဆက်ပြီး';
+
+  @override
+  String get badgeOffline => 'အော့ဖ်လိုင်း';
+
+  @override
+  String get recoverySectionTitle => 'ပြန်လည်ရယူကုဒ်';
+
+  @override
+  String get recoveryCodeLabel => 'သင်၏ ၆ လုံးကုဒ်';
+
+  @override
+  String get copyCodeButton => 'ကူးယူရန်';
+
+  @override
+  String get codeCopiedMessage => 'ကုဒ်ကူးယူပြီးပါပြီ။';
+
+  @override
+  String get restoreCodeHint => '၆ လုံးကုဒ် ရိုက်ထည့်ပါ';
+
+  @override
+  String get restoreCodeButton => 'ပြန်ယူရန်';
+
+  @override
+  String get restoreCodeNotFound => 'ကုဒ်မတွေ့ပါ။';
+
+  @override
+  String get restoreCodeSuccess => 'ပြန်လည်ရရှိပါပြီ။';
+
+  @override
+  String get locationSectionTitle => 'စိုက်ခင်း GPS';
+
+  @override
+  String get locationGrantedLabel => 'စိုက်ခင်းတည်နေရာ မှတ်သားရန် အဆင်သင့်';
+
+  @override
+  String get locationNeededLabel => 'တည်နေရာမှတ်ရန် GPS ဖွင့်ပါ';
+
+  @override
+  String get checkLocationPermission => 'GPS ဖွင့်ရန်';
+
+  @override
+  String get onboardingTitle => 'စိုက်ခင်းတည်နေရာ ရွေးချယ်ရန်';
+
+  @override
+  String get onboardingSubtitle =>
+      'GPS သုံးနိုင်သလို အော့ဖ်လိုင်းတွင်လည်း တိုင်း/ပြည်နယ်နှင့် မြို့ရွေးနိုင်ပါသည်။';
+
+  @override
+  String get useGpsButton => 'GPS တည်နေရာ သုံးမည်';
+
+  @override
+  String get regionLabel => 'တိုင်း / ပြည်နယ်';
+
+  @override
+  String get townLabel => 'မြို့ / မြို့နယ်';
+
+  @override
+  String get saveLocationButton => 'တည်နေရာ သိမ်းမည်';
+
+  @override
+  String get skipLocationButton => 'နောက်မှရွေးမည်';
+
+  @override
+  String get changeLocationButton => 'တည်နေရာပြောင်းရန်';
+
+  @override
+  String get gpsFallbackNote =>
+      'အော့ဖ်လိုင်းဖြစ်နေပါက အောက်တွင် တိုင်းနှင့် မြို့ကို ရွေးပါ။';
+
+  @override
+  String get navShops => 'ဆိုင်များ';
+
+  @override
+  String get recommendedMedicationsTitle => 'အကြံပြု ဆေးဝါးများ';
+
+  @override
+  String get nearbyShopsTitle => 'သင့်ဒေသအနီးရှိ စိုက်ပျိုးရေးဆိုင်များ';
+
+  @override
+  String get orderFromShopButton => 'ဆိုင်မှ မှာယူမည်';
+
+  @override
+  String get viewAllShopsButton => 'ဒေသတွင်းဆိုင်အားလုံး ကြည့်မည်';
+
+  @override
+  String shopFilterRegionBadge(String location) {
+    return '$location အနီးရှိ ဆိုင်များ';
+  }
+
+  @override
+  String get shopInStockBadge => 'ပစ္စည်းရှိသည်';
+
+  @override
+  String shopOrderSuccess(String shop) {
+    return '$shop သို့ အမှာစာသိမ်းပြီးပါပြီ — အွန်လိုင်းရောက်လျှင် ပေးပို့ပါမည်။';
+  }
+
+  @override
+  String get myOrdersTitle => 'သင်မှာယူထားသော ဆေးဝါးများ';
+
+  @override
+  String get noShopsInArea =>
+      'သင့်ဒေသနှင့် အနီးစပ်ဆုံး ဆိုင်များကို ပြသထားပါသည်။';
+}
+
+```
+
+## `lib/l10n/app_my.arb`
+```dart
+{
+  "@@locale": "my",
+  "appTitle": "တောင်သူမိတ်ဆွေ",
+  "languageToggle": "EN",
+  "navAssistant": "မိတ်ဆွေ",
+  "navRecords": "မှတ်တမ်း",
+  "syncStatusSynced": "ချိတ်ဆက်ပြီး",
+  "syncStatusPending": "အော့ဖ်လိုင်း {count} ခု",
+  "syncNowButton": "ယခု ချိတ်ဆက်သိမ်းဆည်းမည်",
+  "syncCompletedMessage": "မှတ်တမ်း {count} ခု ချိတ်ဆက်ပြီးပါပြီ။",
+  "weatherCachedBadge": "အော့ဖ်လိုင်း သိမ်းဆည်းမှု",
+  "weatherUnavailable": "အော့ဖ်လိုင်းဖြစ်နေသဖြင့် ရာသီဥတုမရနိုင်ပါ။",
+  "weatherClear": "ကောင်းကင်ကြည်လင်",
+  "weatherCloudy": "တိမ်အသင့်အတင့်",
+  "weatherRain": "မိုးရွာနိုင်သည်",
+  "weatherStorm": "မိုးကြိုးမုန်တိုင်း",
+  "weatherAdviceClear": "ဆေးဖျန်းရန်နှင့် နေလှန်းရန် သင့်တော်သောအချိန်ဖြစ်သည်။",
+  "weatherAdviceCloudy": "ရာသီဥတုမျှတသဖြင့် ပေါင်းရှင်းရန်နှင့် စိုက်ခင်းစစ်ဆေးရန် ကောင်းမွန်သည်။",
+  "weatherAdviceRain": "မိုးရွာနိုင်သဖြင့် မြေဩဇာကျွေးခြင်း ခေတ္တဆိုင်းငံ့ပြီး ရေနုတ်မြောင်းစစ်ဆေးပါ။",
+  "weatherAdviceStorm": "မိုးကြိုးမုန်တိုင်းသတိပြုပါ — ပစ္စည်းများလုံခြုံအောင်သိမ်းပြီး ဘေးကင်းရာနေပါ။",
+  "voiceTitle": "အသံဖြင့် မေးမြန်းရန်",
+  "voicePromptHint": "သီးနှံ၊ ပိုးမွှား သို့မဟုတ် ရာသီဥတုအကြောင်း နှိပ်၍မေးပါ။",
+  "voiceListeningLabel": "နားထောင်နေပါသည်... ရပ်ရန် ထပ်နှိပ်ပါ",
+  "voiceSamplePrompt": "စပါးရွက်များ အဘယ်ကြောင့် ဝါလာသနည်း။",
+  "voiceSampleReply": "ရေထုတ်မြောင်းနှင့် နိုက်ထရိုဂျင်အခြေအနေကို ဦးစွာစစ်ဆေးပြီး ပင်စည်ပိုးမွှား ကြည့်ပါ။",
+  "voiceLatencyLabel": "တုံ့ပြန်ချိန် - {ms} ms",
+  "diseaseTitle": "အရွက်ရောဂါ စစ်ဆေးရန်",
+  "diseaseScanButton": "အရွက် ဓာတ်ပုံစစ်ဆေးမည်",
+  "diseaseSampleCondition": "ရွက်ခြောက်ရောဂါ ဖြစ်နိုင်ခြေ (နမူနာ)",
+  "diseaseSampleConfidence": "ယုံကြည်မှု - ၈၄%",
+  "diseaseSampleAction": "နိုက်ထရိုဂျင်လွန်ကဲမှု လျှော့ချပြီး အပေါ်ရွက်စိုထိုင်းမှု စစ်ဆေးပါ။",
+  "saveScanToRecords": "မှတ်တမ်းထဲ သိမ်းမည်",
+  "scanSavedMessage": "မှတ်တမ်းထဲ သိမ်းပြီးပါပြီ။",
+  "observationsTitle": "စိုက်ခင်းမှတ်တမ်းများ",
+  "noObservationsYet": "သိမ်းထားသော မှတ်တမ်းမရှိသေးပါ။",
+  "featureDisabled": "ဤလုပ်ဆောင်ချက်ကို လောလောဆယ် ပိတ်ထားပါသည်။",
+  "badgeSynced": "ချိတ်ဆက်ပြီး",
+  "badgeOffline": "အော့ဖ်လိုင်း",
+  "recoverySectionTitle": "ပြန်လည်ရယူကုဒ်",
+  "recoveryCodeLabel": "သင်၏ ၆ လုံးကုဒ်",
+  "copyCodeButton": "ကူးယူရန်",
+  "codeCopiedMessage": "ကုဒ်ကူးယူပြီးပါပြီ။",
+  "restoreCodeHint": "၆ လုံးကုဒ် ရိုက်ထည့်ပါ",
+  "restoreCodeButton": "ပြန်ယူရန်",
+  "restoreCodeNotFound": "ကုဒ်မတွေ့ပါ။",
+  "restoreCodeSuccess": "ပြန်လည်ရရှိပါပြီ။",
+  "locationSectionTitle": "စိုက်ခင်း GPS",
+  "locationGrantedLabel": "စိုက်ခင်းတည်နေရာ မှတ်သားရန် အဆင်သင့်",
+  "locationNeededLabel": "တည်နေရာမှတ်ရန် GPS ဖွင့်ပါ",
+  "checkLocationPermission": "GPS ဖွင့်ရန်",
+  "onboardingTitle": "စိုက်ခင်းတည်နေရာ ရွေးချယ်ရန်",
+  "onboardingSubtitle": "GPS သုံးနိုင်သလို အော့ဖ်လိုင်းတွင်လည်း တိုင်း/ပြည်နယ်နှင့် မြို့ရွေးနိုင်ပါသည်။",
+  "useGpsButton": "GPS တည်နေရာ သုံးမည်",
+  "regionLabel": "တိုင်း / ပြည်နယ်",
+  "townLabel": "မြို့ / မြို့နယ်",
+  "saveLocationButton": "တည်နေရာ သိမ်းမည်",
+  "skipLocationButton": "နောက်မှရွေးမည်",
+  "changeLocationButton": "တည်နေရာပြောင်းရန်",
+  "gpsFallbackNote": "အော့ဖ်လိုင်းဖြစ်နေပါက အောက်တွင် တိုင်းနှင့် မြို့ကို ရွေးပါ။",
+  "navShops": "ဆိုင်များ",
+  "recommendedMedicationsTitle": "အကြံပြု ဆေးဝါးများ",
+  "nearbyShopsTitle": "သင့်ဒေသအနီးရှိ စိုက်ပျိုးရေးဆိုင်များ",
+  "orderFromShopButton": "ဆိုင်မှ မှာယူမည်",
+  "viewAllShopsButton": "ဒေသတွင်းဆိုင်အားလုံး ကြည့်မည်",
+  "shopFilterRegionBadge": "{location} အနီးရှိ ဆိုင်များ",
+  "shopInStockBadge": "ပစ္စည်းရှိသည်",
+  "shopOrderSuccess": "{shop} သို့ အမှာစာသိမ်းပြီးပါပြီ — အွန်လိုင်းရောက်လျှင် ပေးပို့ပါမည်။",
+  "myOrdersTitle": "သင်မှာယူထားသော ဆေးဝါးများ",
+  "noShopsInArea": "သင့်ဒေသနှင့် အနီးစပ်ဆုံး ဆိုင်များကို ပြသထားပါသည်။"
+}
+
+```
+
+## `lib/main.dart`
+```dart
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'app.dart';
+import 'core/i18n/locale_controller.dart';
+import 'core/services/auth/anonymous_auth.dart';
+import 'core/services/auth/session_provider.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  final prefs = await SharedPreferences.getInstance();
+  final sessionUserId = await AnonymousAuth().ensureSession();
+
+  runApp(
+    ProviderScope(
+      overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+      child: _BootSessionWrapper(sessionUserId: sessionUserId),
+    ),
+  );
+}
+
+class _BootSessionWrapper extends ConsumerStatefulWidget {
+  const _BootSessionWrapper({required this.sessionUserId});
+
+  final String? sessionUserId;
+
+  @override
+  ConsumerState<_BootSessionWrapper> createState() =>
+      _BootSessionWrapperState();
+}
+
+class _BootSessionWrapperState extends ConsumerState<_BootSessionWrapper> {
+  @override
+  void initState() {
+    super.initState();
+    final userId = widget.sessionUserId;
+    if (userId != null) {
+      Future.microtask(
+        () => ref.read(currentUserIdProvider.notifier).setUserId(userId),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => const TaungThuMeitSweApp();
+}
+
+```
+

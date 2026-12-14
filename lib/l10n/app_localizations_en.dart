@@ -13,48 +13,216 @@ class AppLocalizationsEn extends AppLocalizations {
   String get appTitle => 'Taung Thu Meit Swe';
 
   @override
-  String get languageToggle => 'Switch language';
+  String get languageToggle => 'မြန်မာ';
 
   @override
-  String get openObservations => 'Field observations';
+  String get navAssistant => 'Assistant';
+
+  @override
+  String get navRecords => 'Records';
+
+  @override
+  String get syncStatusSynced => 'Synced';
+
+  @override
+  String syncStatusPending(int count) {
+    return '$count offline';
+  }
+
+  @override
+  String get syncNowButton => 'Sync pending notes';
+
+  @override
+  String syncCompletedMessage(int count) {
+    return 'Synced $count note(s).';
+  }
+
+  @override
+  String get weatherCachedBadge => 'Offline cached';
+
+  @override
+  String get weatherUnavailable => 'Weather unavailable offline.';
+
+  @override
+  String get weatherClear => 'Clear sky';
+
+  @override
+  String get weatherCloudy => 'Partly cloudy';
+
+  @override
+  String get weatherRain => 'Rain / showers';
+
+  @override
+  String get weatherStorm => 'Thunderstorm';
+
+  @override
+  String get weatherAdviceClear => 'Good window for spraying and sun-drying.';
+
+  @override
+  String get weatherAdviceCloudy =>
+      'Mild weather — good for weeding and scouting.';
+
+  @override
+  String get weatherAdviceRain =>
+      'Rain expected — hold fertilizer and check drainage.';
+
+  @override
+  String get weatherAdviceStorm => 'Storm alert — secure gear and stay safe.';
+
+  @override
+  String get voiceTitle => 'AI Voice Talker';
+
+  @override
+  String get voicePromptHint => 'Tap to speak about crops, pests, or weather.';
+
+  @override
+  String get voiceListeningLabel => 'Listening... tap again to stop';
+
+  @override
+  String get voiceSamplePrompt => 'Why are my paddy leaves turning yellow?';
+
+  @override
+  String get voiceSampleReply =>
+      'Check water drainage and nitrogen levels first; inspect stems for pests.';
+
+  @override
+  String voiceLatencyLabel(int ms) {
+    return 'Response time: $ms ms';
+  }
+
+  @override
+  String get diseaseTitle => 'AI Disease Scan';
+
+  @override
+  String get diseaseScanButton => 'Scan crop leaf';
+
+  @override
+  String get diseaseSampleCondition => 'Leaf Blast Risk (Sample)';
+
+  @override
+  String get diseaseSampleConfidence => 'Confidence: 84%';
+
+  @override
+  String get diseaseSampleAction =>
+      'Avoid excess nitrogen and check moisture on upper leaves.';
+
+  @override
+  String get saveScanToRecords => 'Save scan to records';
+
+  @override
+  String get scanSavedMessage => 'Saved scan to records.';
 
   @override
   String get observationsTitle => 'Field observations';
 
   @override
-  String get observationTitleHint => 'Observation title';
-
-  @override
-  String get observationBodyHint => 'Notes from the field';
-
-  @override
-  String get cropTypeHint => 'Crop type (e.g. paddy)';
-
-  @override
-  String get saveObservation => 'Save observation';
-
-  @override
-  String get noObservationsYet => 'No observations saved yet.';
-
-  @override
-  String get validationRequired =>
-      'Please fill in title, crop type, and notes.';
+  String get noObservationsYet => 'No records saved yet.';
 
   @override
   String get featureDisabled => 'This feature is currently disabled.';
 
   @override
-  String get recoveryCodeLabel => 'Recovery code';
+  String get badgeSynced => 'Synced';
 
   @override
-  String get restoreCodeHint => 'Enter 6-character code';
+  String get badgeOffline => 'Offline';
 
   @override
-  String get restoreCodeButton => 'Restore data';
+  String get recoverySectionTitle => 'Recovery code';
 
   @override
-  String get restoreCodeNotFound => 'Recovery code not found.';
+  String get recoveryCodeLabel => 'Your 6-char code';
 
   @override
-  String get restoreCodeSuccess => 'Account restored.';
+  String get copyCodeButton => 'Copy';
+
+  @override
+  String get codeCopiedMessage => 'Code copied.';
+
+  @override
+  String get restoreCodeHint => 'Enter 6-char code';
+
+  @override
+  String get restoreCodeButton => 'Restore';
+
+  @override
+  String get restoreCodeNotFound => 'Code not found.';
+
+  @override
+  String get restoreCodeSuccess => 'Restored.';
+
+  @override
+  String get locationSectionTitle => 'Field GPS';
+
+  @override
+  String get locationGrantedLabel => 'GPS ready for field records';
+
+  @override
+  String get locationNeededLabel => 'Enable GPS for plot location';
+
+  @override
+  String get checkLocationPermission => 'Allow GPS';
+
+  @override
+  String get onboardingTitle => 'Set your farm location';
+
+  @override
+  String get onboardingSubtitle =>
+      'Use GPS or pick your region and town — works offline too.';
+
+  @override
+  String get useGpsButton => 'Use GPS location';
+
+  @override
+  String get regionLabel => 'Region / State';
+
+  @override
+  String get townLabel => 'Town / Township';
+
+  @override
+  String get saveLocationButton => 'Save location';
+
+  @override
+  String get skipLocationButton => 'Later';
+
+  @override
+  String get changeLocationButton => 'Change location';
+
+  @override
+  String get gpsFallbackNote =>
+      'GPS unavailable offline — pick region & town below.';
+
+  @override
+  String get navShops => 'Shops';
+
+  @override
+  String get recommendedMedicationsTitle => 'Recommended medications';
+
+  @override
+  String get nearbyShopsTitle => 'Shops in your area';
+
+  @override
+  String get orderFromShopButton => 'Order from shop';
+
+  @override
+  String get viewAllShopsButton => 'See all local shops';
+
+  @override
+  String shopFilterRegionBadge(String location) {
+    return 'Showing shops for $location';
+  }
+
+  @override
+  String get shopInStockBadge => 'In stock';
+
+  @override
+  String shopOrderSuccess(String shop) {
+    return 'Order saved ($shop) — will sync when online.';
+  }
+
+  @override
+  String get myOrdersTitle => 'Your medication orders';
+
+  @override
+  String get noShopsInArea => 'Showing nearest regional shops for your area.';
 }

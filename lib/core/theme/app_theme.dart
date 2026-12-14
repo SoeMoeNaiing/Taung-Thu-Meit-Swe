@@ -6,45 +6,40 @@ class AppColors extends ThemeExtension<AppColors> {
     required this.bgPage,
     required this.bgSurface,
     required this.borderSubtle,
+    required this.textMain,
+    required this.textMuted,
     required this.brandPrimary,
-    required this.brandHover,
     required this.brandTint,
     required this.accentHarvest,
     required this.accentHarvestTint,
     required this.accentInfo,
-    required this.textMain,
-    required this.textMuted,
+    required this.accentInfoTint,
   });
 
-  // 60% — Primary Canvas & Surfaces
   final Color bgPage;
   final Color bgSurface;
   final Color borderSubtle;
-
-  // 30% — Brand & Structural Anchor
-  final Color brandPrimary;
-  final Color brandHover;
-  final Color brandTint;
   final Color textMain;
   final Color textMuted;
-
-  // 10% — Functional & AI Highlights
+  final Color brandPrimary;
+  final Color brandTint;
   final Color accentHarvest;
   final Color accentHarvestTint;
   final Color accentInfo;
+  final Color accentInfoTint;
 
   static const AppColors light = AppColors(
     bgPage: Color(0xFFF8FAFC),
     bgSurface: Color(0xFFFFFFFF),
     borderSubtle: Color(0xFFE2E8F0),
+    textMain: Color(0xFF0F172A),
+    textMuted: Color(0xFF475569),
     brandPrimary: Color(0xFF166534),
-    brandHover: Color(0xFF14532D),
     brandTint: Color(0xFFDCFCE7),
     accentHarvest: Color(0xFFD97706),
     accentHarvestTint: Color(0xFFFEF3C7),
     accentInfo: Color(0xFF0284C7),
-    textMain: Color(0xFF0F172A),
-    textMuted: Color(0xFF475569),
+    accentInfoTint: Color(0xFFE0F2FE),
   );
 
   @override
@@ -52,27 +47,27 @@ class AppColors extends ThemeExtension<AppColors> {
     Color? bgPage,
     Color? bgSurface,
     Color? borderSubtle,
+    Color? textMain,
+    Color? textMuted,
     Color? brandPrimary,
-    Color? brandHover,
     Color? brandTint,
     Color? accentHarvest,
     Color? accentHarvestTint,
     Color? accentInfo,
-    Color? textMain,
-    Color? textMuted,
+    Color? accentInfoTint,
   }) {
     return AppColors(
       bgPage: bgPage ?? this.bgPage,
       bgSurface: bgSurface ?? this.bgSurface,
       borderSubtle: borderSubtle ?? this.borderSubtle,
+      textMain: textMain ?? this.textMain,
+      textMuted: textMuted ?? this.textMuted,
       brandPrimary: brandPrimary ?? this.brandPrimary,
-      brandHover: brandHover ?? this.brandHover,
       brandTint: brandTint ?? this.brandTint,
       accentHarvest: accentHarvest ?? this.accentHarvest,
       accentHarvestTint: accentHarvestTint ?? this.accentHarvestTint,
       accentInfo: accentInfo ?? this.accentInfo,
-      textMain: textMain ?? this.textMain,
-      textMuted: textMuted ?? this.textMuted,
+      accentInfoTint: accentInfoTint ?? this.accentInfoTint,
     );
   }
 
@@ -83,146 +78,166 @@ class AppColors extends ThemeExtension<AppColors> {
       bgPage: Color.lerp(bgPage, other.bgPage, t)!,
       bgSurface: Color.lerp(bgSurface, other.bgSurface, t)!,
       borderSubtle: Color.lerp(borderSubtle, other.borderSubtle, t)!,
-      brandPrimary: Color.lerp(brandPrimary, other.brandPrimary, t)!,
-      brandHover: Color.lerp(brandHover, other.brandHover, t)!,
-      brandTint: Color.lerp(brandTint, other.brandTint, t)!,
-      accentHarvest: Color.lerp(accentHarvest, other.accentHarvest, t)!,
-      accentHarvestTint:
-          Color.lerp(accentHarvestTint, other.accentHarvestTint, t)!,
-      accentInfo: Color.lerp(accentInfo, other.accentInfo, t)!,
       textMain: Color.lerp(textMain, other.textMain, t)!,
       textMuted: Color.lerp(textMuted, other.textMuted, t)!,
+      brandPrimary: Color.lerp(brandPrimary, other.brandPrimary, t)!,
+      brandTint: Color.lerp(brandTint, other.brandTint, t)!,
+      accentHarvest: Color.lerp(accentHarvest, other.accentHarvest, t)!,
+      accentHarvestTint: Color.lerp(
+        accentHarvestTint,
+        other.accentHarvestTint,
+        t,
+      )!,
+      accentInfo: Color.lerp(accentInfo, other.accentInfo, t)!,
+      accentInfoTint: Color.lerp(accentInfoTint, other.accentInfoTint, t)!,
     );
   }
 }
 
-extension AppColorsBuildContext on BuildContext {
+extension AppColorsContext on BuildContext {
   AppColors get appColors =>
       Theme.of(this).extension<AppColors>() ?? AppColors.light;
 }
 
 class AppTheme {
-  static const String myanmarFontFamily = 'NotoSansMyanmar';
-  static const double myanmarLineHeight = 1.6;
-
-  static ThemeData light({required String languageCode}) {
+  static ThemeData light({String languageCode = 'my'}) {
     const colors = AppColors.light;
     final isMyanmar = languageCode == 'my';
+    final lineHeight = isMyanmar ? 1.6 : 1.45;
 
-    final colorScheme = ColorScheme.fromSeed(
-      seedColor: colors.brandPrimary,
-      primary: colors.brandPrimary,
-      onPrimary: Colors.white,
-      primaryContainer: colors.brandTint,
-      onPrimaryContainer: colors.brandHover,
-      secondary: colors.accentHarvest,
-      onSecondary: Colors.white,
-      secondaryContainer: colors.accentHarvestTint,
-      onSecondaryContainer: colors.textMain,
-      tertiary: colors.accentInfo,
-      onTertiary: Colors.white,
-      surface: colors.bgSurface,
-      onSurface: colors.textMain,
-      onSurfaceVariant: colors.textMuted,
-      outline: colors.borderSubtle,
+    final baseScheme =
+        ColorScheme.fromSeed(
+          seedColor: colors.brandPrimary,
+          brightness: Brightness.light,
+          surface: colors.bgSurface,
+        ).copyWith(
+          primary: colors.brandPrimary,
+          onPrimary: Colors.white,
+          secondary: colors.accentInfo,
+          onSecondary: Colors.white,
+          surface: colors.bgSurface,
+          onSurface: colors.textMain,
+          outline: colors.borderSubtle,
+        );
+
+    final baseTextTheme = ThemeData.light().textTheme.apply(
+      fontFamily: 'NotoSansMyanmar',
+      bodyColor: colors.textMain,
+      displayColor: colors.textMain,
     );
 
-    final base = ThemeData(
+    final textTheme = baseTextTheme.copyWith(
+      headlineSmall: baseTextTheme.headlineSmall?.copyWith(
+        fontSize: 22,
+        fontWeight: FontWeight.w700,
+        height: lineHeight,
+      ),
+      titleLarge: baseTextTheme.titleLarge?.copyWith(
+        fontSize: 20,
+        fontWeight: FontWeight.w700,
+        height: lineHeight,
+      ),
+      titleMedium: baseTextTheme.titleMedium?.copyWith(
+        fontSize: 17,
+        fontWeight: FontWeight.w700,
+        height: lineHeight,
+      ),
+      titleSmall: baseTextTheme.titleSmall?.copyWith(
+        fontSize: 15,
+        fontWeight: FontWeight.w600,
+        height: lineHeight,
+      ),
+      bodyLarge: baseTextTheme.bodyLarge?.copyWith(
+        fontSize: 16,
+        height: lineHeight,
+      ),
+      bodyMedium: baseTextTheme.bodyMedium?.copyWith(
+        fontSize: 15,
+        height: lineHeight,
+      ),
+      bodySmall: baseTextTheme.bodySmall?.copyWith(
+        fontSize: 13,
+        height: lineHeight,
+      ),
+      labelLarge: baseTextTheme.labelLarge?.copyWith(
+        fontSize: 15,
+        fontWeight: FontWeight.w600,
+        height: lineHeight,
+      ),
+    );
+
+    return ThemeData(
       useMaterial3: true,
-      colorScheme: colorScheme,
+      colorScheme: baseScheme,
       scaffoldBackgroundColor: colors.bgPage,
-      fontFamily: isMyanmar ? myanmarFontFamily : null,
-      extensions: const <ThemeExtension<dynamic>>[colors],
+      fontFamily: 'NotoSansMyanmar',
+      textTheme: textTheme,
+      extensions: const [colors],
       appBarTheme: AppBarTheme(
         backgroundColor: colors.bgSurface,
         foregroundColor: colors.textMain,
         elevation: 0,
         scrolledUnderElevation: 0,
-        shape: Border(
-          bottom: BorderSide(color: colors.borderSubtle, width: 1),
-        ),
+        surfaceTintColor: Colors.transparent,
+        shape: Border(bottom: BorderSide(color: colors.borderSubtle, width: 1)),
       ),
       cardTheme: CardThemeData(
         color: colors.bgSurface,
         elevation: 0,
         margin: EdgeInsets.zero,
+        surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(16),
           side: BorderSide(color: colors.borderSubtle, width: 1),
-        ),
-      ),
-      dividerTheme: DividerThemeData(
-        color: colors.borderSubtle,
-        thickness: 1,
-      ),
-      inputDecorationTheme: InputDecorationTheme(
-        filled: true,
-        fillColor: colors.bgSurface,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
-          borderSide: BorderSide(color: colors.borderSubtle),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
-          borderSide: BorderSide(color: colors.borderSubtle),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
-          borderSide: BorderSide(color: colors.brandPrimary, width: 1.5),
         ),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
           backgroundColor: colors.brandPrimary,
           foregroundColor: Colors.white,
+          minimumSize: const Size(0, 54),
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(14),
           ),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           foregroundColor: colors.brandPrimary,
-          side: BorderSide(color: colors.borderSubtle),
+          minimumSize: const Size(0, 48),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          side: BorderSide(color: colors.borderSubtle, width: 1.2),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(14),
           ),
         ),
       ),
-    );
-
-    final scaledTextTheme = base.textTheme.apply(
-      fontFamily: isMyanmar ? myanmarFontFamily : null,
-      bodyColor: colors.textMain,
-      displayColor: colors.textMain,
-    );
-
-    final adjustedTextTheme = isMyanmar
-        ? _withLineHeight(scaledTextTheme, myanmarLineHeight)
-        : scaledTextTheme;
-
-    return base.copyWith(textTheme: adjustedTextTheme);
-  }
-
-  static TextTheme _withLineHeight(TextTheme theme, double height) {
-    TextStyle? apply(TextStyle? style) => style?.copyWith(height: height);
-    return theme.copyWith(
-      displayLarge: apply(theme.displayLarge),
-      displayMedium: apply(theme.displayMedium),
-      displaySmall: apply(theme.displaySmall),
-      headlineLarge: apply(theme.headlineLarge),
-      headlineMedium: apply(theme.headlineMedium),
-      headlineSmall: apply(theme.headlineSmall),
-      titleLarge: apply(theme.titleLarge),
-      titleMedium: apply(theme.titleMedium),
-      titleSmall: apply(theme.titleSmall),
-      bodyLarge: apply(theme.bodyLarge),
-      bodyMedium: apply(theme.bodyMedium),
-      bodySmall: apply(theme.bodySmall),
-      labelLarge: apply(theme.labelLarge),
-      labelMedium: apply(theme.labelMedium),
-      labelSmall: apply(theme.labelSmall),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: colors.bgPage,
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 14,
+          vertical: 14,
+        ),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: colors.borderSubtle),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: colors.borderSubtle),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: colors.brandPrimary, width: 1.6),
+        ),
+      ),
+      snackBarTheme: SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: colors.textMain,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
     );
   }
 }

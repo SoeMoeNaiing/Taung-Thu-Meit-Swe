@@ -74,7 +74,6 @@ void main() {
         readString: (k) async => storage[k],
         writeString: (k, v) async {
           storage[k] = v;
-          return true;
         },
       );
 
