@@ -19,29 +19,3 @@ final currentRecoveryCodeProvider = FutureProvider.autoDispose<String>((
   final service = ref.watch(recoveryCodeServiceProvider);
   return service.getOrCreateRecoveryCode(userId);
 });
-
-class RecoveryRestoreController extends AsyncNotifier<String?> {
-  @override
-  Future<String?> build() async => null;
-
-  Future<String?> restoreFromCode(String rawCode) async {
-    state = const AsyncLoading<String?>();
-    try {
-      final service = ref.read(recoveryCodeServiceProvider);
-      final restoredUserId = await service.restoreUserIdFromCode(rawCode);
-      if (restoredUserId != null && restoredUserId.isNotEmpty) {
-        ref.read(currentUserIdProvider.notifier).setUserId(restoredUserId);
-      }
-      state = AsyncData<String?>(restoredUserId);
-      return restoredUserId;
-    } catch (e, stack) {
-      state = AsyncError<String?>(e, stack);
-      return null;
-    }
-  }
-}
-
-final recoveryRestoreControllerProvider =
-    AsyncNotifierProvider.autoDispose<RecoveryRestoreController, String?>(
-      RecoveryRestoreController.new,
-    );

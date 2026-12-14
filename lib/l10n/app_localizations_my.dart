@@ -33,6 +33,10 @@ class AppLocalizationsMy extends AppLocalizations {
   String get syncNowButton => 'ယခု ချိတ်ဆက်သိမ်းဆည်းမည်';
 
   @override
+  String get syncFailedMessage =>
+      'ချိတ်ဆက်သိမ်းဆည်း၍ မရပါ။ မှတ်တမ်းများကို ဤစက်တွင် သိမ်းထားပါသည်။ ပြန်လည်ကြိုးစားပါ။';
+
+  @override
   String syncCompletedMessage(int count) {
     return 'မှတ်တမ်း $count ခု ချိတ်ဆက်ပြီးပါပြီ။';
   }

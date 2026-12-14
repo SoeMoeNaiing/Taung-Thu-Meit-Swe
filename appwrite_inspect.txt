@@ -1,0 +1,12 @@
+# Appwrite inspect
+endpoint : https://sgp.cloud.appwrite.io/v1
+project  : 6b1fa5950009d0da20b3
+
+## databases
+  - agrilink — AgriLink Myanmar
+
+### db: agrilink
+  collections:
+
+## users
+  total: 9

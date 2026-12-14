@@ -4,6 +4,7 @@ import 'package:taung_thu_meit_swe/l10n/app_localizations.dart';
 
 import 'core/i18n/locale_controller.dart';
 import 'core/routing/app_router.dart';
+import 'core/services/auth/auth_providers.dart';
 import 'core/theme/app_theme.dart';
 
 class TaungThuMeitSweApp extends ConsumerWidget {
@@ -11,6 +12,10 @@ class TaungThuMeitSweApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // Initialize the local farmer identity once per app launch.
+    // Results propagate to currentUserIdProvider → downstream rebuilds.
+    ref.watch(farmerIdentityBootstrapProvider);
+
     final locale = ref.watch(localeControllerProvider);
     final router = ref.watch(appRouterProvider);
 

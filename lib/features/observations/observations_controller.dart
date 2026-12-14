@@ -53,9 +53,11 @@ class ObservationsController extends AsyncNotifier<void> {
           lng: lng,
         ),
       );
+      if (!ref.mounted) return false;
       state = const AsyncData<void>(null);
       return true;
     } catch (e, stack) {
+      if (!ref.mounted) return false;
       state = AsyncError<void>(e, stack);
       return false;
     }

@@ -7,6 +7,7 @@
   "syncStatusSynced": "ချိတ်ဆက်ပြီး",
   "syncStatusPending": "အော့ဖ်လိုင်း {count} ခု",
   "syncNowButton": "ယခု ချိတ်ဆက်သိမ်းဆည်းမည်",
+  "syncFailedMessage": "ချိတ်ဆက်သိမ်းဆည်း၍ မရပါ။ မှတ်တမ်းများကို ဤစက်တွင် သိမ်းထားပါသည်။ ပြန်လည်ကြိုးစားပါ။",
   "syncCompletedMessage": "မှတ်တမ်း {count} ခု ချိတ်ဆက်ပြီးပါပြီ။",
   "weatherCachedBadge": "အော့ဖ်လိုင်း သိမ်းဆည်းမှု",
   "weatherUnavailable": "အော့ဖ်လိုင်းဖြစ်နေသဖြင့် ရာသီဥတုမရနိုင်ပါ။",

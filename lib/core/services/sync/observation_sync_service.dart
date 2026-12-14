@@ -27,16 +27,13 @@ class ObservationSyncRunner {
     var syncedCount = 0;
 
     for (final obs in pending) {
-      try {
-        final remoteId = await syncService.pushObservation(obs);
-        await repository.markObservationSynced(
-          localId: obs.id,
-          remoteId: remoteId,
-        );
-        syncedCount++;
-      } catch (_) {
-        break;
-      }
+      // Let failures reach the UI; this and later notes remain pending.
+      final remoteId = await syncService.pushObservation(obs);
+      await repository.markObservationSynced(
+        localId: obs.id,
+        remoteId: remoteId,
+      );
+      syncedCount++;
     }
 
     return syncedCount;

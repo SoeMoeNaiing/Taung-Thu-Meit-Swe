@@ -140,6 +140,12 @@ abstract class AppLocalizations {
   /// **'Sync pending notes'**
   String get syncNowButton;
 
+  /// No description provided for @syncFailedMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not sync. Your notes are saved on this device. Please try again.'**
+  String get syncFailedMessage;
+
   /// No description provided for @syncCompletedMessage.
   ///
   /// In en, this message translates to:

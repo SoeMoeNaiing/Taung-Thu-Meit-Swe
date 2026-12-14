@@ -27,4 +27,11 @@ abstract class ObservationRepository {
     required int localId,
     required String remoteId,
   });
+
+  /// Re-tags every observation owned by [fromUserId] to [toUserId].
+  /// Used when initializing a persistent local farmer ID from `local-guest`.
+  Future<int> reassignUser({
+    required String fromUserId,
+    required String toUserId,
+  });
 }

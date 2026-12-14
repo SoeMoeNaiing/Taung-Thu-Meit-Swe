@@ -1,0 +1,5537 @@
+=========== 1) /databases (raw) ===========
+{
+  "total": 1,
+  "databases": [
+    {
+      "$id": "agrilink",
+      "name": "AgriLink Myanmar",
+      "description": "Shared department, shop and Flutter agricultural platform",
+      "$createdAt": "2026-12-14T08:54:24.643+00:00",
+      "$updatedAt": "2026-12-14T08:54:24.643+00:00",
+      "enabled": true,
+      "type": "legacy",
+      "status": "ready",
+      "engine": null,
+      "specification": null,
+      "replicas": null,
+      "error": null,
+      "containerStatus": null,
+      "lifecycleState": null,
+      "policies": [],
+      "archives": []
+    }
+  ]
+}
+
+=========== 2) /databases/agrilink/collections (raw, incl disabled) ===========
+{
+  "message": "app.6b1fa5950009d0da20b3@service.sgp.cloud.appwrite.io (role: applications) missing scopes ([\"collections.read\"])",
+  "code": 401,
+  "type": "general_unauthorized_scope",
+  "version": "2.8.0"
+}
+
+=========== 3) /tablesdb (Appwrite 1.6+ Tables) ===========
+{
+  "total": 1,
+  "databases": [
+    {
+      "$id": "agrilink",
+      "name": "AgriLink Myanmar",
+      "description": "Shared department, shop and Flutter agricultural platform",
+      "$createdAt": "2026-12-14T08:54:24.643+00:00",
+      "$updatedAt": "2026-12-14T08:54:24.643+00:00",
+      "enabled": true,
+      "type": "legacy",
+      "status": "ready",
+      "engine": null,
+      "specification": null,
+      "replicas": null,
+      "error": null,
+      "containerStatus": null,
+      "lifecycleState": null,
+      "policies": [],
+      "archives": []
+    }
+  ]
+}
+
+=========== 4) /tablesdb/agrilink/tables (if tablesdb exists) ===========
+{
+  "total": 28,
+  "tables": [
+    {
+      "$id": "staff_profiles",
+      "$createdAt": "2026-12-14T08:56:59.104+00:00",
+      "$updatedAt": "2026-12-14T08:56:59.104+00:00",
+      "$permissions": [
+        "read(\"label:superadmin\")",
+        "read(\"label:departmentadmin\")"
+      ],
+      "databaseId": "agrilink",
+      "name": "staff_profiles",
+      "description": "",
+      "enabled": true,
+      "rowSecurity": true,
+      "columns": [
+        {
+          "key": "userId",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T08:56:59.404+00:00",
+          "$updatedAt": "2026-12-14T08:56:59.404+00:00",
+          "size": 36,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "name",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T08:56:59.404+00:00",
+          "$updatedAt": "2026-12-14T08:56:59.404+00:00",
+          "size": 160,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "email",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T08:56:59.404+00:00",
+          "$updatedAt": "2026-12-14T08:56:59.404+00:00",
+          "size": 254,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "role",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T08:56:59.404+00:00",
+          "$updatedAt": "2026-12-14T08:56:59.404+00:00",
+          "size": 40,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "phone",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:56:59.404+00:00",
+          "$updatedAt": "2026-12-14T08:56:59.404+00:00",
+          "size": 40,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "townships",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": true,
+          "$createdAt": "2026-12-14T08:56:59.404+00:00",
+          "$updatedAt": "2026-12-14T08:56:59.404+00:00",
+          "size": 120,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "region",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:56:59.404+00:00",
+          "$updatedAt": "2026-12-14T08:56:59.404+00:00",
+          "size": 120,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "shopId",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:56:59.404+00:00",
+          "$updatedAt": "2026-12-14T08:56:59.404+00:00",
+          "size": 36,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "active",
+          "description": "",
+          "type": "boolean",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T08:56:59.404+00:00",
+          "$updatedAt": "2026-12-14T08:56:59.404+00:00",
+          "default": null
+        },
+        {
+          "key": "searchText",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:56:59.404+00:00",
+          "$updatedAt": "2026-12-14T08:56:59.404+00:00",
+          "size": 2048,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "status",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:56:59.404+00:00",
+          "$updatedAt": "2026-12-14T08:56:59.404+00:00",
+          "size": 40,
+          "default": null,
+          "encrypt": false
+        }
+      ],
+      "indexes": [
+        {
+          "$id": "37456_1_by_userId",
+          "$createdAt": "2026-12-14T08:56:59.421+00:00",
+          "$updatedAt": "2026-12-14T08:56:59.421+00:00",
+          "key": "by_userId",
+          "description": "",
+          "type": "unique",
+          "status": "available",
+          "error": "",
+          "columns": [
+            "userId"
+          ],
+          "lengths": [
+            0
+          ],
+          "orders": []
+        },
+        {
+          "$id": "37456_1_by_role",
+          "$createdAt": "2026-12-14T08:56:59.421+00:00",
+          "$updatedAt": "2026-12-14T08:56:59.421+00:00",
+          "key": "by_role",
+          "description": "",
+          "type": "key",
+          "status": "available",
+          "error": "",
+          "columns": [
+            "role"
+          ],
+          "lengths": [
+            0
+          ],
+          "orders": []
+        },
+        {
+          "$id": "37456_1_by_shopId",
+          "$createdAt": "2026-12-14T08:56:59.421+00:00",
+          "$updatedAt": "2026-12-14T08:56:59.421+00:00",
+          "key": "by_shopId",
+          "description": "",
+          "type": "key",
+          "status": "available",
+          "error": "",
+          "columns": [
+            "shopId"
+          ],
+          "lengths": [
+            0
+          ],
+          "orders": []
+        },
+        {
+          "$id": "37456_1_by_status",
+          "$createdAt": "2026-12-14T08:56:59.421+00:00",
+          "$updatedAt": "2026-12-14T08:56:59.421+00:00",
+          "key": "by_status",
+          "description": "",
+          "type": "key",
+          "status": "available",
+          "error": "",
+          "columns": [
+            "status"
+          ],
+          "lengths": [
+            0
+          ],
+          "orders": []
+        },
+        {
+          "$id": "37456_1_search",
+          "$createdAt": "2026-12-14T08:56:59.421+00:00",
+          "$updatedAt": "2026-12-14T08:56:59.421+00:00",
+          "key": "search",
+          "description": "",
+          "type": "fulltext",
+          "status": "available",
+          "error": "",
+          "columns": [
+            "searchText"
+          ],
+          "lengths": [
+            0
+          ],
+          "orders": []
+        }
+      ],
+      "bytesMax": 65535,
+      "bytesUsed": 12194
+    },
+    {
+      "$id": "officer_assignments",
+      "$createdAt": "2026-12-14T08:57:20.213+00:00",
+      "$updatedAt": "2026-12-14T08:57:20.213+00:00",
+      "$permissions": [
+        "read(\"label:superadmin\")",
+        "read(\"label:departmentadmin\")"
+      ],
+      "databaseId": "agrilink",
+      "name": "officer_assignments",
+      "description": "",
+      "enabled": true,
+      "rowSecurity": true,
+      "columns": [
+        {
+          "key": "officerId",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:20.523+00:00",
+          "$updatedAt": "2026-12-14T08:57:20.523+00:00",
+          "size": 36,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "township",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:20.523+00:00",
+          "$updatedAt": "2026-12-14T08:57:20.523+00:00",
+          "size": 120,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "region",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:20.523+00:00",
+          "$updatedAt": "2026-12-14T08:57:20.523+00:00",
+          "size": 120,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "responsibilities",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:20.523+00:00",
+          "$updatedAt": "2026-12-14T08:57:20.523+00:00",
+          "size": 2000,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "searchText",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:20.523+00:00",
+          "$updatedAt": "2026-12-14T08:57:20.523+00:00",
+          "size": 2048,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "status",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:20.523+00:00",
+          "$updatedAt": "2026-12-14T08:57:20.523+00:00",
+          "size": 40,
+          "default": null,
+          "encrypt": false
+        }
+      ],
+      "indexes": [
+        {
+          "$id": "37456_2_by_officerId",
+          "$createdAt": "2026-12-14T08:57:20.540+00:00",
+          "$updatedAt": "2026-12-14T08:57:20.540+00:00",
+          "key": "by_officerId",
+          "description": "",
+          "type": "key",
+          "status": "available",
+          "error": "",
+          "columns": [
+            "officerId"
+          ],
+          "lengths": [
+            0
+          ],
+          "orders": []
+        },
+        {
+          "$id": "37456_2_by_township",
+          "$createdAt": "2026-12-14T08:57:20.540+00:00",
+          "$updatedAt": "2026-12-14T08:57:20.540+00:00",
+          "key": "by_township",
+          "description": "",
+          "type": "key",
+          "status": "available",
+          "error": "",
+          "columns": [
+            "township"
+          ],
+          "lengths": [
+            0
+          ],
+          "orders": []
+        },
+        {
+          "$id": "37456_2_by_status",
+          "$createdAt": "2026-12-14T08:57:20.540+00:00",
+          "$updatedAt": "2026-12-14T08:57:20.540+00:00",
+          "key": "by_status",
+          "description": "",
+          "type": "key",
+          "status": "available",
+          "error": "",
+          "columns": [
+            "status"
+          ],
+          "lengths": [
+            0
+          ],
+          "orders": []
+        },
+        {
+          "$id": "37456_2_search",
+          "$createdAt": "2026-12-14T08:57:20.540+00:00",
+          "$updatedAt": "2026-12-14T08:57:20.540+00:00",
+          "key": "search",
+          "description": "",
+          "type": "fulltext",
+          "status": "available",
+          "error": "",
+          "columns": [
+            "searchText"
+          ],
+          "lengths": [
+            0
+          ],
+          "orders": []
+        }
+      ],
+      "bytesMax": 65535,
+      "bytesUsed": 18531
+    },
+    {
+      "$id": "audit_logs",
+      "$createdAt": "2026-12-14T08:57:21.422+00:00",
+      "$updatedAt": "2026-12-14T08:57:21.422+00:00",
+      "$permissions": [
+        "read(\"label:superadmin\")",
+        "read(\"label:departmentadmin\")"
+      ],
+      "databaseId": "agrilink",
+      "name": "audit_logs",
+      "description": "",
+      "enabled": true,
+      "rowSecurity": true,
+      "columns": [
+        {
+          "key": "actorId",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:21.740+00:00",
+          "$updatedAt": "2026-12-14T08:57:21.740+00:00",
+          "size": 36,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "action",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:21.740+00:00",
+          "$updatedAt": "2026-12-14T08:57:21.740+00:00",
+          "size": 80,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "resource",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:21.740+00:00",
+          "$updatedAt": "2026-12-14T08:57:21.740+00:00",
+          "size": 80,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "resourceId",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:21.740+00:00",
+          "$updatedAt": "2026-12-14T08:57:21.740+00:00",
+          "size": 36,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "details",
+          "description": "",
+          "type": "mediumtext",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:21.740+00:00",
+          "$updatedAt": "2026-12-14T08:57:21.740+00:00",
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "occurredAt",
+          "description": "",
+          "type": "datetime",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:21.740+00:00",
+          "$updatedAt": "2026-12-14T08:57:21.740+00:00",
+          "format": "",
+          "default": null
+        },
+        {
+          "key": "searchText",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:21.740+00:00",
+          "$updatedAt": "2026-12-14T08:57:21.740+00:00",
+          "size": 2048,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "status",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:21.740+00:00",
+          "$updatedAt": "2026-12-14T08:57:21.740+00:00",
+          "size": 40,
+          "default": null,
+          "encrypt": false
+        }
+      ],
+      "indexes": [
+        {
+          "$id": "37456_3_by_actorId",
+          "$createdAt": "2026-12-14T08:57:21.760+00:00",
+          "$updatedAt": "2026-12-14T08:57:21.760+00:00",
+          "key": "by_actorId",
+          "description": "",
+          "type": "key",
+          "status": "available",
+          "error": "",
+          "columns": [
+            "actorId"
+          ],
+          "lengths": [
+            0
+          ],
+          "orders": []
+        },
+        {
+          "$id": "37456_3_by_resourceId",
+          "$createdAt": "2026-12-14T08:57:21.760+00:00",
+          "$updatedAt": "2026-12-14T08:57:21.760+00:00",
+          "key": "by_resourceId",
+          "description": "",
+          "type": "key",
+          "status": "available",
+          "error": "",
+          "columns": [
+            "resourceId"
+          ],
+          "lengths": [
+            0
+          ],
+          "orders": []
+        },
+        {
+          "$id": "37456_3_by_status",
+          "$createdAt": "2026-12-14T08:57:21.760+00:00",
+          "$updatedAt": "2026-12-14T08:57:21.760+00:00",
+          "key": "by_status",
+          "description": "",
+          "type": "key",
+          "status": "available",
+          "error": "",
+          "columns": [
+            "status"
+          ],
+          "lengths": [
+            0
+          ],
+          "orders": []
+        },
+        {
+          "$id": "37456_3_search",
+          "$createdAt": "2026-12-14T08:57:21.760+00:00",
+          "$updatedAt": "2026-12-14T08:57:21.760+00:00",
+          "key": "search",
+          "description": "",
+          "type": "fulltext",
+          "status": "available",
+          "error": "",
+          "columns": [
+            "searchText"
+          ],
+          "lengths": [
+            0
+          ],
+          "orders": []
+        }
+      ],
+      "bytesMax": 65535,
+      "bytesUsed": 10381
+    },
+    {
+      "$id": "notifications",
+      "$createdAt": "2026-12-14T08:57:22.547+00:00",
+      "$updatedAt": "2026-12-14T08:57:22.547+00:00",
+      "$permissions": [
+        "read(\"label:superadmin\")",
+        "read(\"label:departmentadmin\")"
+      ],
+      "databaseId": "agrilink",
+      "name": "notifications",
+      "description": "",
+      "enabled": true,
+      "rowSecurity": true,
+      "columns": [
+        {
+          "key": "userId",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:22.889+00:00",
+          "$updatedAt": "2026-12-14T08:57:22.889+00:00",
+          "size": 36,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "title",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:22.889+00:00",
+          "$updatedAt": "2026-12-14T08:57:22.889+00:00",
+          "size": 255,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "message",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:22.889+00:00",
+          "$updatedAt": "2026-12-14T08:57:22.889+00:00",
+          "size": 2000,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "href",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:22.889+00:00",
+          "$updatedAt": "2026-12-14T08:57:22.889+00:00",
+          "size": 255,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "read",
+          "description": "",
+          "type": "boolean",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:22.889+00:00",
+          "$updatedAt": "2026-12-14T08:57:22.889+00:00",
+          "default": null
+        },
+        {
+          "key": "searchText",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:22.889+00:00",
+          "$updatedAt": "2026-12-14T08:57:22.889+00:00",
+          "size": 2048,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "status",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:22.889+00:00",
+          "$updatedAt": "2026-12-14T08:57:22.889+00:00",
+          "size": 40,
+          "default": null,
+          "encrypt": false
+        }
+      ],
+      "indexes": [
+        {
+          "$id": "37456_4_by_userId",
+          "$createdAt": "2026-12-14T08:57:22.912+00:00",
+          "$updatedAt": "2026-12-14T08:57:22.912+00:00",
+          "key": "by_userId",
+          "description": "",
+          "type": "key",
+          "status": "available",
+          "error": "",
+          "columns": [
+            "userId"
+          ],
+          "lengths": [
+            0
+          ],
+          "orders": []
+        },
+        {
+          "$id": "37456_4_by_status",
+          "$createdAt": "2026-12-14T08:57:22.912+00:00",
+          "$updatedAt": "2026-12-14T08:57:22.912+00:00",
+          "key": "by_status",
+          "description": "",
+          "type": "key",
+          "status": "available",
+          "error": "",
+          "columns": [
+            "status"
+          ],
+          "lengths": [
+            0
+          ],
+          "orders": []
+        },
+        {
+          "$id": "37456_4_search",
+          "$createdAt": "2026-12-14T08:57:22.912+00:00",
+          "$updatedAt": "2026-12-14T08:57:22.912+00:00",
+          "key": "search",
+          "description": "",
+          "type": "fulltext",
+          "status": "available",
+          "error": "",
+          "columns": [
+            "searchText"
+          ],
+          "lengths": [
+            0
+          ],
+          "orders": []
+        }
+      ],
+      "bytesMax": 65535,
+      "bytesUsed": 19612
+    },
+    {
+      "$id": "shops",
+      "$createdAt": "2026-12-14T08:57:23.599+00:00",
+      "$updatedAt": "2026-12-14T08:57:23.599+00:00",
+      "$permissions": [
+        "read(\"label:superadmin\")",
+        "read(\"label:departmentadmin\")"
+      ],
+      "databaseId": "agrilink",
+      "name": "shops",
+      "description": "",
+      "enabled": true,
+      "rowSecurity": true,
+      "columns": [
+        {
+          "key": "ownerId",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:23.930+00:00",
+          "$updatedAt": "2026-12-14T08:57:23.930+00:00",
+          "size": 36,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "name",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:23.930+00:00",
+          "$updatedAt": "2026-12-14T08:57:23.930+00:00",
+          "size": 160,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "ownerName",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:23.930+00:00",
+          "$updatedAt": "2026-12-14T08:57:23.930+00:00",
+          "size": 160,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "phone",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:23.930+00:00",
+          "$updatedAt": "2026-12-14T08:57:23.930+00:00",
+          "size": 40,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "address",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:23.930+00:00",
+          "$updatedAt": "2026-12-14T08:57:23.930+00:00",
+          "size": 1000,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "city",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:23.930+00:00",
+          "$updatedAt": "2026-12-14T08:57:23.930+00:00",
+          "size": 120,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "township",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:23.930+00:00",
+          "$updatedAt": "2026-12-14T08:57:23.930+00:00",
+          "size": 120,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "village",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:23.930+00:00",
+          "$updatedAt": "2026-12-14T08:57:23.930+00:00",
+          "size": 120,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "latitude",
+          "description": "",
+          "type": "double",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:23.930+00:00",
+          "$updatedAt": "2026-12-14T08:57:23.930+00:00",
+          "min": -1.7976931348623157E+308,
+          "max": 1.7976931348623157E+308,
+          "default": null
+        },
+        {
+          "key": "longitude",
+          "description": "",
+          "type": "double",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:23.930+00:00",
+          "$updatedAt": "2026-12-14T08:57:23.930+00:00",
+          "min": -1.7976931348623157E+308,
+          "max": 1.7976931348623157E+308,
+          "default": null
+        },
+        {
+          "key": "openingHours",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:23.930+00:00",
+          "$updatedAt": "2026-12-14T08:57:23.930+00:00",
+          "size": 1000,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "description",
+          "description": "",
+          "type": "mediumtext",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:23.930+00:00",
+          "$updatedAt": "2026-12-14T08:57:23.930+00:00",
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "logoId",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:23.930+00:00",
+          "$updatedAt": "2026-12-14T08:57:23.930+00:00",
+          "size": 36,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "verificationFileIds",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": true,
+          "$createdAt": "2026-12-14T08:57:23.930+00:00",
+          "$updatedAt": "2026-12-14T08:57:23.930+00:00",
+          "size": 36,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "searchText",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:23.930+00:00",
+          "$updatedAt": "2026-12-14T08:57:23.930+00:00",
+          "size": 2048,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "status",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:23.930+00:00",
+          "$updatedAt": "2026-12-14T08:57:23.930+00:00",
+          "size": 40,
+          "default": null,
+          "encrypt": false
+        }
+      ],
+      "indexes": [
+        {
+          "$id": "37456_5_by_ownerId",
+          "$createdAt": "2026-12-14T08:57:23.953+00:00",
+          "$updatedAt": "2026-12-14T08:57:23.953+00:00",
+          "key": "by_ownerId",
+          "description": "",
+          "type": "key",
+          "status": "available",
+          "error": "",
+          "columns": [
+            "ownerId"
+          ],
+          "lengths": [
+            0
+          ],
+          "orders": []
+        },
+        {
+          "$id": "37456_5_by_township",
+          "$createdAt": "2026-12-14T08:57:23.953+00:00",
+          "$updatedAt": "2026-12-14T08:57:23.953+00:00",
+          "key": "by_township",
+          "description": "",
+          "type": "key",
+          "status": "available",
+          "error": "",
+          "columns": [
+            "township"
+          ],
+          "lengths": [
+            0
+          ],
+          "orders": []
+        },
+        {
+          "$id": "37456_5_by_status",
+          "$createdAt": "2026-12-14T08:57:23.953+00:00",
+          "$updatedAt": "2026-12-14T08:57:23.953+00:00",
+          "key": "by_status",
+          "description": "",
+          "type": "key",
+          "status": "available",
+          "error": "",
+          "columns": [
+            "status"
+          ],
+          "lengths": [
+            0
+          ],
+          "orders": []
+        },
+        {
+          "$id": "37456_5_search",
+          "$createdAt": "2026-12-14T08:57:23.953+00:00",
+          "$updatedAt": "2026-12-14T08:57:23.953+00:00",
+          "key": "search",
+          "description": "",
+          "type": "fulltext",
+          "status": "available",
+          "error": "",
+          "columns": [
+            "searchText"
+          ],
+          "lengths": [
+            0
+          ],
+          "orders": []
+        }
+      ],
+      "bytesMax": 65535,
+      "bytesUsed": 20658
+    },
+    {
+      "$id": "products",
+      "$createdAt": "2026-12-14T08:57:25.132+00:00",
+      "$updatedAt": "2026-12-14T08:57:25.132+00:00",
+      "$permissions": [
+        "read(\"label:superadmin\")",
+        "read(\"label:departmentadmin\")"
+      ],
+      "databaseId": "agrilink",
+      "name": "products",
+      "description": "",
+      "enabled": true,
+      "rowSecurity": true,
+      "columns": [
+        {
+          "key": "shopId",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:25.449+00:00",
+          "$updatedAt": "2026-12-14T08:57:25.449+00:00",
+          "size": 36,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "name",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:25.449+00:00",
+          "$updatedAt": "2026-12-14T08:57:25.449+00:00",
+          "size": 255,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "description",
+          "description": "",
+          "type": "mediumtext",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:25.449+00:00",
+          "$updatedAt": "2026-12-14T08:57:25.449+00:00",
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "categoryId",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:25.449+00:00",
+          "$updatedAt": "2026-12-14T08:57:25.449+00:00",
+          "size": 36,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "category",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:25.449+00:00",
+          "$updatedAt": "2026-12-14T08:57:25.449+00:00",
+          "size": 120,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "price",
+          "description": "",
+          "type": "double",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:25.449+00:00",
+          "$updatedAt": "2026-12-14T08:57:25.449+00:00",
+          "min": -1.7976931348623157E+308,
+          "max": 1.7976931348623157E+308,
+          "default": null
+        },
+        {
+          "key": "stock",
+          "description": "",
+          "type": "integer",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:25.449+00:00",
+          "$updatedAt": "2026-12-14T08:57:25.449+00:00",
+          "min": -9223372036854775808,
+          "max": 9223372036854775807,
+          "default": null
+        },
+        {
+          "key": "lowStockThreshold",
+          "description": "",
+          "type": "integer",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:25.449+00:00",
+          "$updatedAt": "2026-12-14T08:57:25.449+00:00",
+          "min": -9223372036854775808,
+          "max": 9223372036854775807,
+          "default": null
+        },
+        {
+          "key": "unit",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:25.449+00:00",
+          "$updatedAt": "2026-12-14T08:57:25.449+00:00",
+          "size": 80,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "expiryDate",
+          "description": "",
+          "type": "datetime",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:25.449+00:00",
+          "$updatedAt": "2026-12-14T08:57:25.449+00:00",
+          "format": "",
+          "default": null
+        },
+        {
+          "key": "registrationNumber",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:25.449+00:00",
+          "$updatedAt": "2026-12-14T08:57:25.449+00:00",
+          "size": 120,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "imageIds",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": true,
+          "$createdAt": "2026-12-14T08:57:25.449+00:00",
+          "$updatedAt": "2026-12-14T08:57:25.449+00:00",
+          "size": 36,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "available",
+          "description": "",
+          "type": "boolean",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:25.449+00:00",
+          "$updatedAt": "2026-12-14T08:57:25.449+00:00",
+          "default": null
+        },
+        {
+          "key": "approvalStatus",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:25.449+00:00",
+          "$updatedAt": "2026-12-14T08:57:25.449+00:00",
+          "size": 40,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "batchNumber",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:25.449+00:00",
+          "$updatedAt": "2026-12-14T08:57:25.449+00:00",
+          "size": 120,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "searchText",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:25.449+00:00",
+          "$updatedAt": "2026-12-14T08:57:25.449+00:00",
+          "size": 2048,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "status",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:25.449+00:00",
+          "$updatedAt": "2026-12-14T08:57:25.449+00:00",
+          "size": 40,
+          "default": null,
+          "encrypt": false
+        }
+      ],
+      "indexes": [
+        {
+          "$id": "37456_6_by_shopId",
+          "$createdAt": "2026-12-14T08:57:25.466+00:00",
+          "$updatedAt": "2026-12-14T08:57:25.466+00:00",
+          "key": "by_shopId",
+          "description": "",
+          "type": "key",
+          "status": "available",
+          "error": "",
+          "columns": [
+            "shopId"
+          ],
+          "lengths": [
+            0
+          ],
+          "orders": []
+        },
+        {
+          "$id": "37456_6_by_categoryId",
+          "$createdAt": "2026-12-14T08:57:25.466+00:00",
+          "$updatedAt": "2026-12-14T08:57:25.466+00:00",
+          "key": "by_categoryId",
+          "description": "",
+          "type": "key",
+          "status": "available",
+          "error": "",
+          "columns": [
+            "categoryId"
+          ],
+          "lengths": [
+            0
+          ],
+          "orders": []
+        },
+        {
+          "$id": "37456_6_by_status",
+          "$createdAt": "2026-12-14T08:57:25.466+00:00",
+          "$updatedAt": "2026-12-14T08:57:25.466+00:00",
+          "key": "by_status",
+          "description": "",
+          "type": "key",
+          "status": "available",
+          "error": "",
+          "columns": [
+            "status"
+          ],
+          "lengths": [
+            0
+          ],
+          "orders": []
+        },
+        {
+          "$id": "37456_6_search",
+          "$createdAt": "2026-12-14T08:57:25.466+00:00",
+          "$updatedAt": "2026-12-14T08:57:25.466+00:00",
+          "key": "search",
+          "description": "",
+          "type": "fulltext",
+          "status": "available",
+          "error": "",
+          "columns": [
+            "searchText"
+          ],
+          "lengths": [
+            0
+          ],
+          "orders": []
+        }
+      ],
+      "bytesMax": 65535,
+      "bytesUsed": 12730
+    },
+    {
+      "$id": "categories",
+      "$createdAt": "2026-12-14T08:57:26.185+00:00",
+      "$updatedAt": "2026-12-14T08:57:26.185+00:00",
+      "$permissions": [
+        "read(\"label:superadmin\")",
+        "read(\"label:departmentadmin\")"
+      ],
+      "databaseId": "agrilink",
+      "name": "categories",
+      "description": "",
+      "enabled": true,
+      "rowSecurity": true,
+      "columns": [
+        {
+          "key": "shopId",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:26.474+00:00",
+          "$updatedAt": "2026-12-14T08:57:26.474+00:00",
+          "size": 36,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "name",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:26.474+00:00",
+          "$updatedAt": "2026-12-14T08:57:26.474+00:00",
+          "size": 120,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "description",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:26.474+00:00",
+          "$updatedAt": "2026-12-14T08:57:26.474+00:00",
+          "size": 1000,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "searchText",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:26.474+00:00",
+          "$updatedAt": "2026-12-14T08:57:26.474+00:00",
+          "size": 2048,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "status",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:26.474+00:00",
+          "$updatedAt": "2026-12-14T08:57:26.474+00:00",
+          "size": 40,
+          "default": null,
+          "encrypt": false
+        }
+      ],
+      "indexes": [
+        {
+          "$id": "37456_7_by_shopId",
+          "$createdAt": "2026-12-14T08:57:26.495+00:00",
+          "$updatedAt": "2026-12-14T08:57:26.495+00:00",
+          "key": "by_shopId",
+          "description": "",
+          "type": "key",
+          "status": "available",
+          "error": "",
+          "columns": [
+            "shopId"
+          ],
+          "lengths": [
+            0
+          ],
+          "orders": []
+        },
+        {
+          "$id": "37456_7_by_status",
+          "$createdAt": "2026-12-14T08:57:26.495+00:00",
+          "$updatedAt": "2026-12-14T08:57:26.495+00:00",
+          "key": "by_status",
+          "description": "",
+          "type": "key",
+          "status": "available",
+          "error": "",
+          "columns": [
+            "status"
+          ],
+          "lengths": [
+            0
+          ],
+          "orders": []
+        },
+        {
+          "$id": "37456_7_search",
+          "$createdAt": "2026-12-14T08:57:26.495+00:00",
+          "$updatedAt": "2026-12-14T08:57:26.495+00:00",
+          "key": "search",
+          "description": "",
+          "type": "fulltext",
+          "status": "available",
+          "error": "",
+          "columns": [
+            "searchText"
+          ],
+          "lengths": [
+            0
+          ],
+          "orders": []
+        }
+      ],
+      "bytesMax": 65535,
+      "bytesUsed": 14050
+    },
+    {
+      "$id": "inventory_transactions",
+      "$createdAt": "2026-12-14T08:57:27.275+00:00",
+      "$updatedAt": "2026-12-14T08:57:27.275+00:00",
+      "$permissions": [
+        "read(\"label:superadmin\")",
+        "read(\"label:departmentadmin\")"
+      ],
+      "databaseId": "agrilink",
+      "name": "inventory_transactions",
+      "description": "",
+      "enabled": true,
+      "rowSecurity": true,
+      "columns": [
+        {
+          "key": "shopId",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:27.594+00:00",
+          "$updatedAt": "2026-12-14T08:57:27.594+00:00",
+          "size": 36,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "productId",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:27.594+00:00",
+          "$updatedAt": "2026-12-14T08:57:27.594+00:00",
+          "size": 36,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "quantity",
+          "description": "",
+          "type": "integer",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:27.594+00:00",
+          "$updatedAt": "2026-12-14T08:57:27.594+00:00",
+          "min": -9223372036854775808,
+          "max": 9223372036854775807,
+          "default": null
+        },
+        {
+          "key": "reason",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:27.594+00:00",
+          "$updatedAt": "2026-12-14T08:57:27.594+00:00",
+          "size": 1000,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "batchNumber",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:27.594+00:00",
+          "$updatedAt": "2026-12-14T08:57:27.594+00:00",
+          "size": 120,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "expiryDate",
+          "description": "",
+          "type": "datetime",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:27.594+00:00",
+          "$updatedAt": "2026-12-14T08:57:27.594+00:00",
+          "format": "",
+          "default": null
+        },
+        {
+          "key": "actorId",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:27.594+00:00",
+          "$updatedAt": "2026-12-14T08:57:27.594+00:00",
+          "size": 36,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "orderId",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:27.594+00:00",
+          "$updatedAt": "2026-12-14T08:57:27.594+00:00",
+          "size": 36,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "searchText",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:27.594+00:00",
+          "$updatedAt": "2026-12-14T08:57:27.594+00:00",
+          "size": 2048,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "status",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:27.594+00:00",
+          "$updatedAt": "2026-12-14T08:57:27.594+00:00",
+          "size": 40,
+          "default": null,
+          "encrypt": false
+        }
+      ],
+      "indexes": [
+        {
+          "$id": "37456_8_by_shopId",
+          "$createdAt": "2026-12-14T08:57:27.613+00:00",
+          "$updatedAt": "2026-12-14T08:57:27.613+00:00",
+          "key": "by_shopId",
+          "description": "",
+          "type": "key",
+          "status": "available",
+          "error": "",
+          "columns": [
+            "shopId"
+          ],
+          "lengths": [
+            0
+          ],
+          "orders": []
+        },
+        {
+          "$id": "37456_8_by_productId",
+          "$createdAt": "2026-12-14T08:57:27.613+00:00",
+          "$updatedAt": "2026-12-14T08:57:27.613+00:00",
+          "key": "by_productId",
+          "description": "",
+          "type": "key",
+          "status": "available",
+          "error": "",
+          "columns": [
+            "productId"
+          ],
+          "lengths": [
+            0
+          ],
+          "orders": []
+        },
+        {
+          "$id": "37456_8_by_orderId",
+          "$createdAt": "2026-12-14T08:57:27.613+00:00",
+          "$updatedAt": "2026-12-14T08:57:27.613+00:00",
+          "key": "by_orderId",
+          "description": "",
+          "type": "key",
+          "status": "available",
+          "error": "",
+          "columns": [
+            "orderId"
+          ],
+          "lengths": [
+            0
+          ],
+          "orders": []
+        },
+        {
+          "$id": "37456_8_by_status",
+          "$createdAt": "2026-12-14T08:57:27.613+00:00",
+          "$updatedAt": "2026-12-14T08:57:27.613+00:00",
+          "key": "by_status",
+          "description": "",
+          "type": "key",
+          "status": "available",
+          "error": "",
+          "columns": [
+            "status"
+          ],
+          "lengths": [
+            0
+          ],
+          "orders": []
+        },
+        {
+          "$id": "37456_8_search",
+          "$createdAt": "2026-12-14T08:57:27.613+00:00",
+          "$updatedAt": "2026-12-14T08:57:27.613+00:00",
+          "key": "search",
+          "description": "",
+          "type": "fulltext",
+          "status": "available",
+          "error": "",
+          "columns": [
+            "searchText"
+          ],
+          "lengths": [
+            0
+          ],
+          "orders": []
+        }
+      ],
+      "bytesMax": 65535,
+      "bytesUsed": 14500
+    },
+    {
+      "$id": "orders",
+      "$createdAt": "2026-12-14T08:57:28.349+00:00",
+      "$updatedAt": "2026-12-14T08:57:28.349+00:00",
+      "$permissions": [
+        "read(\"label:superadmin\")",
+        "read(\"label:departmentadmin\")"
+      ],
+      "databaseId": "agrilink",
+      "name": "orders",
+      "description": "",
+      "enabled": true,
+      "rowSecurity": true,
+      "columns": [
+        {
+          "key": "shopId",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:28.662+00:00",
+          "$updatedAt": "2026-12-14T08:57:28.662+00:00",
+          "size": 36,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "reference",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:28.662+00:00",
+          "$updatedAt": "2026-12-14T08:57:28.662+00:00",
+          "size": 36,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "trackingHash",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:28.662+00:00",
+          "$updatedAt": "2026-12-14T08:57:28.662+00:00",
+          "size": 128,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "customerName",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:28.662+00:00",
+          "$updatedAt": "2026-12-14T08:57:28.662+00:00",
+          "size": 160,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "phone",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:28.662+00:00",
+          "$updatedAt": "2026-12-14T08:57:28.662+00:00",
+          "size": 40,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "township",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:28.662+00:00",
+          "$updatedAt": "2026-12-14T08:57:28.662+00:00",
+          "size": 120,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "address",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:28.662+00:00",
+          "$updatedAt": "2026-12-14T08:57:28.662+00:00",
+          "size": 1000,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "total",
+          "description": "",
+          "type": "double",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:28.662+00:00",
+          "$updatedAt": "2026-12-14T08:57:28.662+00:00",
+          "min": -1.7976931348623157E+308,
+          "max": 1.7976931348623157E+308,
+          "default": null
+        },
+        {
+          "key": "rejectionReason",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:28.662+00:00",
+          "$updatedAt": "2026-12-14T08:57:28.662+00:00",
+          "size": 1000,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "deliveryMethod",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:28.662+00:00",
+          "$updatedAt": "2026-12-14T08:57:28.662+00:00",
+          "size": 40,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "notes",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:28.662+00:00",
+          "$updatedAt": "2026-12-14T08:57:28.662+00:00",
+          "size": 2000,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "idempotencyKey",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:28.662+00:00",
+          "$updatedAt": "2026-12-14T08:57:28.662+00:00",
+          "size": 64,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "searchText",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:28.662+00:00",
+          "$updatedAt": "2026-12-14T08:57:28.662+00:00",
+          "size": 2048,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "status",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:28.662+00:00",
+          "$updatedAt": "2026-12-14T08:57:28.662+00:00",
+          "size": 40,
+          "default": null,
+          "encrypt": false
+        }
+      ],
+      "indexes": [
+        {
+          "$id": "37456_9_by_shopId",
+          "$createdAt": "2026-12-14T08:57:28.683+00:00",
+          "$updatedAt": "2026-12-14T08:57:28.683+00:00",
+          "key": "by_shopId",
+          "description": "",
+          "type": "key",
+          "status": "available",
+          "error": "",
+          "columns": [
+            "shopId"
+          ],
+          "lengths": [
+            0
+          ],
+          "orders": []
+        },
+        {
+          "$id": "37456_9_by_reference",
+          "$createdAt": "2026-12-14T08:57:28.683+00:00",
+          "$updatedAt": "2026-12-14T08:57:28.683+00:00",
+          "key": "by_reference",
+          "description": "",
+          "type": "unique",
+          "status": "available",
+          "error": "",
+          "columns": [
+            "reference"
+          ],
+          "lengths": [
+            0
+          ],
+          "orders": []
+        },
+        {
+          "$id": "37456_9_by_idempotencyKey",
+          "$createdAt": "2026-12-14T08:57:28.683+00:00",
+          "$updatedAt": "2026-12-14T08:57:28.683+00:00",
+          "key": "by_idempotencyKey",
+          "description": "",
+          "type": "unique",
+          "status": "available",
+          "error": "",
+          "columns": [
+            "idempotencyKey"
+          ],
+          "lengths": [
+            0
+          ],
+          "orders": []
+        },
+        {
+          "$id": "37456_9_by_status",
+          "$createdAt": "2026-12-14T08:57:28.683+00:00",
+          "$updatedAt": "2026-12-14T08:57:28.683+00:00",
+          "key": "by_status",
+          "description": "",
+          "type": "key",
+          "status": "available",
+          "error": "",
+          "columns": [
+            "status"
+          ],
+          "lengths": [
+            0
+          ],
+          "orders": []
+        },
+        {
+          "$id": "37456_9_search",
+          "$createdAt": "2026-12-14T08:57:28.683+00:00",
+          "$updatedAt": "2026-12-14T08:57:28.683+00:00",
+          "key": "search",
+          "description": "",
+          "type": "fulltext",
+          "status": "available",
+          "error": "",
+          "columns": [
+            "searchText"
+          ],
+          "lengths": [
+            0
+          ],
+          "orders": []
+        }
+      ],
+      "bytesMax": 65535,
+      "bytesUsed": 27940
+    },
+    {
+      "$id": "order_items",
+      "$createdAt": "2026-12-14T08:57:31.693+00:00",
+      "$updatedAt": "2026-12-14T08:57:31.693+00:00",
+      "$permissions": [
+        "read(\"label:superadmin\")",
+        "read(\"label:departmentadmin\")"
+      ],
+      "databaseId": "agrilink",
+      "name": "order_items",
+      "description": "",
+      "enabled": true,
+      "rowSecurity": true,
+      "columns": [
+        {
+          "key": "shopId",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:31.993+00:00",
+          "$updatedAt": "2026-12-14T08:57:31.993+00:00",
+          "size": 36,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "orderId",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:31.993+00:00",
+          "$updatedAt": "2026-12-14T08:57:31.993+00:00",
+          "size": 36,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "productId",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:31.993+00:00",
+          "$updatedAt": "2026-12-14T08:57:31.993+00:00",
+          "size": 36,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "productName",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:31.993+00:00",
+          "$updatedAt": "2026-12-14T08:57:31.993+00:00",
+          "size": 255,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "quantity",
+          "description": "",
+          "type": "integer",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:31.993+00:00",
+          "$updatedAt": "2026-12-14T08:57:31.993+00:00",
+          "min": -9223372036854775808,
+          "max": 9223372036854775807,
+          "default": null
+        },
+        {
+          "key": "unitPrice",
+          "description": "",
+          "type": "double",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:31.993+00:00",
+          "$updatedAt": "2026-12-14T08:57:31.993+00:00",
+          "min": -1.7976931348623157E+308,
+          "max": 1.7976931348623157E+308,
+          "default": null
+        },
+        {
+          "key": "searchText",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:31.993+00:00",
+          "$updatedAt": "2026-12-14T08:57:31.993+00:00",
+          "size": 2048,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "status",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:31.993+00:00",
+          "$updatedAt": "2026-12-14T08:57:31.993+00:00",
+          "size": 40,
+          "default": null,
+          "encrypt": false
+        }
+      ],
+      "indexes": [
+        {
+          "$id": "37456_10_by_shopId",
+          "$createdAt": "2026-12-14T08:57:32.007+00:00",
+          "$updatedAt": "2026-12-14T08:57:32.007+00:00",
+          "key": "by_shopId",
+          "description": "",
+          "type": "key",
+          "status": "available",
+          "error": "",
+          "columns": [
+            "shopId"
+          ],
+          "lengths": [
+            0
+          ],
+          "orders": []
+        },
+        {
+          "$id": "37456_10_by_orderId",
+          "$createdAt": "2026-12-14T08:57:32.007+00:00",
+          "$updatedAt": "2026-12-14T08:57:32.007+00:00",
+          "key": "by_orderId",
+          "description": "",
+          "type": "key",
+          "status": "available",
+          "error": "",
+          "columns": [
+            "orderId"
+          ],
+          "lengths": [
+            0
+          ],
+          "orders": []
+        },
+        {
+          "$id": "37456_10_by_status",
+          "$createdAt": "2026-12-14T08:57:32.007+00:00",
+          "$updatedAt": "2026-12-14T08:57:32.007+00:00",
+          "key": "by_status",
+          "description": "",
+          "type": "key",
+          "status": "available",
+          "error": "",
+          "columns": [
+            "status"
+          ],
+          "lengths": [
+            0
+          ],
+          "orders": []
+        },
+        {
+          "$id": "37456_10_search",
+          "$createdAt": "2026-12-14T08:57:32.007+00:00",
+          "$updatedAt": "2026-12-14T08:57:32.007+00:00",
+          "key": "search",
+          "description": "",
+          "type": "fulltext",
+          "status": "available",
+          "error": "",
+          "columns": [
+            "searchText"
+          ],
+          "lengths": [
+            0
+          ],
+          "orders": []
+        }
+      ],
+      "bytesMax": 65535,
+      "bytesUsed": 10894
+    },
+    {
+      "$id": "crop_reports",
+      "$createdAt": "2026-12-14T08:57:32.924+00:00",
+      "$updatedAt": "2026-12-14T08:57:32.924+00:00",
+      "$permissions": [
+        "read(\"label:superadmin\")",
+        "read(\"label:departmentadmin\")"
+      ],
+      "databaseId": "agrilink",
+      "name": "crop_reports",
+      "description": "",
+      "enabled": true,
+      "rowSecurity": true,
+      "columns": [
+        {
+          "key": "reportId",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:33.354+00:00",
+          "$updatedAt": "2026-12-14T08:57:33.354+00:00",
+          "size": 36,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "township",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:33.354+00:00",
+          "$updatedAt": "2026-12-14T08:57:33.354+00:00",
+          "size": 120,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "city",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:33.354+00:00",
+          "$updatedAt": "2026-12-14T08:57:33.354+00:00",
+          "size": 120,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "village",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:33.354+00:00",
+          "$updatedAt": "2026-12-14T08:57:33.354+00:00",
+          "size": 120,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "latitude",
+          "description": "",
+          "type": "double",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:33.354+00:00",
+          "$updatedAt": "2026-12-14T08:57:33.354+00:00",
+          "min": -1.7976931348623157E+308,
+          "max": 1.7976931348623157E+308,
+          "default": null
+        },
+        {
+          "key": "longitude",
+          "description": "",
+          "type": "double",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:33.354+00:00",
+          "$updatedAt": "2026-12-14T08:57:33.354+00:00",
+          "min": -1.7976931348623157E+308,
+          "max": 1.7976931348623157E+308,
+          "default": null
+        },
+        {
+          "key": "cropType",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:33.354+00:00",
+          "$updatedAt": "2026-12-14T08:57:33.354+00:00",
+          "size": 120,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "imageIds",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": true,
+          "$createdAt": "2026-12-14T08:57:33.354+00:00",
+          "$updatedAt": "2026-12-14T08:57:33.354+00:00",
+          "size": 36,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "aiDiseasePrediction",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:33.354+00:00",
+          "$updatedAt": "2026-12-14T08:57:33.354+00:00",
+          "size": 255,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "aiConfidence",
+          "description": "",
+          "type": "double",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:33.354+00:00",
+          "$updatedAt": "2026-12-14T08:57:33.354+00:00",
+          "min": -1.7976931348623157E+308,
+          "max": 1.7976931348623157E+308,
+          "default": null
+        },
+        {
+          "key": "aiModelVersion",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:33.354+00:00",
+          "$updatedAt": "2026-12-14T08:57:33.354+00:00",
+          "size": 120,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "assignedOfficerId",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:33.354+00:00",
+          "$updatedAt": "2026-12-14T08:57:33.354+00:00",
+          "size": 36,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "officerComments",
+          "description": "",
+          "type": "mediumtext",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:33.354+00:00",
+          "$updatedAt": "2026-12-14T08:57:33.354+00:00",
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "submittedAt",
+          "description": "",
+          "type": "datetime",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:33.354+00:00",
+          "$updatedAt": "2026-12-14T08:57:33.354+00:00",
+          "format": "",
+          "default": null
+        },
+        {
+          "key": "trackingHash",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:33.354+00:00",
+          "$updatedAt": "2026-12-14T08:57:33.354+00:00",
+          "size": 128,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "searchText",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:33.354+00:00",
+          "$updatedAt": "2026-12-14T08:57:33.354+00:00",
+          "size": 2048,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "status",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:33.354+00:00",
+          "$updatedAt": "2026-12-14T08:57:33.354+00:00",
+          "size": 40,
+          "default": null,
+          "encrypt": false
+        }
+      ],
+      "indexes": [
+        {
+          "$id": "37456_11_by_township",
+          "$createdAt": "2026-12-14T08:57:33.412+00:00",
+          "$updatedAt": "2026-12-14T08:57:33.412+00:00",
+          "key": "by_township",
+          "description": "",
+          "type": "key",
+          "status": "available",
+          "error": "",
+          "columns": [
+            "township"
+          ],
+          "lengths": [
+            0
+          ],
+          "orders": []
+        },
+        {
+          "$id": "37456_11_by_assignedOfficerId",
+          "$createdAt": "2026-12-14T08:57:33.412+00:00",
+          "$updatedAt": "2026-12-14T08:57:33.412+00:00",
+          "key": "by_assignedOfficerId",
+          "description": "",
+          "type": "key",
+          "status": "available",
+          "error": "",
+          "columns": [
+            "assignedOfficerId"
+          ],
+          "lengths": [
+            0
+          ],
+          "orders": []
+        },
+        {
+          "$id": "37456_11_by_reportId",
+          "$createdAt": "2026-12-14T08:57:33.412+00:00",
+          "$updatedAt": "2026-12-14T08:57:33.412+00:00",
+          "key": "by_reportId",
+          "description": "",
+          "type": "unique",
+          "status": "available",
+          "error": "",
+          "columns": [
+            "reportId"
+          ],
+          "lengths": [
+            0
+          ],
+          "orders": []
+        },
+        {
+          "$id": "37456_11_by_status",
+          "$createdAt": "2026-12-14T08:57:33.412+00:00",
+          "$updatedAt": "2026-12-14T08:57:33.412+00:00",
+          "key": "by_status",
+          "description": "",
+          "type": "key",
+          "status": "available",
+          "error": "",
+          "columns": [
+            "status"
+          ],
+          "lengths": [
+            0
+          ],
+          "orders": []
+        },
+        {
+          "$id": "37456_11_search",
+          "$createdAt": "2026-12-14T08:57:33.412+00:00",
+          "$updatedAt": "2026-12-14T08:57:33.412+00:00",
+          "key": "search",
+          "description": "",
+          "type": "fulltext",
+          "status": "available",
+          "error": "",
+          "columns": [
+            "searchText"
+          ],
+          "lengths": [
+            0
+          ],
+          "orders": []
+        }
+      ],
+      "bytesMax": 65535,
+      "bytesUsed": 13722
+    },
+    {
+      "$id": "report_comments",
+      "$createdAt": "2026-12-14T08:57:34.726+00:00",
+      "$updatedAt": "2026-12-14T08:57:34.726+00:00",
+      "$permissions": [
+        "read(\"label:superadmin\")",
+        "read(\"label:departmentadmin\")"
+      ],
+      "databaseId": "agrilink",
+      "name": "report_comments",
+      "description": "",
+      "enabled": true,
+      "rowSecurity": true,
+      "columns": [
+        {
+          "key": "reportId",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:35.087+00:00",
+          "$updatedAt": "2026-12-14T08:57:35.087+00:00",
+          "size": 36,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "authorId",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:35.087+00:00",
+          "$updatedAt": "2026-12-14T08:57:35.087+00:00",
+          "size": 36,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "comment",
+          "description": "",
+          "type": "mediumtext",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:35.087+00:00",
+          "$updatedAt": "2026-12-14T08:57:35.087+00:00",
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "searchText",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:35.087+00:00",
+          "$updatedAt": "2026-12-14T08:57:35.087+00:00",
+          "size": 2048,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "status",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:35.087+00:00",
+          "$updatedAt": "2026-12-14T08:57:35.087+00:00",
+          "size": 40,
+          "default": null,
+          "encrypt": false
+        }
+      ],
+      "indexes": [
+        {
+          "$id": "37456_12_by_reportId",
+          "$createdAt": "2026-12-14T08:57:35.101+00:00",
+          "$updatedAt": "2026-12-14T08:57:35.101+00:00",
+          "key": "by_reportId",
+          "description": "",
+          "type": "key",
+          "status": "available",
+          "error": "",
+          "columns": [
+            "reportId"
+          ],
+          "lengths": [
+            0
+          ],
+          "orders": []
+        },
+        {
+          "$id": "37456_12_by_status",
+          "$createdAt": "2026-12-14T08:57:35.101+00:00",
+          "$updatedAt": "2026-12-14T08:57:35.101+00:00",
+          "key": "by_status",
+          "description": "",
+          "type": "key",
+          "status": "available",
+          "error": "",
+          "columns": [
+            "status"
+          ],
+          "lengths": [
+            0
+          ],
+          "orders": []
+        },
+        {
+          "$id": "37456_12_search",
+          "$createdAt": "2026-12-14T08:57:35.101+00:00",
+          "$updatedAt": "2026-12-14T08:57:35.101+00:00",
+          "key": "search",
+          "description": "",
+          "type": "fulltext",
+          "status": "available",
+          "error": "",
+          "columns": [
+            "searchText"
+          ],
+          "lengths": [
+            0
+          ],
+          "orders": []
+        }
+      ],
+      "bytesMax": 65535,
+      "bytesUsed": 9732
+    },
+    {
+      "$id": "report_assignments",
+      "$createdAt": "2026-12-14T08:57:35.802+00:00",
+      "$updatedAt": "2026-12-14T08:57:35.802+00:00",
+      "$permissions": [
+        "read(\"label:superadmin\")",
+        "read(\"label:departmentadmin\")"
+      ],
+      "databaseId": "agrilink",
+      "name": "report_assignments",
+      "description": "",
+      "enabled": true,
+      "rowSecurity": true,
+      "columns": [
+        {
+          "key": "reportId",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:36.106+00:00",
+          "$updatedAt": "2026-12-14T08:57:36.106+00:00",
+          "size": 36,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "officerId",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:36.106+00:00",
+          "$updatedAt": "2026-12-14T08:57:36.106+00:00",
+          "size": 36,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "assignedBy",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:36.106+00:00",
+          "$updatedAt": "2026-12-14T08:57:36.106+00:00",
+          "size": 36,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "assignedAt",
+          "description": "",
+          "type": "datetime",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:36.106+00:00",
+          "$updatedAt": "2026-12-14T08:57:36.106+00:00",
+          "format": "",
+          "default": null
+        },
+        {
+          "key": "searchText",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:36.106+00:00",
+          "$updatedAt": "2026-12-14T08:57:36.106+00:00",
+          "size": 2048,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "status",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:36.106+00:00",
+          "$updatedAt": "2026-12-14T08:57:36.106+00:00",
+          "size": 40,
+          "default": null,
+          "encrypt": false
+        }
+      ],
+      "indexes": [
+        {
+          "$id": "37456_13_by_reportId",
+          "$createdAt": "2026-12-14T08:57:36.126+00:00",
+          "$updatedAt": "2026-12-14T08:57:36.126+00:00",
+          "key": "by_reportId",
+          "description": "",
+          "type": "key",
+          "status": "available",
+          "error": "",
+          "columns": [
+            "reportId"
+          ],
+          "lengths": [
+            0
+          ],
+          "orders": []
+        },
+        {
+          "$id": "37456_13_by_officerId",
+          "$createdAt": "2026-12-14T08:57:36.126+00:00",
+          "$updatedAt": "2026-12-14T08:57:36.126+00:00",
+          "key": "by_officerId",
+          "description": "",
+          "type": "key",
+          "status": "available",
+          "error": "",
+          "columns": [
+            "officerId"
+          ],
+          "lengths": [
+            0
+          ],
+          "orders": []
+        },
+        {
+          "$id": "37456_13_by_status",
+          "$createdAt": "2026-12-14T08:57:36.126+00:00",
+          "$updatedAt": "2026-12-14T08:57:36.126+00:00",
+          "key": "by_status",
+          "description": "",
+          "type": "key",
+          "status": "available",
+          "error": "",
+          "columns": [
+            "status"
+          ],
+          "lengths": [
+            0
+          ],
+          "orders": []
+        },
+        {
+          "$id": "37456_13_search",
+          "$createdAt": "2026-12-14T08:57:36.126+00:00",
+          "$updatedAt": "2026-12-14T08:57:36.126+00:00",
+          "key": "search",
+          "description": "",
+          "type": "fulltext",
+          "status": "available",
+          "error": "",
+          "columns": [
+            "searchText"
+          ],
+          "lengths": [
+            0
+          ],
+          "orders": []
+        }
+      ],
+      "bytesMax": 65535,
+      "bytesUsed": 9864
+    },
+    {
+      "$id": "knowledge_documents",
+      "$createdAt": "2026-12-14T08:57:37.279+00:00",
+      "$updatedAt": "2026-12-14T08:57:37.279+00:00",
+      "$permissions": [
+        "read(\"label:superadmin\")",
+        "read(\"label:departmentadmin\")"
+      ],
+      "databaseId": "agrilink",
+      "name": "knowledge_documents",
+      "description": "",
+      "enabled": true,
+      "rowSecurity": true,
+      "columns": [
+        {
+          "key": "title",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:37.572+00:00",
+          "$updatedAt": "2026-12-14T08:57:37.572+00:00",
+          "size": 255,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "description",
+          "description": "",
+          "type": "mediumtext",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:37.572+00:00",
+          "$updatedAt": "2026-12-14T08:57:37.572+00:00",
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "category",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:37.572+00:00",
+          "$updatedAt": "2026-12-14T08:57:37.572+00:00",
+          "size": 120,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "cropType",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:37.572+00:00",
+          "$updatedAt": "2026-12-14T08:57:37.572+00:00",
+          "size": 120,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "language",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:37.572+00:00",
+          "$updatedAt": "2026-12-14T08:57:37.572+00:00",
+          "size": 10,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "source",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:37.572+00:00",
+          "$updatedAt": "2026-12-14T08:57:37.572+00:00",
+          "size": 1000,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "publicationDate",
+          "description": "",
+          "type": "datetime",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:37.572+00:00",
+          "$updatedAt": "2026-12-14T08:57:37.572+00:00",
+          "format": "",
+          "default": null
+        },
+        {
+          "key": "author",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:37.572+00:00",
+          "$updatedAt": "2026-12-14T08:57:37.572+00:00",
+          "size": 160,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "version",
+          "description": "",
+          "type": "integer",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:37.572+00:00",
+          "$updatedAt": "2026-12-14T08:57:37.572+00:00",
+          "min": -9223372036854775808,
+          "max": 9223372036854775807,
+          "default": null
+        },
+        {
+          "key": "fileId",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:37.572+00:00",
+          "$updatedAt": "2026-12-14T08:57:37.572+00:00",
+          "size": 36,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "content",
+          "description": "",
+          "type": "mediumtext",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:37.572+00:00",
+          "$updatedAt": "2026-12-14T08:57:37.572+00:00",
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "processingLog",
+          "description": "",
+          "type": "mediumtext",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:37.572+00:00",
+          "$updatedAt": "2026-12-14T08:57:37.572+00:00",
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "embeddingModel",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:37.572+00:00",
+          "$updatedAt": "2026-12-14T08:57:37.572+00:00",
+          "size": 255,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "embeddingDimensions",
+          "description": "",
+          "type": "integer",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:37.572+00:00",
+          "$updatedAt": "2026-12-14T08:57:37.572+00:00",
+          "min": -9223372036854775808,
+          "max": 9223372036854775807,
+          "default": null
+        },
+        {
+          "key": "chunkCount",
+          "description": "",
+          "type": "integer",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:37.572+00:00",
+          "$updatedAt": "2026-12-14T08:57:37.572+00:00",
+          "min": -9223372036854775808,
+          "max": 9223372036854775807,
+          "default": null
+        },
+        {
+          "key": "reviewedBy",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:37.572+00:00",
+          "$updatedAt": "2026-12-14T08:57:37.572+00:00",
+          "size": 36,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "rejectionReason",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:37.572+00:00",
+          "$updatedAt": "2026-12-14T08:57:37.572+00:00",
+          "size": 2000,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "contentHash",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:37.572+00:00",
+          "$updatedAt": "2026-12-14T08:57:37.572+00:00",
+          "size": 128,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "processingRunId",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:37.572+00:00",
+          "$updatedAt": "2026-12-14T08:57:37.572+00:00",
+          "size": 36,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "searchText",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:37.572+00:00",
+          "$updatedAt": "2026-12-14T08:57:37.572+00:00",
+          "size": 2048,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "status",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:37.572+00:00",
+          "$updatedAt": "2026-12-14T08:57:37.572+00:00",
+          "size": 40,
+          "default": null,
+          "encrypt": false
+        }
+      ],
+      "indexes": [
+        {
+          "$id": "37456_14_by_language",
+          "$createdAt": "2026-12-14T08:57:37.591+00:00",
+          "$updatedAt": "2026-12-14T08:57:37.591+00:00",
+          "key": "by_language",
+          "description": "",
+          "type": "key",
+          "status": "available",
+          "error": "",
+          "columns": [
+            "language"
+          ],
+          "lengths": [
+            0
+          ],
+          "orders": []
+        },
+        {
+          "$id": "37456_14_by_category",
+          "$createdAt": "2026-12-14T08:57:37.591+00:00",
+          "$updatedAt": "2026-12-14T08:57:37.591+00:00",
+          "key": "by_category",
+          "description": "",
+          "type": "key",
+          "status": "available",
+          "error": "",
+          "columns": [
+            "category"
+          ],
+          "lengths": [
+            0
+          ],
+          "orders": []
+        },
+        {
+          "$id": "37456_14_by_status",
+          "$createdAt": "2026-12-14T08:57:37.591+00:00",
+          "$updatedAt": "2026-12-14T08:57:37.591+00:00",
+          "key": "by_status",
+          "description": "",
+          "type": "key",
+          "status": "available",
+          "error": "",
+          "columns": [
+            "status"
+          ],
+          "lengths": [
+            0
+          ],
+          "orders": []
+        },
+        {
+          "$id": "37456_14_search",
+          "$createdAt": "2026-12-14T08:57:37.591+00:00",
+          "$updatedAt": "2026-12-14T08:57:37.591+00:00",
+          "key": "search",
+          "description": "",
+          "type": "fulltext",
+          "status": "available",
+          "error": "",
+          "columns": [
+            "searchText"
+          ],
+          "lengths": [
+            0
+          ],
+          "orders": []
+        }
+      ],
+      "bytesMax": 65535,
+      "bytesUsed": 26151
+    },
+    {
+      "$id": "knowledge_chunks",
+      "$createdAt": "2026-12-14T08:57:38.808+00:00",
+      "$updatedAt": "2026-12-14T08:57:38.808+00:00",
+      "$permissions": [
+        "read(\"label:superadmin\")",
+        "read(\"label:departmentadmin\")"
+      ],
+      "databaseId": "agrilink",
+      "name": "knowledge_chunks",
+      "description": "",
+      "enabled": true,
+      "rowSecurity": true,
+      "columns": [
+        {
+          "key": "documentId",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:39.115+00:00",
+          "$updatedAt": "2026-12-14T08:57:39.115+00:00",
+          "size": 36,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "documentVersion",
+          "description": "",
+          "type": "integer",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:39.115+00:00",
+          "$updatedAt": "2026-12-14T08:57:39.115+00:00",
+          "min": -9223372036854775808,
+          "max": 9223372036854775807,
+          "default": null
+        },
+        {
+          "key": "runId",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:39.115+00:00",
+          "$updatedAt": "2026-12-14T08:57:39.115+00:00",
+          "size": 36,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "position",
+          "description": "",
+          "type": "integer",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:39.115+00:00",
+          "$updatedAt": "2026-12-14T08:57:39.115+00:00",
+          "min": -9223372036854775808,
+          "max": 9223372036854775807,
+          "default": null
+        },
+        {
+          "key": "text",
+          "description": "",
+          "type": "mediumtext",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:39.115+00:00",
+          "$updatedAt": "2026-12-14T08:57:39.115+00:00",
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "embedding",
+          "description": "",
+          "type": "double",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": true,
+          "$createdAt": "2026-12-14T08:57:39.115+00:00",
+          "$updatedAt": "2026-12-14T08:57:39.115+00:00",
+          "min": -1.7976931348623157E+308,
+          "max": 1.7976931348623157E+308,
+          "default": null
+        },
+        {
+          "key": "embeddingModel",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:39.115+00:00",
+          "$updatedAt": "2026-12-14T08:57:39.115+00:00",
+          "size": 255,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "embeddingDimensions",
+          "description": "",
+          "type": "integer",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:39.115+00:00",
+          "$updatedAt": "2026-12-14T08:57:39.115+00:00",
+          "min": -9223372036854775808,
+          "max": 9223372036854775807,
+          "default": null
+        },
+        {
+          "key": "language",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:39.115+00:00",
+          "$updatedAt": "2026-12-14T08:57:39.115+00:00",
+          "size": 10,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "cropType",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:39.115+00:00",
+          "$updatedAt": "2026-12-14T08:57:39.115+00:00",
+          "size": 120,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "category",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:39.115+00:00",
+          "$updatedAt": "2026-12-14T08:57:39.115+00:00",
+          "size": 120,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "source",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:39.115+00:00",
+          "$updatedAt": "2026-12-14T08:57:39.115+00:00",
+          "size": 1000,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "searchText",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:39.115+00:00",
+          "$updatedAt": "2026-12-14T08:57:39.115+00:00",
+          "size": 2048,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "status",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:39.115+00:00",
+          "$updatedAt": "2026-12-14T08:57:39.115+00:00",
+          "size": 40,
+          "default": null,
+          "encrypt": false
+        }
+      ],
+      "indexes": [
+        {
+          "$id": "37456_15_by_documentId",
+          "$createdAt": "2026-12-14T08:57:39.135+00:00",
+          "$updatedAt": "2026-12-14T08:57:39.135+00:00",
+          "key": "by_documentId",
+          "description": "",
+          "type": "key",
+          "status": "available",
+          "error": "",
+          "columns": [
+            "documentId"
+          ],
+          "lengths": [
+            0
+          ],
+          "orders": []
+        },
+        {
+          "$id": "37456_15_by_runId",
+          "$createdAt": "2026-12-14T08:57:39.135+00:00",
+          "$updatedAt": "2026-12-14T08:57:39.135+00:00",
+          "key": "by_runId",
+          "description": "",
+          "type": "key",
+          "status": "available",
+          "error": "",
+          "columns": [
+            "runId"
+          ],
+          "lengths": [
+            0
+          ],
+          "orders": []
+        },
+        {
+          "$id": "37456_15_by_status",
+          "$createdAt": "2026-12-14T08:57:39.135+00:00",
+          "$updatedAt": "2026-12-14T08:57:39.135+00:00",
+          "key": "by_status",
+          "description": "",
+          "type": "key",
+          "status": "available",
+          "error": "",
+          "columns": [
+            "status"
+          ],
+          "lengths": [
+            0
+          ],
+          "orders": []
+        },
+        {
+          "$id": "37456_15_search",
+          "$createdAt": "2026-12-14T08:57:39.135+00:00",
+          "$updatedAt": "2026-12-14T08:57:39.135+00:00",
+          "key": "search",
+          "description": "",
+          "type": "fulltext",
+          "status": "available",
+          "error": "",
+          "columns": [
+            "searchText"
+          ],
+          "lengths": [
+            0
+          ],
+          "orders": []
+        }
+      ],
+      "bytesMax": 65535,
+      "bytesUsed": 15802
+    },
+    {
+      "$id": "disease_knowledge",
+      "$createdAt": "2026-12-14T08:57:39.846+00:00",
+      "$updatedAt": "2026-12-14T08:57:39.846+00:00",
+      "$permissions": [
+        "read(\"label:superadmin\")",
+        "read(\"label:departmentadmin\")"
+      ],
+      "databaseId": "agrilink",
+      "name": "disease_knowledge",
+      "description": "",
+      "enabled": true,
+      "rowSecurity": true,
+      "columns": [
+        {
+          "key": "name",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:40.147+00:00",
+          "$updatedAt": "2026-12-14T08:57:40.147+00:00",
+          "size": 255,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "burmeseName",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:40.147+00:00",
+          "$updatedAt": "2026-12-14T08:57:40.147+00:00",
+          "size": 255,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "scientificName",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:40.147+00:00",
+          "$updatedAt": "2026-12-14T08:57:40.147+00:00",
+          "size": 255,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "affectedCrops",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": true,
+          "$createdAt": "2026-12-14T08:57:40.147+00:00",
+          "$updatedAt": "2026-12-14T08:57:40.147+00:00",
+          "size": 120,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "symptoms",
+          "description": "",
+          "type": "mediumtext",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:40.147+00:00",
+          "$updatedAt": "2026-12-14T08:57:40.147+00:00",
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "causes",
+          "description": "",
+          "type": "mediumtext",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:40.147+00:00",
+          "$updatedAt": "2026-12-14T08:57:40.147+00:00",
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "prevention",
+          "description": "",
+          "type": "mediumtext",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:40.147+00:00",
+          "$updatedAt": "2026-12-14T08:57:40.147+00:00",
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "treatment",
+          "description": "",
+          "type": "mediumtext",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:40.147+00:00",
+          "$updatedAt": "2026-12-14T08:57:40.147+00:00",
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "productRecommendations",
+          "description": "",
+          "type": "mediumtext",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:40.147+00:00",
+          "$updatedAt": "2026-12-14T08:57:40.147+00:00",
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "applicationInstructions",
+          "description": "",
+          "type": "mediumtext",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:40.147+00:00",
+          "$updatedAt": "2026-12-14T08:57:40.147+00:00",
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "safetyPrecautions",
+          "description": "",
+          "type": "mediumtext",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:40.147+00:00",
+          "$updatedAt": "2026-12-14T08:57:40.147+00:00",
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "references",
+          "description": "",
+          "type": "mediumtext",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:40.147+00:00",
+          "$updatedAt": "2026-12-14T08:57:40.147+00:00",
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "searchText",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:40.147+00:00",
+          "$updatedAt": "2026-12-14T08:57:40.147+00:00",
+          "size": 2048,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "status",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:40.147+00:00",
+          "$updatedAt": "2026-12-14T08:57:40.147+00:00",
+          "size": 40,
+          "default": null,
+          "encrypt": false
+        }
+      ],
+      "indexes": [
+        {
+          "$id": "37456_16_by_status",
+          "$createdAt": "2026-12-14T08:57:40.168+00:00",
+          "$updatedAt": "2026-12-14T08:57:40.168+00:00",
+          "key": "by_status",
+          "description": "",
+          "type": "key",
+          "status": "available",
+          "error": "",
+          "columns": [
+            "status"
+          ],
+          "lengths": [
+            0
+          ],
+          "orders": []
+        },
+        {
+          "$id": "37456_16_search",
+          "$createdAt": "2026-12-14T08:57:40.168+00:00",
+          "$updatedAt": "2026-12-14T08:57:40.168+00:00",
+          "key": "search",
+          "description": "",
+          "type": "fulltext",
+          "status": "available",
+          "error": "",
+          "columns": [
+            "searchText"
+          ],
+          "lengths": [
+            0
+          ],
+          "orders": []
+        }
+      ],
+      "bytesMax": 65535,
+      "bytesUsed": 12665
+    },
+    {
+      "$id": "knowledge_versions",
+      "$createdAt": "2026-12-14T08:57:41.811+00:00",
+      "$updatedAt": "2026-12-14T08:57:41.811+00:00",
+      "$permissions": [
+        "read(\"label:superadmin\")",
+        "read(\"label:departmentadmin\")"
+      ],
+      "databaseId": "agrilink",
+      "name": "knowledge_versions",
+      "description": "",
+      "enabled": true,
+      "rowSecurity": true,
+      "columns": [
+        {
+          "key": "documentId",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:42.099+00:00",
+          "$updatedAt": "2026-12-14T08:57:42.099+00:00",
+          "size": 36,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "documentVersion",
+          "description": "",
+          "type": "integer",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:42.099+00:00",
+          "$updatedAt": "2026-12-14T08:57:42.099+00:00",
+          "min": -9223372036854775808,
+          "max": 9223372036854775807,
+          "default": null
+        },
+        {
+          "key": "runId",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:42.099+00:00",
+          "$updatedAt": "2026-12-14T08:57:42.099+00:00",
+          "size": 36,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "action",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:42.099+00:00",
+          "$updatedAt": "2026-12-14T08:57:42.099+00:00",
+          "size": 40,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "actorId",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:42.099+00:00",
+          "$updatedAt": "2026-12-14T08:57:42.099+00:00",
+          "size": 36,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "snapshot",
+          "description": "",
+          "type": "mediumtext",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:42.099+00:00",
+          "$updatedAt": "2026-12-14T08:57:42.099+00:00",
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "publishedAt",
+          "description": "",
+          "type": "datetime",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:42.099+00:00",
+          "$updatedAt": "2026-12-14T08:57:42.099+00:00",
+          "format": "",
+          "default": null
+        },
+        {
+          "key": "searchText",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:42.099+00:00",
+          "$updatedAt": "2026-12-14T08:57:42.099+00:00",
+          "size": 2048,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "status",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:42.099+00:00",
+          "$updatedAt": "2026-12-14T08:57:42.099+00:00",
+          "size": 40,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "syncVersion",
+          "description": "",
+          "type": "integer",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T10:17:39.415+00:00",
+          "$updatedAt": "2026-12-14T10:17:39.823+00:00",
+          "min": 1,
+          "max": 2147483647,
+          "default": null
+        }
+      ],
+      "indexes": [
+        {
+          "$id": "37456_17_by_documentId",
+          "$createdAt": "2026-12-14T08:57:42.114+00:00",
+          "$updatedAt": "2026-12-14T08:57:42.114+00:00",
+          "key": "by_documentId",
+          "description": "",
+          "type": "key",
+          "status": "available",
+          "error": "",
+          "columns": [
+            "documentId"
+          ],
+          "lengths": [
+            0
+          ],
+          "orders": []
+        },
+        {
+          "$id": "37456_17_by_status",
+          "$createdAt": "2026-12-14T08:57:42.114+00:00",
+          "$updatedAt": "2026-12-14T08:57:42.114+00:00",
+          "key": "by_status",
+          "description": "",
+          "type": "key",
+          "status": "available",
+          "error": "",
+          "columns": [
+            "status"
+          ],
+          "lengths": [
+            0
+          ],
+          "orders": []
+        },
+        {
+          "$id": "37456_17_search",
+          "$createdAt": "2026-12-14T08:57:42.114+00:00",
+          "$updatedAt": "2026-12-14T08:57:42.114+00:00",
+          "key": "search",
+          "description": "",
+          "type": "fulltext",
+          "status": "available",
+          "error": "",
+          "columns": [
+            "searchText"
+          ],
+          "lengths": [
+            0
+          ],
+          "orders": []
+        },
+        {
+          "$id": "37456_17_by_syncVersion",
+          "$createdAt": "2026-12-14T10:17:40.032+00:00",
+          "$updatedAt": "2026-12-14T10:17:40.123+00:00",
+          "key": "by_syncVersion",
+          "description": "",
+          "type": "key",
+          "status": "available",
+          "error": "",
+          "columns": [
+            "syncVersion"
+          ],
+          "lengths": [
+            0
+          ],
+          "orders": []
+        }
+      ],
+      "bytesMax": 65535,
+      "bytesUsed": 10057
+    },
+    {
+      "$id": "announcements",
+      "$createdAt": "2026-12-14T08:57:42.905+00:00",
+      "$updatedAt": "2026-12-14T08:57:42.905+00:00",
+      "$permissions": [
+        "read(\"label:superadmin\")",
+        "read(\"label:departmentadmin\")"
+      ],
+      "databaseId": "agrilink",
+      "name": "announcements",
+      "description": "",
+      "enabled": true,
+      "rowSecurity": true,
+      "columns": [
+        {
+          "key": "title",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:43.226+00:00",
+          "$updatedAt": "2026-12-14T08:57:43.226+00:00",
+          "size": 255,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "body",
+          "description": "",
+          "type": "mediumtext",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:43.226+00:00",
+          "$updatedAt": "2026-12-14T08:57:43.226+00:00",
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "townships",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": true,
+          "$createdAt": "2026-12-14T08:57:43.226+00:00",
+          "$updatedAt": "2026-12-14T08:57:43.226+00:00",
+          "size": 120,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "category",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:43.226+00:00",
+          "$updatedAt": "2026-12-14T08:57:43.226+00:00",
+          "size": 120,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "publishAt",
+          "description": "",
+          "type": "datetime",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:43.226+00:00",
+          "$updatedAt": "2026-12-14T08:57:43.226+00:00",
+          "format": "",
+          "default": null
+        },
+        {
+          "key": "expiresAt",
+          "description": "",
+          "type": "datetime",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:43.226+00:00",
+          "$updatedAt": "2026-12-14T08:57:43.226+00:00",
+          "format": "",
+          "default": null
+        },
+        {
+          "key": "authorId",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:43.226+00:00",
+          "$updatedAt": "2026-12-14T08:57:43.226+00:00",
+          "size": 36,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "searchText",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:43.226+00:00",
+          "$updatedAt": "2026-12-14T08:57:43.226+00:00",
+          "size": 2048,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "status",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:43.226+00:00",
+          "$updatedAt": "2026-12-14T08:57:43.226+00:00",
+          "size": 40,
+          "default": null,
+          "encrypt": false
+        }
+      ],
+      "indexes": [
+        {
+          "$id": "37456_18_by_status",
+          "$createdAt": "2026-12-14T08:57:43.245+00:00",
+          "$updatedAt": "2026-12-14T08:57:43.245+00:00",
+          "key": "by_status",
+          "description": "",
+          "type": "key",
+          "status": "available",
+          "error": "",
+          "columns": [
+            "status"
+          ],
+          "lengths": [
+            0
+          ],
+          "orders": []
+        },
+        {
+          "$id": "37456_18_search",
+          "$createdAt": "2026-12-14T08:57:43.245+00:00",
+          "$updatedAt": "2026-12-14T08:57:43.245+00:00",
+          "key": "search",
+          "description": "",
+          "type": "fulltext",
+          "status": "available",
+          "error": "",
+          "columns": [
+            "searchText"
+          ],
+          "lengths": [
+            0
+          ],
+          "orders": []
+        }
+      ],
+      "bytesMax": 65535,
+      "bytesUsed": 11123
+    },
+    {
+      "$id": "agricultural_locations",
+      "$createdAt": "2026-12-14T08:57:44.066+00:00",
+      "$updatedAt": "2026-12-14T08:57:44.066+00:00",
+      "$permissions": [
+        "read(\"label:superadmin\")",
+        "read(\"label:departmentadmin\")"
+      ],
+      "databaseId": "agrilink",
+      "name": "agricultural_locations",
+      "description": "",
+      "enabled": true,
+      "rowSecurity": true,
+      "columns": [
+        {
+          "key": "name",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:44.377+00:00",
+          "$updatedAt": "2026-12-14T08:57:44.377+00:00",
+          "size": 255,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "region",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:44.377+00:00",
+          "$updatedAt": "2026-12-14T08:57:44.377+00:00",
+          "size": 120,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "city",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:44.377+00:00",
+          "$updatedAt": "2026-12-14T08:57:44.377+00:00",
+          "size": 120,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "township",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:44.377+00:00",
+          "$updatedAt": "2026-12-14T08:57:44.377+00:00",
+          "size": 120,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "village",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:44.377+00:00",
+          "$updatedAt": "2026-12-14T08:57:44.377+00:00",
+          "size": 120,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "latitude",
+          "description": "",
+          "type": "double",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:44.377+00:00",
+          "$updatedAt": "2026-12-14T08:57:44.377+00:00",
+          "min": -1.7976931348623157E+308,
+          "max": 1.7976931348623157E+308,
+          "default": null
+        },
+        {
+          "key": "longitude",
+          "description": "",
+          "type": "double",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:44.377+00:00",
+          "$updatedAt": "2026-12-14T08:57:44.377+00:00",
+          "min": -1.7976931348623157E+308,
+          "max": 1.7976931348623157E+308,
+          "default": null
+        },
+        {
+          "key": "searchText",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:44.377+00:00",
+          "$updatedAt": "2026-12-14T08:57:44.377+00:00",
+          "size": 2048,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "status",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:44.377+00:00",
+          "$updatedAt": "2026-12-14T08:57:44.377+00:00",
+          "size": 40,
+          "default": null,
+          "encrypt": false
+        }
+      ],
+      "indexes": [
+        {
+          "$id": "37456_19_by_township",
+          "$createdAt": "2026-12-14T08:57:44.398+00:00",
+          "$updatedAt": "2026-12-14T08:57:44.398+00:00",
+          "key": "by_township",
+          "description": "",
+          "type": "key",
+          "status": "available",
+          "error": "",
+          "columns": [
+            "township"
+          ],
+          "lengths": [
+            0
+          ],
+          "orders": []
+        },
+        {
+          "$id": "37456_19_by_status",
+          "$createdAt": "2026-12-14T08:57:44.398+00:00",
+          "$updatedAt": "2026-12-14T08:57:44.398+00:00",
+          "key": "by_status",
+          "description": "",
+          "type": "key",
+          "status": "available",
+          "error": "",
+          "columns": [
+            "status"
+          ],
+          "lengths": [
+            0
+          ],
+          "orders": []
+        },
+        {
+          "$id": "37456_19_search",
+          "$createdAt": "2026-12-14T08:57:44.398+00:00",
+          "$updatedAt": "2026-12-14T08:57:44.398+00:00",
+          "key": "search",
+          "description": "",
+          "type": "fulltext",
+          "status": "available",
+          "error": "",
+          "columns": [
+            "searchText"
+          ],
+          "lengths": [
+            0
+          ],
+          "orders": []
+        }
+      ],
+      "bytesMax": 65535,
+      "bytesUsed": 12383
+    },
+    {
+      "$id": "service_requests",
+      "$createdAt": "2026-12-14T08:57:45.489+00:00",
+      "$updatedAt": "2026-12-14T08:57:45.489+00:00",
+      "$permissions": [
+        "read(\"label:superadmin\")",
+        "read(\"label:departmentadmin\")"
+      ],
+      "databaseId": "agrilink",
+      "name": "service_requests",
+      "description": "",
+      "enabled": true,
+      "rowSecurity": true,
+      "columns": [
+        {
+          "key": "township",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:45.781+00:00",
+          "$updatedAt": "2026-12-14T08:57:45.781+00:00",
+          "size": 120,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "subject",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:45.781+00:00",
+          "$updatedAt": "2026-12-14T08:57:45.781+00:00",
+          "size": 255,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "description",
+          "description": "",
+          "type": "mediumtext",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:45.781+00:00",
+          "$updatedAt": "2026-12-14T08:57:45.781+00:00",
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "assignedOfficerId",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:45.781+00:00",
+          "$updatedAt": "2026-12-14T08:57:45.781+00:00",
+          "size": 36,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "contact",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:45.781+00:00",
+          "$updatedAt": "2026-12-14T08:57:45.781+00:00",
+          "size": 160,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "searchText",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:45.781+00:00",
+          "$updatedAt": "2026-12-14T08:57:45.781+00:00",
+          "size": 2048,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "status",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:45.781+00:00",
+          "$updatedAt": "2026-12-14T08:57:45.781+00:00",
+          "size": 40,
+          "default": null,
+          "encrypt": false
+        }
+      ],
+      "indexes": [
+        {
+          "$id": "37456_20_by_township",
+          "$createdAt": "2026-12-14T08:57:45.796+00:00",
+          "$updatedAt": "2026-12-14T08:57:45.796+00:00",
+          "key": "by_township",
+          "description": "",
+          "type": "key",
+          "status": "available",
+          "error": "",
+          "columns": [
+            "township"
+          ],
+          "lengths": [
+            0
+          ],
+          "orders": []
+        },
+        {
+          "$id": "37456_20_by_status",
+          "$createdAt": "2026-12-14T08:57:45.796+00:00",
+          "$updatedAt": "2026-12-14T08:57:45.796+00:00",
+          "key": "by_status",
+          "description": "",
+          "type": "key",
+          "status": "available",
+          "error": "",
+          "columns": [
+            "status"
+          ],
+          "lengths": [
+            0
+          ],
+          "orders": []
+        },
+        {
+          "$id": "37456_20_search",
+          "$createdAt": "2026-12-14T08:57:45.796+00:00",
+          "$updatedAt": "2026-12-14T08:57:45.796+00:00",
+          "key": "search",
+          "description": "",
+          "type": "fulltext",
+          "status": "available",
+          "error": "",
+          "columns": [
+            "searchText"
+          ],
+          "lengths": [
+            0
+          ],
+          "orders": []
+        }
+      ],
+      "bytesMax": 65535,
+      "bytesUsed": 11730
+    },
+    {
+      "$id": "rate_limits",
+      "$createdAt": "2026-12-14T08:57:46.581+00:00",
+      "$updatedAt": "2026-12-14T08:57:46.581+00:00",
+      "$permissions": [],
+      "databaseId": "agrilink",
+      "name": "rate_limits",
+      "description": "",
+      "enabled": true,
+      "rowSecurity": true,
+      "columns": [
+        {
+          "key": "count",
+          "description": "",
+          "type": "integer",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:46.874+00:00",
+          "$updatedAt": "2026-12-14T08:57:46.874+00:00",
+          "min": -9223372036854775808,
+          "max": 9223372036854775807,
+          "default": null
+        },
+        {
+          "key": "expiresAt",
+          "description": "",
+          "type": "datetime",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:46.874+00:00",
+          "$updatedAt": "2026-12-14T08:57:46.874+00:00",
+          "format": "",
+          "default": null
+        },
+        {
+          "key": "searchText",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:46.874+00:00",
+          "$updatedAt": "2026-12-14T08:57:46.874+00:00",
+          "size": 2048,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "status",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:57:46.874+00:00",
+          "$updatedAt": "2026-12-14T08:57:46.874+00:00",
+          "size": 40,
+          "default": null,
+          "encrypt": false
+        }
+      ],
+      "indexes": [
+        {
+          "$id": "37456_21_by_status",
+          "$createdAt": "2026-12-14T08:57:46.893+00:00",
+          "$updatedAt": "2026-12-14T08:57:46.893+00:00",
+          "key": "by_status",
+          "description": "",
+          "type": "key",
+          "status": "available",
+          "error": "",
+          "columns": [
+            "status"
+          ],
+          "lengths": [
+            0
+          ],
+          "orders": []
+        },
+        {
+          "$id": "37456_21_search",
+          "$createdAt": "2026-12-14T08:57:46.893+00:00",
+          "$updatedAt": "2026-12-14T08:57:46.893+00:00",
+          "key": "search",
+          "description": "",
+          "type": "fulltext",
+          "status": "available",
+          "error": "",
+          "columns": [
+            "searchText"
+          ],
+          "lengths": [
+            0
+          ],
+          "orders": []
+        }
+      ],
+      "bytesMax": 65535,
+      "bytesUsed": 9437
+    },
+    {
+      "$id": "file_records",
+      "$createdAt": "2026-12-14T08:59:29.413+00:00",
+      "$updatedAt": "2026-12-14T08:59:29.413+00:00",
+      "$permissions": [
+        "read(\"label:superadmin\")",
+        "read(\"label:departmentadmin\")"
+      ],
+      "databaseId": "agrilink",
+      "name": "file_records",
+      "description": "",
+      "enabled": true,
+      "rowSecurity": true,
+      "columns": [
+        {
+          "key": "ownerId",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T08:59:29.700+00:00",
+          "$updatedAt": "2026-12-14T08:59:29.700+00:00",
+          "size": 36,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "kind",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T08:59:29.700+00:00",
+          "$updatedAt": "2026-12-14T08:59:29.700+00:00",
+          "size": 80,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "entityId",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:59:29.700+00:00",
+          "$updatedAt": "2026-12-14T08:59:29.700+00:00",
+          "size": 36,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "name",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T08:59:29.700+00:00",
+          "$updatedAt": "2026-12-14T08:59:29.700+00:00",
+          "size": 255,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "mime",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T08:59:29.700+00:00",
+          "$updatedAt": "2026-12-14T08:59:29.700+00:00",
+          "size": 120,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "size",
+          "description": "",
+          "type": "integer",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T08:59:29.700+00:00",
+          "$updatedAt": "2026-12-14T08:59:29.700+00:00",
+          "min": -9223372036854775808,
+          "max": 9223372036854775807,
+          "default": null
+        },
+        {
+          "key": "bucketId",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T08:59:29.700+00:00",
+          "$updatedAt": "2026-12-14T08:59:29.700+00:00",
+          "size": 36,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "searchText",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:59:29.700+00:00",
+          "$updatedAt": "2026-12-14T08:59:29.700+00:00",
+          "size": 2048,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "status",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T08:59:29.700+00:00",
+          "$updatedAt": "2026-12-14T08:59:29.700+00:00",
+          "size": 40,
+          "default": null,
+          "encrypt": false
+        }
+      ],
+      "indexes": [
+        {
+          "$id": "37456_22_by_status",
+          "$createdAt": "2026-12-14T08:59:29.717+00:00",
+          "$updatedAt": "2026-12-14T08:59:29.717+00:00",
+          "key": "by_status",
+          "description": "",
+          "type": "key",
+          "status": "available",
+          "error": "",
+          "columns": [
+            "status"
+          ],
+          "lengths": [
+            0
+          ],
+          "orders": []
+        },
+        {
+          "$id": "37456_22_search",
+          "$createdAt": "2026-12-14T08:59:29.717+00:00",
+          "$updatedAt": "2026-12-14T08:59:29.717+00:00",
+          "key": "search",
+          "description": "",
+          "type": "fulltext",
+          "status": "available",
+          "error": "",
+          "columns": [
+            "searchText"
+          ],
+          "lengths": [
+            0
+          ],
+          "orders": []
+        }
+      ],
+      "bytesMax": 65535,
+      "bytesUsed": 11688
+    },
+    {
+      "$id": "knowledge_sync_state",
+      "$createdAt": "2026-12-14T10:17:18.947+00:00",
+      "$updatedAt": "2026-12-14T10:17:18.947+00:00",
+      "$permissions": [],
+      "databaseId": "agrilink",
+      "name": "knowledge_sync_state",
+      "description": "",
+      "enabled": true,
+      "rowSecurity": true,
+      "columns": [
+        {
+          "key": "version",
+          "description": "",
+          "type": "integer",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T10:17:19.244+00:00",
+          "$updatedAt": "2026-12-14T10:17:19.244+00:00",
+          "min": -9223372036854775808,
+          "max": 9223372036854775807,
+          "default": null
+        },
+        {
+          "key": "searchText",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T10:17:19.244+00:00",
+          "$updatedAt": "2026-12-14T10:17:19.244+00:00",
+          "size": 2048,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "status",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T10:17:19.244+00:00",
+          "$updatedAt": "2026-12-14T10:17:19.244+00:00",
+          "size": 40,
+          "default": null,
+          "encrypt": false
+        }
+      ],
+      "indexes": [
+        {
+          "$id": "37456_23_by_status",
+          "$createdAt": "2026-12-14T10:17:19.257+00:00",
+          "$updatedAt": "2026-12-14T10:17:19.257+00:00",
+          "key": "by_status",
+          "description": "",
+          "type": "key",
+          "status": "available",
+          "error": "",
+          "columns": [
+            "status"
+          ],
+          "lengths": [
+            0
+          ],
+          "orders": []
+        },
+        {
+          "$id": "37456_23_search",
+          "$createdAt": "2026-12-14T10:17:19.257+00:00",
+          "$updatedAt": "2026-12-14T10:17:19.257+00:00",
+          "key": "search",
+          "description": "",
+          "type": "fulltext",
+          "status": "available",
+          "error": "",
+          "columns": [
+            "searchText"
+          ],
+          "lengths": [
+            0
+          ],
+          "orders": []
+        }
+      ],
+      "bytesMax": 65535,
+      "bytesUsed": 9430
+    },
+    {
+      "$id": "agro_shops",
+      "$createdAt": "2026-12-14T11:34:13.928+00:00",
+      "$updatedAt": "2026-12-14T11:34:13.928+00:00",
+      "$permissions": [
+        "read(\"label:superadmin\")",
+        "read(\"label:departmentadmin\")"
+      ],
+      "databaseId": "agrilink",
+      "name": "agro_shops",
+      "description": "",
+      "enabled": true,
+      "rowSecurity": true,
+      "columns": [
+        {
+          "key": "shop_id",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T11:34:14.059+00:00",
+          "$updatedAt": "2026-12-14T11:34:14.059+00:00",
+          "size": 128,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "name_en",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T11:34:14.059+00:00",
+          "$updatedAt": "2026-12-14T11:34:14.059+00:00",
+          "size": 255,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "name_my",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T11:34:14.059+00:00",
+          "$updatedAt": "2026-12-14T11:34:14.059+00:00",
+          "size": 255,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "region_id",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T11:34:14.059+00:00",
+          "$updatedAt": "2026-12-14T11:34:14.059+00:00",
+          "size": 64,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "town_id",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T11:34:14.059+00:00",
+          "$updatedAt": "2026-12-14T11:34:14.059+00:00",
+          "size": 64,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "address_en",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T11:34:14.059+00:00",
+          "$updatedAt": "2026-12-14T11:34:14.059+00:00",
+          "size": 255,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "address_my",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T11:34:14.059+00:00",
+          "$updatedAt": "2026-12-14T11:34:14.059+00:00",
+          "size": 255,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "phone",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T11:34:14.059+00:00",
+          "$updatedAt": "2026-12-14T11:34:14.059+00:00",
+          "size": 64,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "latitude",
+          "description": "",
+          "type": "double",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T11:34:14.059+00:00",
+          "$updatedAt": "2026-12-14T11:34:14.059+00:00",
+          "min": -1.7976931348623157E+308,
+          "max": 1.7976931348623157E+308,
+          "default": null
+        },
+        {
+          "key": "longitude",
+          "description": "",
+          "type": "double",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T11:34:14.059+00:00",
+          "$updatedAt": "2026-12-14T11:34:14.059+00:00",
+          "min": -1.7976931348623157E+308,
+          "max": 1.7976931348623157E+308,
+          "default": null
+        },
+        {
+          "key": "is_verified",
+          "description": "",
+          "type": "boolean",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T11:34:14.059+00:00",
+          "$updatedAt": "2026-12-14T11:34:14.059+00:00",
+          "default": true
+        }
+      ],
+      "indexes": [
+        {
+          "$id": "37456_24_by_shop_id",
+          "$createdAt": "2026-12-14T11:35:02.239+00:00",
+          "$updatedAt": "2026-12-14T11:35:02.375+00:00",
+          "key": "by_shop_id",
+          "description": "",
+          "type": "unique",
+          "status": "available",
+          "error": "",
+          "columns": [
+            "shop_id"
+          ],
+          "lengths": [
+            0
+          ],
+          "orders": []
+        },
+        {
+          "$id": "37456_24_by_town_id",
+          "$createdAt": "2026-12-14T11:35:02.860+00:00",
+          "$updatedAt": "2026-12-14T11:35:02.958+00:00",
+          "key": "by_town_id",
+          "description": "",
+          "type": "key",
+          "status": "available",
+          "error": "",
+          "columns": [
+            "town_id"
+          ],
+          "lengths": [
+            0
+          ],
+          "orders": []
+        },
+        {
+          "$id": "37456_24_verified_location",
+          "$createdAt": "2026-12-14T11:35:06.739+00:00",
+          "$updatedAt": "2026-12-14T11:35:06.822+00:00",
+          "key": "verified_location",
+          "description": "",
+          "type": "key",
+          "status": "available",
+          "error": "",
+          "columns": [
+            "is_verified",
+            "region_id",
+            "town_id"
+          ],
+          "lengths": [
+            0,
+            0,
+            0
+          ],
+          "orders": []
+        },
+        {
+          "$id": "37456_24_by_region_id",
+          "$createdAt": "2026-12-14T11:35:08.006+00:00",
+          "$updatedAt": "2026-12-14T11:35:08.088+00:00",
+          "key": "by_region_id",
+          "description": "",
+          "type": "key",
+          "status": "available",
+          "error": "",
+          "columns": [
+            "region_id"
+          ],
+          "lengths": [
+            0
+          ],
+          "orders": []
+        }
+      ],
+      "bytesMax": 65535,
+      "bytesUsed": 6452
+    },
+    {
+      "$id": "farmer_profiles",
+      "$createdAt": "2026-12-14T11:34:14.844+00:00",
+      "$updatedAt": "2026-12-14T11:34:14.844+00:00",
+      "$permissions": [
+        "read(\"label:superadmin\")",
+        "read(\"label:departmentadmin\")"
+      ],
+      "databaseId": "agrilink",
+      "name": "farmer_profiles",
+      "description": "",
+      "enabled": true,
+      "rowSecurity": true,
+      "columns": [
+        {
+          "key": "owner_user_id",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T11:34:14.974+00:00",
+          "$updatedAt": "2026-12-14T11:34:14.974+00:00",
+          "size": 128,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "recovery_code",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T11:34:14.974+00:00",
+          "$updatedAt": "2026-12-14T11:34:14.974+00:00",
+          "size": 12,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "region_id",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T11:34:14.974+00:00",
+          "$updatedAt": "2026-12-14T11:34:14.974+00:00",
+          "size": 64,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "town_id",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T11:34:14.974+00:00",
+          "$updatedAt": "2026-12-14T11:34:14.974+00:00",
+          "size": 64,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "location_source",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T11:34:14.974+00:00",
+          "$updatedAt": "2026-12-14T11:34:14.974+00:00",
+          "size": 32,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "latitude",
+          "description": "",
+          "type": "double",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T11:34:14.974+00:00",
+          "$updatedAt": "2026-12-14T11:34:14.974+00:00",
+          "min": -1.7976931348623157E+308,
+          "max": 1.7976931348623157E+308,
+          "default": null
+        },
+        {
+          "key": "longitude",
+          "description": "",
+          "type": "double",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T11:34:14.974+00:00",
+          "$updatedAt": "2026-12-14T11:34:14.974+00:00",
+          "min": -1.7976931348623157E+308,
+          "max": 1.7976931348623157E+308,
+          "default": null
+        },
+        {
+          "key": "updated_at",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": false,
+          "array": false,
+          "$createdAt": "2026-12-14T11:34:14.974+00:00",
+          "$updatedAt": "2026-12-14T11:34:14.974+00:00",
+          "size": 64,
+          "default": null,
+          "encrypt": false
+        },
+        {
+          "key": "owner_token_hash",
+          "description": "",
+          "type": "string",
+          "status": "available",
+          "error": "",
+          "required": true,
+          "array": false,
+          "$createdAt": "2026-12-14T11:34:14.974+00:00",
+          "$updatedAt": "2026-12-14T11:34:14.974+00:00",
+          "size": 64,
+          "default": null,
+          "encrypt": false
+        }
+      ],
+      "indexes": [
+        {
+          "$id": "37456_25_by_owner_user_id",
+          "$createdAt": "2026-12-14T11:34:55.319+00:00",
+          "$updatedAt": "2026-12-14T11:34:55.416+00:00",
+          "key": "by_owner_user_id",
+          "description": "",
+          "type": "key",
+          "status": "available",
+          "error": "",
+          "columns": [
+            "owner_user_id"
+          ],
+          "lengths": [
+            0
+          ],
+          "orders": []
+        },
+        {
+          "$id": "37456_25_by_recovery_code",
+          "$createdAt": "2026-12-14T11:34:55.942+00:00",
+          "$updatedAt": "2026-12-14T11:34:56.024+00:00",
+          "key": "by_recovery_code",
+          "description": "",
+          "type": "unique",
+          "status": "available",
+          "error": "",
+          "columns": [
+            "recovery_code"
+          ],
+          "lengths": [
+            0
+          ],
+          "orders": []
+        },
+        {
+          "$id": "37456_25_by_town_id",
+          "$createdAt": "2026-12-14T11:34:56.669+00:00",
+          "$updatedAt": "2026-12-14T11:34:56.748+00:00",
+          "key": "by_town_id",
+          "description": "",
+          "type": "key",
+          "status": "available",
+          "error": "",
+          "columns": [
+            "town_id"
+          ],
+          "lengths": [
+            0
+          ],
+          "orders": []
+        },
+        {
+          "$id": "37456_25_by_region_id",
+          "$createdAt": "2026-12-14T11:34:57.285+00:00",
+          "$updatedAt": "2026-12-14T11:34:57.385+00:00",
+          "key": "by_region_id",
+          "description": "",
+          "type": "key",
+          "status": "available",
+          "error": "",
+          "columns": [
+            "region_id"
+          ],
+          "lengths": [
+            0
+          ],
+          "orders": []
+        }
+      ],
+      "bytesMax": 65535,
+      "bytesUsed": 2802
+    }
+  ]
+}

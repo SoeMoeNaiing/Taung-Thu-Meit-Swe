@@ -33,6 +33,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get syncNowButton => 'Sync pending notes';
 
   @override
+  String get syncFailedMessage =>
+      'Could not sync. Your notes are saved on this device. Please try again.';
+
+  @override
   String syncCompletedMessage(int count) {
     return 'Synced $count note(s).';
   }

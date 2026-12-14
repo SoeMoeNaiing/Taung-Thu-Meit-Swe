@@ -1,0 +1,2003 @@
+# Backend Dump — services, models, database, config, controllers
+# Generated: 2026-12-14T12:44:44Z
+# Files: 31
+
+## File tree
+```
+  lib/main.dart
+  lib/core/config/appwrite_config.dart
+  lib/core/flags/feature_flags.dart
+  lib/core/i18n/locale_controller.dart
+  lib/core/models/weather_snapshot.dart
+  lib/core/services/ai/disease_detector.dart
+  lib/core/services/auth/appwrite_auth_service.dart
+  lib/core/services/auth/auth_providers.dart
+  lib/core/services/auth/session_provider.dart
+  lib/core/services/database/app_database.dart
+  lib/core/services/database/database_providers.dart
+  lib/core/services/database/drift_observation_repository.dart
+  lib/core/services/database/observation_repository.dart
+  lib/core/services/location/device_location_service.dart
+  lib/core/services/location/location_provider.dart
+  lib/core/services/location/myanmar_locations.dart
+  lib/core/services/recovery/recovery_code_provider.dart
+  lib/core/services/recovery/recovery_code_service.dart
+  lib/core/services/shops/agro_shop_catalog.dart
+  lib/core/services/sync/appwrite_observation_sync_service.dart
+  lib/core/services/sync/observation_sync_service.dart
+  lib/core/services/sync/sync_provider.dart
+  lib/core/services/voice/speech_to_text_service.dart
+  lib/core/services/voice/text_to_speech_service.dart
+  lib/core/services/weather/cache_weather_service.dart
+  lib/core/services/weather/open_meteo_weather_service.dart
+  lib/core/services/weather/weather_provider.dart
+  lib/core/services/weather/weather_service.dart
+  lib/features/observations/observations_controller.dart
+  pubspec.yaml
+  config/dart_defines.example.json  (missing)
+```
+
+## `lib/main.dart`
+```dart
+import 'package:appwrite/appwrite.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'app.dart';
+import 'core/config/appwrite_config.dart';
+import 'core/i18n/locale_controller.dart';
+import 'core/services/auth/appwrite_auth_service.dart';
+import 'core/services/auth/auth_providers.dart';
+import 'core/services/auth/session_provider.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  final prefs = await SharedPreferences.getInstance();
+
+  // Best-effort Appwrite auth bootstrap. Blocks at most ~3 s.
+  // On timeout/offline the app runs with `local-guest` and retries next launch.
+  final client = Client()
+    ..setEndpoint(AppwriteConfig.endpoint)
+    ..setProject(AppwriteConfig.projectId);
+  final authService = AppwriteAuthService(client);
+
+  String? userId;
+  try {
+    userId = await authService
+        .bootstrap(prefs)
+        .timeout(const Duration(seconds: 3));
+  } catch (_) {
+    // offline / timeout — fall back to local-guest
+  }
+  if (userId != null) {
+    await prefs.setString(kUserIdPrefsKey, userId);
+  }
+
+  runApp(
+    ProviderScope(
+      overrides: [
+        sharedPreferencesProvider.overrideWithValue(prefs),
+        appwriteClientProvider.overrideWithValue(client),
+      ],
+      child: const TaungThuMeitSweApp(),
+    ),
+  );
+}
+```
+
+## `lib/core/config/appwrite_config.dart`
+```dart
+class AppwriteConfig {
+  AppwriteConfig._();
+
+  static const String endpoint = String.fromEnvironment(
+    'APPWRITE_ENDPOINT',
+    defaultValue: 'https://sgp.cloud.appwrite.io/v1',
+  );
+
+  static const String projectId = String.fromEnvironment(
+    'APPWRITE_PROJECT_ID',
+    defaultValue: '6b1fa5950009d0da20b3',
+  );
+
+  static const String databaseId = String.fromEnvironment(
+    'APPWRITE_DATABASE_ID',
+    defaultValue: 'agrilink',
+  );
+
+  static const String observationsTableId = String.fromEnvironment(
+    'APPWRITE_OBSERVATIONS_TABLE_ID',
+    defaultValue: 'farmer_observations',
+  );
+
+  // Code → account credential derivation.
+  // Same code always maps to same email+password → same Appwrite account.
+  static const String recoveryEmailDomain = 'local.taungthu.app';
+  static const String _passwordPrefix = 'taungthu-';
+  static const String _passwordSuffix = '-v1';
+
+  static String emailForCode(String code) =>
+      '${code.toLowerCase()}@$recoveryEmailDomain';
+
+  static String passwordForCode(String code) =>
+      '$_passwordPrefix${code.toLowerCase()}$_passwordSuffix';
+}
+```
+
+## `lib/core/flags/feature_flags.dart`
+```dart
+class FeatureFlags {
+  static const bool observations = true; // Iteration 1
+  static const bool offlineSync = false; // Iteration 2
+  static const bool recoveryCode = false; // Iteration 2
+  static const bool realWeather = false; // Iteration 3
+  static const bool voiceAssistant = false; // Iteration 4
+  static const bool diseaseDetector = false; // Iteration 5
+  static const bool realSTT = false; // Iteration 6
+  static const bool realTTS = false; // Iteration 6
+}
+```
+
+## `lib/core/i18n/locale_controller.dart`
+```dart
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+class LocaleController extends StateNotifier<Locale> {
+  LocaleController(this._prefs) : super(_loadInitialLocale(_prefs));
+
+  static const String _prefKey = 'app_locale_code';
+  final SharedPreferences _prefs;
+
+  static Locale _loadInitialLocale(SharedPreferences prefs) {
+    final saved = prefs.getString(_prefKey);
+    if (saved == 'en' || saved == 'my') {
+      return Locale(saved!);
+    }
+    return const Locale('my');
+  }
+
+  Future<void> toggleLocale() async {
+    final nextCode = state.languageCode == 'my' ? 'en' : 'my';
+    await setLocale(Locale(nextCode));
+  }
+
+  Future<void> setLocale(Locale locale) async {
+    if (locale.languageCode != 'my' && locale.languageCode != 'en') {
+      return;
+    }
+    await _prefs.setString(_prefKey, locale.languageCode);
+    state = locale;
+  }
+}
+
+final sharedPreferencesProvider = Provider<SharedPreferences>((ref) {
+  throw UnimplementedError(
+    'SharedPreferences must be overridden in ProviderScope',
+  );
+});
+
+final localeControllerProvider =
+    StateNotifierProvider<LocaleController, Locale>((ref) {
+      final prefs = ref.watch(sharedPreferencesProvider);
+      return LocaleController(prefs);
+    });
+```
+
+## `lib/core/models/weather_snapshot.dart`
+```dart
+import 'dart:convert';
+
+class WeatherSnapshot {
+  const WeatherSnapshot({
+    required this.temperatureCelsius,
+    required this.weatherCode,
+    required this.fetchedAt,
+    this.isFromCache = false,
+  });
+
+  final double temperatureCelsius;
+  final int weatherCode;
+  final DateTime fetchedAt;
+  final bool isFromCache;
+
+  WeatherSnapshot copyWith({
+    double? temperatureCelsius,
+    int? weatherCode,
+    DateTime? fetchedAt,
+    bool? isFromCache,
+  }) {
+    return WeatherSnapshot(
+      temperatureCelsius: temperatureCelsius ?? this.temperatureCelsius,
+      weatherCode: weatherCode ?? this.weatherCode,
+      fetchedAt: fetchedAt ?? this.fetchedAt,
+      isFromCache: isFromCache ?? this.isFromCache,
+    );
+  }
+
+  factory WeatherSnapshot.fromOpenMeteo(Map<String, dynamic> json) {
+    final current = (json['current'] as Map<String, dynamic>? ?? const {});
+    final temp = (current['temperature_2m'] as num?)?.toDouble() ?? 0.0;
+    final code = (current['weather_code'] as num?)?.toInt() ?? 0;
+    return WeatherSnapshot(
+      temperatureCelsius: temp,
+      weatherCode: code,
+      fetchedAt: DateTime.now().toUtc(),
+      isFromCache: false,
+    );
+  }
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    'temperatureCelsius': temperatureCelsius,
+    'weatherCode': weatherCode,
+    'fetchedAt': fetchedAt.toIso8601String(),
+  };
+
+  factory WeatherSnapshot.fromJson(
+    Map<String, dynamic> json, {
+    bool isFromCache = true,
+  }) {
+    return WeatherSnapshot(
+      temperatureCelsius:
+          (json['temperatureCelsius'] as num?)?.toDouble() ?? 0.0,
+      weatherCode: (json['weatherCode'] as num?)?.toInt() ?? 0,
+      fetchedAt:
+          DateTime.tryParse(json['fetchedAt'] as String? ?? '')?.toUtc() ??
+          DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
+      isFromCache: isFromCache,
+    );
+  }
+
+  String encode() => jsonEncode(toJson());
+
+  static WeatherSnapshot? tryDecode(String? raw, {bool isFromCache = true}) {
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is Map<String, dynamic>) {
+        return WeatherSnapshot.fromJson(decoded, isFromCache: isFromCache);
+      }
+      return null;
+    } catch (_) {
+      return null;
+    }
+  }
+}
+```
+
+## `lib/core/services/ai/disease_detector.dart`
+```dart
+class DiseaseResult {
+  const DiseaseResult({
+    required this.label,
+    required this.confidence,
+    required this.adviceKey,
+  });
+
+  final String label;
+  final double confidence;
+  final String adviceKey;
+}
+
+abstract class DiseaseDetector {
+  Future<DiseaseResult> detect(String imagePath);
+}
+
+class FakeDiseaseDetector implements DiseaseDetector {
+  @override
+  Future<DiseaseResult> detect(String imagePath) async {
+    return const DiseaseResult(
+      label: 'healthy_leaf_sample',
+      confidence: 0.87,
+      adviceKey: 'diseaseSampleHealthy',
+    );
+  }
+}
+```
+
+## `lib/core/services/auth/appwrite_auth_service.dart`
+```dart
+import 'dart:math';
+
+import 'package:appwrite/appwrite.dart';
+import 'package:logger/logger.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../config/appwrite_config.dart';
+
+class AppwriteAuthService {
+  AppwriteAuthService(this._client, {Logger? logger})
+      : _logger = logger ?? Logger();
+
+  final Client _client;
+  final Logger _logger;
+
+  late final Account _account = Account(_client);
+
+  static const String _codePrefsKey = 'appwrite_recovery_code';
+  static const Duration _networkTimeout = Duration(seconds: 5);
+  static const String _codeAlphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  static const int _codeLength = 6;
+
+  /// Best-effort bootstrap at startup.
+  /// Returns userId on success, or null if offline (app keeps local-guest).
+  Future<String?> bootstrap(SharedPreferences prefs) async {
+    // 1. Existing session? (SDK persists locally; works offline)
+    try {
+      final user = await _account.get().timeout(_networkTimeout);
+      _logger.i('Auth: existing session → ${user.$id}');
+      return user.$id;
+    } catch (e) {
+      _logger.d('Auth: no existing session (${e.runtimeType})');
+    }
+
+    // 2. Stored code → sign-in
+    final storedCode = prefs.getString(_codePrefsKey);
+    if (storedCode != null && storedCode.length == _codeLength) {
+      try {
+        final userId = await _signInWithCode(storedCode);
+        await _cacheCodeForUser(prefs, userId, storedCode);
+        _logger.i('Auth: signed in with stored code → $userId');
+        return userId;
+      } catch (e) {
+        _logger.w('Auth: stored-code sign-in failed (${e.runtimeType})');
+      }
+    }
+
+    // 3. First launch → create a fresh account with a new code
+    try {
+      final (code, userId) = await _createAccountWithRetry();
+      await prefs.setString(_codePrefsKey, code);
+      await _cacheCodeForUser(prefs, userId, code);
+      _logger.i('Auth: created new account ($code) → $userId');
+      return userId;
+    } catch (e) {
+      _logger.w('Auth: account creation failed, staying offline (${e.runtimeType})');
+      return null;
+    }
+  }
+
+  /// Restore flow — sign in with code on a new device.
+  /// Also mirrors the code to prefs so the UI shows the correct value.
+  Future<String> signInWithCode(String code, SharedPreferences prefs) async {
+    final normalized = code.trim().toUpperCase();
+    if (normalized.length != _codeLength) {
+      throw ArgumentError('Code must be $_codeLength characters');
+    }
+    final userId = await _signInWithCode(normalized);
+    await _cacheCodeForUser(prefs, userId, normalized);
+    _logger.i('Auth: restored via code → $userId');
+    return userId;
+  }
+
+  Future<void> signOut() async {
+    try {
+      await _account.deleteSession(sessionId: 'current');
+    } catch (_) {}
+  }
+
+  // ---- internals ---------------------------------------------------------
+
+  Future<void> _cacheCodeForUser(
+    SharedPreferences prefs,
+    String userId,
+    String code,
+  ) async {
+    // Mirror under the existing per-user keys so the Records-tab
+    // recovery-code UI (reads `recovery_code_for_user_{userId}`) shows the right code.
+    await prefs.setString('recovery_code_for_user_$userId', code);
+    await prefs.setString('recovery_user_for_code_$code', userId);
+  }
+
+  Future<String> _signInWithCode(String code) async {
+    final email = AppwriteConfig.emailForCode(code);
+    final password = AppwriteConfig.passwordForCode(code);
+    try {
+      await _account.createEmailPasswordSession(
+        email: email,
+        password: password,
+      );
+    } catch (_) {
+      // stale session? clear and retry once
+      try {
+        await _account.deleteSession(sessionId: 'current');
+      } catch (_) {}
+      await _account.createEmailPasswordSession(
+        email: email,
+        password: password,
+      );
+    }
+    final user = await _account.get().timeout(_networkTimeout);
+    return user.$id;
+  }
+
+  Future<(String code, String userId)> _createAccountWithRetry() async {
+    AppwriteException? lastError;
+    for (var attempt = 0; attempt < 5; attempt++) {
+      final code = _generateCode();
+      try {
+        await _account.create(
+          userId: ID.unique(),
+          email: AppwriteConfig.emailForCode(code),
+          password: AppwriteConfig.passwordForCode(code),
+          name: '',
+        );
+        final userId = await _signInWithCode(code);
+        return (code, userId);
+      } on AppwriteException catch (e) {
+        lastError = e;
+        final msg = e.message?.toLowerCase() ?? '';
+        if (msg.contains('already exists') || e.code == 409) {
+          _logger.w('Auth: code collision, retrying…');
+          continue;
+        }
+        rethrow;
+      }
+    }
+    throw lastError ?? StateError('Account creation failed');
+  }
+
+  String _generateCode() {
+    final random = Random.secure();
+    final buf = StringBuffer();
+    for (var i = 0; i < _codeLength; i++) {
+      buf.write(_codeAlphabet[random.nextInt(_codeAlphabet.length)]);
+    }
+    return buf.toString();
+  }
+}
+```
+
+## `lib/core/services/auth/auth_providers.dart`
+```dart
+import 'package:appwrite/appwrite.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'appwrite_auth_service.dart';
+
+/// Must be overridden in ProviderScope (see main.dart).
+final appwriteClientProvider = Provider<Client>((ref) {
+  throw UnimplementedError('appwriteClientProvider not overridden');
+});
+
+final appwriteAccountProvider = Provider<Account>((ref) {
+  return Account(ref.watch(appwriteClientProvider));
+});
+
+final appwriteTablesDbProvider = Provider<TablesDB>((ref) {
+  return TablesDB(ref.watch(appwriteClientProvider));
+});
+
+final appwriteAuthServiceProvider = Provider<AppwriteAuthService>((ref) {
+  return AppwriteAuthService(ref.watch(appwriteClientProvider));
+});
+```
+
+## `lib/core/services/auth/session_provider.dart`
+```dart
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../i18n/locale_controller.dart';
+
+const String kFallbackGuestUserId = 'local-guest';
+const String kUserIdPrefsKey = 'appwrite_user_id';
+
+class CurrentUserIdNotifier extends Notifier<String> {
+  @override
+  String build() {
+    try {
+      final prefs = ref.watch(sharedPreferencesProvider);
+      final saved = prefs.getString(kUserIdPrefsKey);
+      if (saved != null && saved.isNotEmpty) return saved;
+    } catch (_) {}
+    return kFallbackGuestUserId;
+  }
+
+  Future<void> setUserId(String userId) async {
+    if (userId.isEmpty) return;
+    state = userId;
+    try {
+      final prefs = ref.read(sharedPreferencesProvider);
+      await prefs.setString(kUserIdPrefsKey, userId);
+    } catch (_) {}
+  }
+}
+
+final currentUserIdProvider = NotifierProvider<CurrentUserIdNotifier, String>(
+  CurrentUserIdNotifier.new,
+);
+```
+
+## `lib/core/services/database/app_database.dart`
+```dart
+import 'dart:io';
+
+import 'package:drift/drift.dart';
+import 'package:drift/native.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+
+part 'app_database.g.dart';
+
+class Observations extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get remoteId => text().nullable()();
+  TextColumn get userId => text()();
+  TextColumn get title => text()();
+  TextColumn get body => text()();
+  TextColumn get cropType => text()();
+  RealColumn get lat => real().nullable()();
+  RealColumn get lng => real().nullable()();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get updatedAt => dateTime()();
+  BoolColumn get synced => boolean().withDefault(const Constant(false))();
+}
+
+@DriftDatabase(tables: [Observations])
+class AppDatabase extends _$AppDatabase {
+  AppDatabase([QueryExecutor? executor]) : super(executor ?? _openConnection());
+
+  @override
+  int get schemaVersion => 1;
+}
+
+LazyDatabase _openConnection() {
+  return LazyDatabase(() async {
+    final dir = await getApplicationDocumentsDirectory();
+    final file = File(p.join(dir.path, 'taung_thu_meit_swe.sqlite'));
+    return NativeDatabase.createInBackground(file);
+  });
+}
+```
+
+## `lib/core/services/database/database_providers.dart`
+```dart
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'app_database.dart';
+import 'drift_observation_repository.dart';
+import 'observation_repository.dart';
+
+final appDatabaseProvider = Provider<AppDatabase>((ref) {
+  final db = AppDatabase();
+  ref.onDispose(db.close);
+  return db;
+});
+
+final observationRepositoryProvider = Provider<ObservationRepository>((ref) {
+  final db = ref.watch(appDatabaseProvider);
+  return DriftObservationRepository(db);
+});
+```
+
+## `lib/core/services/database/drift_observation_repository.dart`
+```dart
+import 'package:drift/drift.dart';
+
+import 'app_database.dart';
+import 'observation_repository.dart';
+
+class DriftObservationRepository implements ObservationRepository {
+  DriftObservationRepository(this._db);
+
+  final AppDatabase _db;
+
+  @override
+  Future<Observation> createObservation(NewObservationInput input) async {
+    final now = DateTime.now().toUtc();
+    final companion = ObservationsCompanion.insert(
+      userId: input.userId,
+      title: input.title,
+      body: input.body,
+      cropType: input.cropType,
+      lat: Value(input.lat),
+      lng: Value(input.lng),
+      createdAt: now,
+      updatedAt: now,
+      synced: const Value(false),
+    );
+    final id = await _db.into(_db.observations).insert(companion);
+    return (_db.select(
+      _db.observations,
+    )..where((tbl) => tbl.id.equals(id))).getSingle();
+  }
+
+  @override
+  Stream<List<Observation>> watchObservationsForUser(String userId) {
+    return (_db.select(_db.observations)
+          ..where((tbl) => tbl.userId.equals(userId))
+          ..orderBy([
+            (tbl) => OrderingTerm.desc(tbl.createdAt),
+            (tbl) => OrderingTerm.desc(tbl.id),
+          ]))
+        .watch();
+  }
+
+  @override
+  Future<List<Observation>> getObservationsForUser(String userId) {
+    return (_db.select(_db.observations)
+          ..where((tbl) => tbl.userId.equals(userId))
+          ..orderBy([
+            (tbl) => OrderingTerm.desc(tbl.createdAt),
+            (tbl) => OrderingTerm.desc(tbl.id),
+          ]))
+        .get();
+  }
+
+  @override
+  Future<List<Observation>> getUnsyncedObservationsForUser(String userId) {
+    return (_db.select(_db.observations)
+          ..where((tbl) => tbl.userId.equals(userId) & tbl.synced.equals(false))
+          ..orderBy([(tbl) => OrderingTerm.asc(tbl.id)]))
+        .get();
+  }
+
+  @override
+  Future<void> markObservationSynced({
+    required int localId,
+    required String remoteId,
+  }) async {
+    await (_db.update(
+      _db.observations,
+    )..where((tbl) => tbl.id.equals(localId))).write(
+      ObservationsCompanion(
+        remoteId: Value(remoteId),
+        synced: const Value(true),
+        updatedAt: Value(DateTime.now().toUtc()),
+      ),
+    );
+  }
+}
+```
+
+## `lib/core/services/database/observation_repository.dart`
+```dart
+import 'app_database.dart';
+
+class NewObservationInput {
+  const NewObservationInput({
+    required this.userId,
+    required this.title,
+    required this.body,
+    required this.cropType,
+    this.lat,
+    this.lng,
+  });
+
+  final String userId;
+  final String title;
+  final String body;
+  final String cropType;
+  final double? lat;
+  final double? lng;
+}
+
+abstract class ObservationRepository {
+  Future<Observation> createObservation(NewObservationInput input);
+  Stream<List<Observation>> watchObservationsForUser(String userId);
+  Future<List<Observation>> getObservationsForUser(String userId);
+  Future<List<Observation>> getUnsyncedObservationsForUser(String userId);
+  Future<void> markObservationSynced({
+    required int localId,
+    required String remoteId,
+  });
+}
+```
+
+## `lib/core/services/location/device_location_service.dart`
+```dart
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:geolocator/geolocator.dart';
+
+class DeviceCoordinates {
+  const DeviceCoordinates({required this.lat, required this.lng});
+
+  final double lat;
+  final double lng;
+}
+
+abstract class DeviceLocationService {
+  Future<DeviceCoordinates?> resolveCurrentPosition();
+}
+
+class GeolocatorDeviceLocationService implements DeviceLocationService {
+  @override
+  Future<DeviceCoordinates?> resolveCurrentPosition() async {
+    final serviceEnabled = await Geolocator.isLocationServiceEnabled();
+    if (!serviceEnabled) return null;
+
+    var permission = await Geolocator.checkPermission();
+    if (permission == LocationPermission.denied) {
+      permission = await Geolocator.requestPermission();
+    }
+    if (permission == LocationPermission.denied ||
+        permission == LocationPermission.deniedForever) {
+      return null;
+    }
+
+    try {
+      final pos = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.low,
+          timeLimit: Duration(seconds: 8),
+        ),
+      );
+      return DeviceCoordinates(lat: pos.latitude, lng: pos.longitude);
+    } catch (_) {
+      final lastKnown = await Geolocator.getLastKnownPosition();
+      if (lastKnown != null) {
+        return DeviceCoordinates(
+          lat: lastKnown.latitude,
+          lng: lastKnown.longitude,
+        );
+      }
+      return null;
+    }
+  }
+}
+
+final deviceLocationServiceProvider = Provider<DeviceLocationService>(
+  (ref) => GeolocatorDeviceLocationService(),
+);
+```
+
+## `lib/core/services/location/location_provider.dart`
+```dart
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../i18n/locale_controller.dart';
+import 'myanmar_locations.dart';
+
+const String _kOnboardingDoneKey = 'farm_location_onboarding_done_v1';
+const String _kRegionIdKey = 'farm_location_region_id_v1';
+const String _kTownIdKey = 'farm_location_town_id_v1';
+const String _kLatKey = 'farm_location_lat_v1';
+const String _kLngKey = 'farm_location_lng_v1';
+const String _kIsGpsKey = 'farm_location_is_gps_v1';
+
+class FarmLocationState {
+  const FarmLocationState({
+    required this.location,
+    required this.hasCompletedOnboarding,
+  });
+
+  final FarmLocation location;
+  final bool hasCompletedOnboarding;
+
+  FarmLocationState copyWith({
+    FarmLocation? location,
+    bool? hasCompletedOnboarding,
+  }) {
+    return FarmLocationState(
+      location: location ?? this.location,
+      hasCompletedOnboarding:
+          hasCompletedOnboarding ?? this.hasCompletedOnboarding,
+    );
+  }
+}
+
+class FarmLocationController extends Notifier<FarmLocationState> {
+  @override
+  FarmLocationState build() {
+    final prefs = ref.watch(sharedPreferencesProvider);
+    final done = prefs.getBool(_kOnboardingDoneKey) ?? false;
+    final regionId = prefs.getString(_kRegionIdKey);
+    final townId = prefs.getString(_kTownIdKey);
+    final isGps = prefs.getBool(_kIsGpsKey) ?? false;
+
+    final region = regionById(regionId);
+    final town = townById(region, townId);
+
+    final lat = prefs.getDouble(_kLatKey) ?? town.lat;
+    final lng = prefs.getDouble(_kLngKey) ?? town.lng;
+
+    return FarmLocationState(
+      location: FarmLocation(
+        lat: lat,
+        lng: lng,
+        isGps: isGps,
+        regionId: isGps ? null : region.id,
+        townId: isGps ? null : town.id,
+      ),
+      hasCompletedOnboarding: done,
+    );
+  }
+
+  Future<void> selectRegionAndTown({
+    required String regionId,
+    required String townId,
+  }) async {
+    final prefs = ref.read(sharedPreferencesProvider);
+    final region = regionById(regionId);
+    final town = townById(region, townId);
+
+    await prefs.setString(_kRegionIdKey, region.id);
+    await prefs.setString(_kTownIdKey, town.id);
+    await prefs.setDouble(_kLatKey, town.lat);
+    await prefs.setDouble(_kLngKey, town.lng);
+    await prefs.setBool(_kIsGpsKey, false);
+    await prefs.setBool(_kOnboardingDoneKey, true);
+
+    state = FarmLocationState(
+      location: FarmLocation(
+        lat: town.lat,
+        lng: town.lng,
+        isGps: false,
+        regionId: region.id,
+        townId: town.id,
+      ),
+      hasCompletedOnboarding: true,
+    );
+  }
+
+  Future<void> useGpsCoordinates({
+    required double lat,
+    required double lng,
+  }) async {
+    final prefs = ref.read(sharedPreferencesProvider);
+    await prefs.setDouble(_kLatKey, lat);
+    await prefs.setDouble(_kLngKey, lng);
+    await prefs.setBool(_kIsGpsKey, true);
+    await prefs.setBool(_kOnboardingDoneKey, true);
+
+    state = FarmLocationState(
+      location: FarmLocation(lat: lat, lng: lng, isGps: true),
+      hasCompletedOnboarding: true,
+    );
+  }
+
+  Future<void> markOnboardingCompleteWithoutChange() async {
+    final prefs = ref.read(sharedPreferencesProvider);
+    await prefs.setBool(_kOnboardingDoneKey, true);
+    state = state.copyWith(hasCompletedOnboarding: true);
+  }
+
+  Future<void> reopenSetup() async {
+    final prefs = ref.read(sharedPreferencesProvider);
+    await prefs.setBool(_kOnboardingDoneKey, false);
+    state = state.copyWith(hasCompletedOnboarding: false);
+  }
+}
+
+final farmLocationControllerProvider =
+    NotifierProvider<FarmLocationController, FarmLocationState>(
+      FarmLocationController.new,
+    );
+```
+
+## `lib/core/services/location/myanmar_locations.dart`
+```dart
+class TownOption {
+  const TownOption({
+    required this.id,
+    required this.nameEn,
+    required this.nameMy,
+    required this.lat,
+    required this.lng,
+  });
+
+  final String id;
+  final String nameEn;
+  final String nameMy;
+  final double lat;
+  final double lng;
+}
+
+class RegionOption {
+  const RegionOption({
+    required this.id,
+    required this.nameEn,
+    required this.nameMy,
+    required this.towns,
+  });
+
+  final String id;
+  final String nameEn;
+  final String nameMy;
+  final List<TownOption> towns;
+}
+
+class FarmLocation {
+  const FarmLocation({
+    required this.lat,
+    required this.lng,
+    required this.isGps,
+    this.regionId,
+    this.townId,
+  });
+
+  final double lat;
+  final double lng;
+  final bool isGps;
+  final String? regionId;
+  final String? townId;
+
+  static const FarmLocation fallback = FarmLocation(
+    lat: 18.94,
+    lng: 96.43,
+    isGps: false,
+    regionId: 'bago',
+    townId: 'taungoo',
+  );
+}
+
+const List<RegionOption> kMyanmarRegions = [
+  RegionOption(
+    id: 'bago',
+    nameEn: 'Bago Region',
+    nameMy: 'ပဲခူးတိုင်းဒေသကြီး',
+    towns: [
+      TownOption(
+        id: 'taungoo',
+        nameEn: 'Taungoo',
+        nameMy: 'တောင်ငူ',
+        lat: 18.9430,
+        lng: 96.4337,
+      ),
+      TownOption(
+        id: 'pyay',
+        nameEn: 'Pyay',
+        nameMy: 'ပြည်',
+        lat: 18.8246,
+        lng: 95.2222,
+      ),
+      TownOption(
+        id: 'bago_town',
+        nameEn: 'Bago',
+        nameMy: 'ပဲခူး',
+        lat: 17.3352,
+        lng: 96.4814,
+      ),
+    ],
+  ),
+  RegionOption(
+    id: 'mandalay',
+    nameEn: 'Mandalay Region',
+    nameMy: 'မန္တလေးတိုင်းဒေသကြီး',
+    towns: [
+      TownOption(
+        id: 'mandalay_city',
+        nameEn: 'Mandalay',
+        nameMy: 'မန္တလေး',
+        lat: 21.9588,
+        lng: 96.0891,
+      ),
+      TownOption(
+        id: 'meiktila',
+        nameEn: 'Meiktila',
+        nameMy: 'မိတ္ထီလာ',
+        lat: 20.8778,
+        lng: 95.8584,
+      ),
+      TownOption(
+        id: 'kyaukse',
+        nameEn: 'Kyaukse',
+        nameMy: 'ကျောက်ဆည်',
+        lat: 21.6083,
+        lng: 96.1333,
+      ),
+    ],
+  ),
+  RegionOption(
+    id: 'sagaing',
+    nameEn: 'Sagaing Region',
+    nameMy: 'စစ်ကိုင်းတိုင်းဒေသကြီး',
+    towns: [
+      TownOption(
+        id: 'monywa',
+        nameEn: 'Monywa',
+        nameMy: 'မုံရွာ',
+        lat: 22.1086,
+        lng: 95.1358,
+      ),
+      TownOption(
+        id: 'shwebo',
+        nameEn: 'Shwebo',
+        nameMy: 'ရွှေဘို',
+        lat: 22.5692,
+        lng: 95.6961,
+      ),
+    ],
+  ),
+  RegionOption(
+    id: 'ayeyarwady',
+    nameEn: 'Ayeyarwady Region',
+    nameMy: 'ဧရာဝတီတိုင်းဒေသကြီး',
+    towns: [
+      TownOption(
+        id: 'pathein',
+        nameEn: 'Pathein',
+        nameMy: 'ပုသိမ်',
+        lat: 16.7792,
+        lng: 94.7321,
+      ),
+      TownOption(
+        id: 'hinthada',
+        nameEn: 'Hinthada',
+        nameMy: 'ဟင်္သာတ',
+        lat: 17.6489,
+        lng: 95.4581,
+      ),
+    ],
+  ),
+  RegionOption(
+    id: 'shan',
+    nameEn: 'Shan State',
+    nameMy: 'ရှမ်းပြည်နယ်',
+    towns: [
+      TownOption(
+        id: 'taunggyi',
+        nameEn: 'Taunggyi',
+        nameMy: 'တောင်ကြီး',
+        lat: 20.7892,
+        lng: 97.0378,
+      ),
+      TownOption(
+        id: 'lashio',
+        nameEn: 'Lashio',
+        nameMy: 'လားရှိုး',
+        lat: 22.9359,
+        lng: 97.7498,
+      ),
+    ],
+  ),
+];
+
+RegionOption regionById(String? id) {
+  return kMyanmarRegions.firstWhere(
+    (r) => r.id == id,
+    orElse: () => kMyanmarRegions.first,
+  );
+}
+
+TownOption townById(RegionOption region, String? townId) {
+  return region.towns.firstWhere(
+    (t) => t.id == townId,
+    orElse: () => region.towns.first,
+  );
+}
+```
+
+## `lib/core/services/recovery/recovery_code_provider.dart`
+```dart
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../auth/session_provider.dart';
+import '../../i18n/locale_controller.dart';
+import 'recovery_code_service.dart';
+
+final recoveryCodeServiceProvider = Provider<RecoveryCodeService>((ref) {
+  final prefs = ref.watch(sharedPreferencesProvider);
+  return LocalRecoveryCodeService(
+    readString: (key) async => prefs.getString(key),
+    writeString: (key, value) => prefs.setString(key, value),
+  );
+});
+
+final currentRecoveryCodeProvider = FutureProvider.autoDispose<String>((
+  ref,
+) async {
+  final userId = ref.watch(currentUserIdProvider);
+  final service = ref.watch(recoveryCodeServiceProvider);
+  return service.getOrCreateRecoveryCode(userId);
+});
+```
+
+## `lib/core/services/recovery/recovery_code_service.dart`
+```dart
+import 'dart:math';
+
+abstract class RecoveryCodeService {
+  Future<String> getOrCreateRecoveryCode(String userId);
+  Future<String?> restoreUserIdFromCode(String code);
+}
+
+class LocalRecoveryCodeService implements RecoveryCodeService {
+  LocalRecoveryCodeService({
+    required this.readString,
+    required this.writeString,
+    Random? random,
+  }) : _random = random ?? Random.secure();
+
+  static const String _alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  static const String _userToCodePrefix = 'recovery_code_for_user_';
+  static const String _codeToUserPrefix = 'recovery_user_for_code_';
+
+  final Future<String?> Function(String key) readString;
+  final Future<bool> Function(String key, String value) writeString;
+  final Random _random;
+
+  String generateCode({int length = 6}) {
+    final buffer = StringBuffer();
+    for (var i = 0; i < length; i++) {
+      buffer.write(_alphabet[_random.nextInt(_alphabet.length)]);
+    }
+    return buffer.toString();
+  }
+
+  @override
+  Future<String> getOrCreateRecoveryCode(String userId) async {
+    final userKey = '$_userToCodePrefix$userId';
+    final existing = await readString(userKey);
+    if (existing != null && existing.length == 6) {
+      return existing;
+    }
+
+    final code = generateCode(length: 6);
+    await writeString(userKey, code);
+    await writeString('$_codeToUserPrefix$code', userId);
+    return code;
+  }
+
+  @override
+  Future<String?> restoreUserIdFromCode(String code) async {
+    final normalized = code.trim().toUpperCase();
+    if (normalized.length != 6) {
+      return null;
+    }
+    return readString('$_codeToUserPrefix$normalized');
+  }
+}
+```
+
+## `lib/core/services/shops/agro_shop_catalog.dart`
+```dart
+import 'dart:convert';
+import 'dart:math' as math;
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../location/location_provider.dart';
+import '../location/myanmar_locations.dart';
+
+class MedicationProduct {
+  const MedicationProduct({
+    required this.id,
+    required this.diseaseCode,
+    required this.nameEn,
+    required this.nameMy,
+    required this.activeIngredient,
+    required this.dosageEn,
+    required this.dosageMy,
+    required this.priceMmk,
+  });
+
+  final String id;
+  final String diseaseCode;
+  final String nameEn;
+  final String nameMy;
+  final String activeIngredient;
+  final String dosageEn;
+  final String dosageMy;
+  final int priceMmk;
+}
+
+class AgroShop {
+  const AgroShop({
+    required this.id,
+    required this.nameEn,
+    required this.nameMy,
+    required this.regionId,
+    required this.townId,
+    required this.addressEn,
+    required this.addressMy,
+    required this.phone,
+    required this.lat,
+    required this.lng,
+    required this.medications,
+  });
+
+  final String id;
+  final String nameEn;
+  final String nameMy;
+  final String regionId;
+  final String townId;
+  final String addressEn;
+  final String addressMy;
+  final String phone;
+  final double lat;
+  final double lng;
+  final List<MedicationProduct> medications;
+}
+
+class ShopOrderRecord {
+  const ShopOrderRecord({
+    required this.orderId,
+    required this.shopId,
+    required this.shopNameEn,
+    required this.shopNameMy,
+    required this.medicationNameEn,
+    required this.medicationNameMy,
+    required this.priceMmk,
+    required this.createdAtIso,
+    this.synced = false,
+  });
+
+  final String orderId;
+  final String shopId;
+  final String shopNameEn;
+  final String shopNameMy;
+  final String medicationNameEn;
+  final String medicationNameMy;
+  final int priceMmk;
+  final String createdAtIso;
+  final bool synced;
+
+  Map<String, dynamic> toJson() => {
+    'orderId': orderId,
+    'shopId': shopId,
+    'shopNameEn': shopNameEn,
+    'shopNameMy': shopNameMy,
+    'medicationNameEn': medicationNameEn,
+    'medicationNameMy': medicationNameMy,
+    'priceMmk': priceMmk,
+    'createdAtIso': createdAtIso,
+    'synced': synced,
+  };
+
+  factory ShopOrderRecord.fromJson(Map<String, dynamic> map) {
+    return ShopOrderRecord(
+      orderId: map['orderId'] as String,
+      shopId: map['shopId'] as String,
+      shopNameEn: map['shopNameEn'] as String,
+      shopNameMy: map['shopNameMy'] as String,
+      medicationNameEn: map['medicationNameEn'] as String,
+      medicationNameMy: map['medicationNameMy'] as String,
+      priceMmk: (map['priceMmk'] as num).toInt(),
+      createdAtIso: map['createdAtIso'] as String,
+      synced: (map['synced'] as bool?) ?? false,
+    );
+  }
+}
+
+const List<MedicationProduct> kDefaultDiseaseMedications = [
+  MedicationProduct(
+    id: 'med_tricyclazole_75',
+    diseaseCode: 'rice_leaf_blast',
+    nameEn: 'Tricyclazole 75% WP (Blast Shield)',
+    nameMy: 'ထရိုင်ဆိုက်ကလာဇိုး ၇၅% (ရွက်ခြောက်ကာကွယ်ဆေး)',
+    activeIngredient: 'Tricyclazole 75%',
+    dosageEn: '15g per 16L sprayer tank, spray early morning.',
+    dosageMy:
+        'ရေ ၁၆ လီတာပုံး ၁ ပုံးလျှင် ၁၅ ဂရမ်နှုန်းဖြင့် မနက်ပိုင်းဖျန်းပါ။',
+    priceMmk: 14500,
+  ),
+  MedicationProduct(
+    id: 'med_isoprothiolane_40',
+    diseaseCode: 'rice_leaf_blast',
+    nameEn: 'Isoprothiolane 40% EC',
+    nameMy: 'အိုင်ဆိုပရိုသိုင်အိုလိန်း ၄၀% အရည်',
+    activeIngredient: 'Isoprothiolane 40%',
+    dosageEn: '25ml per 16L tank, repeat after 10 days if needed.',
+    dosageMy: 'ရေ ၁၆ လီတာပုံး ၁ ပုံးလျှင် ၂၅ မီလီလီတာနှုန်း ဖျန်းပါ။',
+    priceMmk: 18000,
+  ),
+];
+
+const List<AgroShop> kRegionalAgroShops = [
+  AgroShop(
+    id: 'shop_taungoo_shwe_pyi',
+    nameEn: 'Shwe Pyi Agro Input Center',
+    nameMy: 'ရွှေပြည် စိုက်ပျိုးရေးဆေးဆိုင်',
+    regionId: 'bago',
+    townId: 'taungoo',
+    addressEn: 'Bayinnaung Road, Taungoo',
+    addressMy: 'ဘုရင့်နောင်လမ်း၊ တောင်ငူမြို့',
+    phone: '09-428110234',
+    lat: 18.9430,
+    lng: 96.4337,
+    medications: kDefaultDiseaseMedications,
+  ),
+  AgroShop(
+    id: 'shop_bago_yoma_green',
+    nameEn: 'Bago Yoma Green Farm Supply',
+    nameMy: 'ပဲခူးရိုးမ အစိမ်းရောင် စိုက်ပျိုးရေးဆိုင်',
+    regionId: 'bago',
+    townId: 'bago',
+    addressEn: 'Yangon-Mandalay Main Road, Bago',
+    addressMy: 'ရန်ကုန်-မန္တလေးလမ်းမကြီး၊ ပဲခူးမြို့',
+    phone: '09-250441890',
+    lat: 17.3352,
+    lng: 96.4814,
+    medications: kDefaultDiseaseMedications,
+  ),
+  AgroShop(
+    id: 'shop_ayeyarwady_pathein',
+    nameEn: 'Delta Paddy Care Agro Shop',
+    nameMy: 'မြစ်ဝကျွန်းပေါ် စပါးသမား စိုက်ပျိုးရေးဆိုင်',
+    regionId: 'ayeyarwady',
+    townId: 'pathein',
+    addressEn: 'Strand Road, Pathein',
+    addressMy: 'ကမ်းနားလမ်း၊ ပုသိမ်မြို့',
+    phone: '09-798332110',
+    lat: 16.7792,
+    lng: 94.7321,
+    medications: kDefaultDiseaseMedications,
+  ),
+  AgroShop(
+    id: 'shop_mandalay_mya_sein',
+    nameEn: 'Mya Sein Yaung Agro Depot',
+    nameMy: 'မြစိမ်းရောင် စိုက်ပျိုးရေးဆေးဆိုင်',
+    regionId: 'mandalay',
+    townId: 'mandalay',
+    addressEn: '78th Street, Mandalay',
+    addressMy: '၇၈ လမ်း၊ မန္တလေးမြို့',
+    phone: '09-402551789',
+    lat: 21.9588,
+    lng: 96.0891,
+    medications: kDefaultDiseaseMedications,
+  ),
+  AgroShop(
+    id: 'shop_yangon_hlaing',
+    nameEn: 'Ayeyar Hlaing Agro Trading',
+    nameMy: 'ဧရာလှိုင် စိုက်ပျိုးရေးဆေးဆိုင်',
+    regionId: 'yangon',
+    townId: 'yangon',
+    addressEn: 'Bayintnaung Market Zone, Yangon',
+    addressMy: 'ဘုရင့်နောင်ပွဲရုံတန်း၊ ရန်ကုန်မြို့',
+    phone: '09-51488920',
+    lat: 16.8409,
+    lng: 96.1735,
+    medications: kDefaultDiseaseMedications,
+  ),
+  AgroShop(
+    id: 'shop_shan_taunggyi',
+    nameEn: 'Highland Harvest Agro Supply',
+    nameMy: 'တောင်ပေါ်ရတနာ စိုက်ပျိုးရေးဆိုင်',
+    regionId: 'shan',
+    townId: 'taunggyi',
+    addressEn: 'Bogyoke Aung San Road, Taunggyi',
+    addressMy: 'ဗိုလ်ချုပ်အောင်ဆန်းလမ်း၊ တောင်ကြီးမြို့',
+    phone: '09-428319044',
+    lat: 20.7892,
+    lng: 97.0378,
+    medications: kDefaultDiseaseMedications,
+  ),
+];
+
+double _distanceSq(double lat1, double lng1, double lat2, double lng2) {
+  final dLat = lat1 - lat2;
+  final dLng = lng1 - lng2;
+  return math.sqrt(dLat * dLat + dLng * dLng);
+}
+
+List<AgroShop> shopsForLocation(FarmLocation location) {
+  if (!location.isGps) {
+    final townMatches = kRegionalAgroShops
+        .where(
+          (s) => s.regionId == location.regionId && s.townId == location.townId,
+        )
+        .toList();
+    if (townMatches.isNotEmpty) return townMatches;
+
+    final regionMatches = kRegionalAgroShops
+        .where((s) => s.regionId == location.regionId)
+        .toList();
+    if (regionMatches.isNotEmpty) return regionMatches;
+  }
+
+  final sorted = [...kRegionalAgroShops];
+  sorted.sort(
+    (a, b) => _distanceSq(
+      location.lat,
+      location.lng,
+      a.lat,
+      a.lng,
+    ).compareTo(_distanceSq(location.lat, location.lng, b.lat, b.lng)),
+  );
+  return sorted;
+}
+
+final regionalShopsProvider = Provider<List<AgroShop>>((ref) {
+  final locState = ref.watch(farmLocationControllerProvider);
+  return shopsForLocation(locState.location);
+});
+
+class ShopOrdersController extends Notifier<List<ShopOrderRecord>> {
+  static const _prefsKey = 'agro_shop_orders_v1';
+
+  @override
+  List<ShopOrderRecord> build() {
+    _hydrate();
+    return const [];
+  }
+
+  Future<void> _hydrate() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_prefsKey);
+    if (raw == null || raw.isEmpty) return;
+    final list = (jsonDecode(raw) as List<dynamic>)
+        .map((e) => ShopOrderRecord.fromJson(e as Map<String, dynamic>))
+        .toList();
+    state = list;
+  }
+
+  Future<void> placeOrder({
+    required AgroShop shop,
+    required MedicationProduct medication,
+  }) async {
+    final record = ShopOrderRecord(
+      orderId: 'ORD-${DateTime.now().millisecondsSinceEpoch}',
+      shopId: shop.id,
+      shopNameEn: shop.nameEn,
+      shopNameMy: shop.nameMy,
+      medicationNameEn: medication.nameEn,
+      medicationNameMy: medication.nameMy,
+      priceMmk: medication.priceMmk,
+      createdAtIso: DateTime.now().toIso8601String(),
+    );
+    final updated = [record, ...state];
+    state = updated;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(
+      _prefsKey,
+      jsonEncode(updated.map((e) => e.toJson()).toList()),
+    );
+  }
+}
+
+final shopOrdersControllerProvider =
+    NotifierProvider<ShopOrdersController, List<ShopOrderRecord>>(
+      ShopOrdersController.new,
+    );
+```
+
+## `lib/core/services/sync/appwrite_observation_sync_service.dart`
+```dart
+import 'package:appwrite/appwrite.dart';
+import 'package:logger/logger.dart';
+
+import '../../config/appwrite_config.dart';
+import '../database/app_database.dart';
+import 'observation_sync_service.dart';
+
+class AppwriteObservationSyncService implements ObservationSyncService {
+  AppwriteObservationSyncService({
+    required TablesDB tablesDb,
+    Logger? logger,
+    String? databaseId,
+    String? tableId,
+  })  : _tablesDb = tablesDb,
+        _logger = logger ?? Logger(),
+        _databaseId = databaseId ?? AppwriteConfig.databaseId,
+        _tableId = tableId ?? AppwriteConfig.observationsTableId;
+
+  final TablesDB _tablesDb;
+  final Logger _logger;
+  final String _databaseId;
+  final String _tableId;
+
+  @override
+  Future<String> pushObservation(Observation observation) async {
+    final userId = observation.userId;
+
+    // Deterministic row id → idempotent on retry (same localId → same row).
+    final rowId = '${userId}_${observation.id}';
+
+    final data = <String, dynamic>{
+      'userId': userId,
+      'localId': observation.id,
+      'title': observation.title,
+      'body': observation.body,
+      'cropType': observation.cropType,
+      'createdAt': observation.createdAt.toUtc().toIso8601String(),
+      'updatedAt': observation.updatedAt.toUtc().toIso8601String(),
+      'syncedAt': DateTime.now().toUtc().toIso8601String(),
+      if (observation.lat != null) 'lat': observation.lat,
+      if (observation.lng != null) 'lng': observation.lng,
+    };
+
+    final permissions = <String>[
+      Permission.read(Role.user(userId)),
+      Permission.update(Role.user(userId)),
+      Permission.delete(Role.user(userId)),
+    ];
+
+    try {
+      final row = await _tablesDb.createRow(
+        databaseId: _databaseId,
+        tableId: _tableId,
+        rowId: rowId,
+        data: data,
+        permissions: permissions,
+      );
+      _logger.i('Sync: pushed obs ${observation.id} → ${row.$id}');
+      return row.$id;
+    } on AppwriteException catch (e) {
+      // Idempotency: row already exists (prev attempt partly succeeded).
+      if (e.code == 409) {
+        final row = await _tablesDb.getRow(
+          databaseId: _databaseId,
+          tableId: _tableId,
+          rowId: rowId,
+        );
+        _logger.i('Sync: obs ${observation.id} already on server (${row.$id})');
+        return row.$id;
+      }
+      _logger.w('Sync: push failed for obs ${observation.id}: ${e.message}');
+      rethrow;
+    }
+  }
+}
+```
+
+## `lib/core/services/sync/observation_sync_service.dart`
+```dart
+import '../database/app_database.dart';
+import '../database/observation_repository.dart';
+
+abstract class ObservationSyncService {
+  /// Returns the remote document ID if pushed successfully.
+  Future<String> pushObservation(Observation observation);
+}
+
+class FakeObservationSyncService implements ObservationSyncService {
+  final List<Observation> pushed = [];
+
+  @override
+  Future<String> pushObservation(Observation observation) async {
+    pushed.add(observation);
+    return 'remote_${observation.id}_${observation.userId}';
+  }
+}
+
+class ObservationSyncRunner {
+  ObservationSyncRunner({required this.repository, required this.syncService});
+
+  final ObservationRepository repository;
+  final ObservationSyncService syncService;
+
+  Future<int> syncPendingForUser(String userId) async {
+    final pending = await repository.getUnsyncedObservationsForUser(userId);
+    var syncedCount = 0;
+
+    for (final obs in pending) {
+      try {
+        final remoteId = await syncService.pushObservation(obs);
+        await repository.markObservationSynced(
+          localId: obs.id,
+          remoteId: remoteId,
+        );
+        syncedCount++;
+      } catch (_) {
+        break;
+      }
+    }
+
+    return syncedCount;
+  }
+}
+```
+
+## `lib/core/services/sync/sync_provider.dart`
+```dart
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../auth/auth_providers.dart';
+import '../auth/session_provider.dart';
+import '../database/database_providers.dart';
+import 'appwrite_observation_sync_service.dart';
+import 'observation_sync_service.dart';
+
+final observationSyncServiceProvider = Provider<ObservationSyncService>((ref) {
+  return AppwriteObservationSyncService(
+    tablesDb: ref.watch(appwriteTablesDbProvider),
+  );
+});
+
+final observationSyncRunnerProvider = Provider<ObservationSyncRunner>((ref) {
+  final repository = ref.watch(observationRepositoryProvider);
+  final syncService = ref.watch(observationSyncServiceProvider);
+  return ObservationSyncRunner(
+    repository: repository,
+    syncService: syncService,
+  );
+});
+
+class SyncActionController extends AsyncNotifier<int?> {
+  @override
+  Future<int?> build() async => null;
+
+  Future<int> syncNow() async {
+    state = const AsyncLoading<int?>();
+    try {
+      final userId = ref.read(currentUserIdProvider);
+      final runner = ref.read(observationSyncRunnerProvider);
+      final count = await runner.syncPendingForUser(userId);
+      state = AsyncData<int?>(count);
+      return count;
+    } catch (e, stack) {
+      state = AsyncError<int?>(e, stack);
+      return 0;
+    }
+  }
+}
+
+final syncActionControllerProvider =
+    AsyncNotifierProvider.autoDispose<SyncActionController, int?>(
+      SyncActionController.new,
+    );
+```
+
+## `lib/core/services/voice/speech_to_text_service.dart`
+```dart
+abstract class SpeechToText {
+  Future<String> transcribe(String audioPath);
+}
+
+class FakeSpeechToText implements SpeechToText {
+  @override
+  Future<String> transcribe(String audioPath) async {
+    return 'မိုးရွာနိုင်ခြေ ဘယ်လောက်လဲ';
+  }
+}
+```
+
+## `lib/core/services/voice/text_to_speech_service.dart`
+```dart
+class AudioOutput {
+  const AudioOutput({required this.assetOrFilePath, required this.isAsset});
+
+  final String assetOrFilePath;
+  final bool isAsset;
+}
+
+abstract class TextToSpeech {
+  Future<AudioOutput> synthesize(String text, {required String locale});
+}
+
+class FakeTextToSpeech implements TextToSpeech {
+  @override
+  Future<AudioOutput> synthesize(String text, {required String locale}) async {
+    return const AudioOutput(
+      assetOrFilePath: 'assets/audio/sample_reply.mp3',
+      isAsset: true,
+    );
+  }
+}
+```
+
+## `lib/core/services/weather/cache_weather_service.dart`
+```dart
+import 'dart:convert';
+
+import '../../models/weather_snapshot.dart';
+import 'weather_service.dart';
+
+typedef ReadCachedString = Future<String?> Function(String key);
+typedef WriteCachedString = Future<void> Function(String key, String value);
+
+class CacheWeatherService implements WeatherService {
+  CacheWeatherService({
+    required this._delegate,
+    required this._readString,
+    required this._writeString,
+    DateTime Function()? clock,
+  }) : _clock = clock ?? DateTime.now;
+
+  final WeatherService _delegate;
+  final ReadCachedString _readString;
+  final WriteCachedString _writeString;
+  final DateTime Function() _clock;
+
+  String _cacheKey(double lat, double lng) =>
+      'weather_snapshot_v2_${lat.toStringAsFixed(2)}_${lng.toStringAsFixed(2)}';
+
+  @override
+  Future<WeatherSnapshot> forLocation(double lat, double lng) async {
+    final key = _cacheKey(lat, lng);
+    try {
+      final fresh = await _delegate.forLocation(lat, lng);
+      await _writeString(
+        key,
+        jsonEncode({
+          'temp': fresh.temperatureCelsius,
+          'code': fresh.weatherCode,
+          'fetchedAt': _clock().toIso8601String(),
+        }),
+      );
+      return fresh;
+    } catch (_) {
+      final cachedRaw = await _readString(key);
+      if (cachedRaw == null || cachedRaw.isEmpty) rethrow;
+      final map = jsonDecode(cachedRaw) as Map<String, dynamic>;
+      return WeatherSnapshot(
+        temperatureCelsius: (map['temp'] as num).toDouble(),
+        weatherCode: (map['code'] as num).toInt(),
+        fetchedAt: DateTime.parse(map['fetchedAt'] as String),
+        isFromCache: true,
+      );
+    }
+  }
+}
+```
+
+## `lib/core/services/weather/open_meteo_weather_service.dart`
+```dart
+import 'package:dio/dio.dart';
+
+import '../../models/weather_snapshot.dart';
+import 'weather_service.dart';
+
+class OpenMeteoWeatherService implements WeatherService {
+  OpenMeteoWeatherService({
+    Dio? dio,
+    this.endpoint = 'https://api.open-meteo.com/v1/forecast',
+    this.timezone = 'Asia/Yangon',
+  }) : _dio = dio ?? Dio();
+
+  final Dio _dio;
+  final String endpoint;
+  final String timezone;
+
+  @override
+  Future<WeatherSnapshot> forLocation(double lat, double lng) async {
+    final response = await _dio.get(
+      endpoint,
+      queryParameters: <String, dynamic>{
+        'latitude': lat,
+        'longitude': lng,
+        'current': 'temperature_2m,weather_code',
+        'timezone': timezone,
+      },
+    );
+
+    final data = response.data;
+    if (data is! Map<String, dynamic>) {
+      throw StateError('Invalid response payload from Open-Meteo');
+    }
+
+    return WeatherSnapshot.fromOpenMeteo(data);
+  }
+}
+```
+
+## `lib/core/services/weather/weather_provider.dart`
+```dart
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../flags/feature_flags.dart';
+import '../../i18n/locale_controller.dart';
+import '../../models/weather_snapshot.dart';
+import '../location/location_provider.dart';
+import 'cache_weather_service.dart';
+import 'open_meteo_weather_service.dart';
+import 'weather_service.dart';
+
+final weatherServiceProvider = Provider<WeatherService>((ref) {
+  if (!FeatureFlags.realWeather) {
+    return FakeWeatherService();
+  }
+  final prefs = ref.watch(sharedPreferencesProvider);
+  return CacheWeatherService(
+    delegate: OpenMeteoWeatherService(),
+    readString: (key) async => prefs.getString(key),
+    writeString: (key, value) => prefs.setString(key, value),
+  );
+});
+
+final currentWeatherProvider = FutureProvider.autoDispose<WeatherSnapshot>((
+  ref,
+) async {
+  final service = ref.watch(weatherServiceProvider);
+  final loc = ref.watch(farmLocationControllerProvider).location;
+  return service.forLocation(loc.lat, loc.lng);
+});
+```
+
+## `lib/core/services/weather/weather_service.dart`
+```dart
+import '../../models/weather_snapshot.dart';
+
+abstract class WeatherService {
+  Future<WeatherSnapshot> forLocation(double lat, double lng);
+}
+
+class FakeWeatherService implements WeatherService {
+  @override
+  Future<WeatherSnapshot> forLocation(double lat, double lng) async {
+    return WeatherSnapshot(
+      temperatureCelsius: 29.5,
+      weatherCode: 1,
+      fetchedAt: DateTime.now().toUtc(),
+    );
+  }
+}
+```
+
+## `lib/features/observations/observations_controller.dart`
+```dart
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../core/flags/feature_flags.dart';
+import '../../core/services/auth/session_provider.dart';
+import '../../core/services/database/app_database.dart';
+import '../../core/services/database/database_providers.dart';
+import '../../core/services/database/observation_repository.dart';
+
+final userObservationsStreamProvider =
+    StreamProvider.autoDispose<List<Observation>>((ref) {
+      if (!FeatureFlags.observations) {
+        return const Stream<List<Observation>>.empty();
+      }
+      final userId = ref.watch(currentUserIdProvider);
+      final repo = ref.watch(observationRepositoryProvider);
+      return repo.watchObservationsForUser(userId);
+    });
+
+class ObservationsController extends AsyncNotifier<void> {
+  @override
+  Future<void> build() async {}
+
+  Future<bool> saveObservation({
+    required String title,
+    required String body,
+    required String cropType,
+    double? lat,
+    double? lng,
+  }) async {
+    if (!FeatureFlags.observations) {
+      return false;
+    }
+
+    final trimmedTitle = title.trim();
+    final trimmedBody = body.trim();
+    final trimmedCrop = cropType.trim();
+
+    if (trimmedTitle.isEmpty || trimmedBody.isEmpty || trimmedCrop.isEmpty) {
+      return false;
+    }
+
+    state = const AsyncLoading<void>();
+    try {
+      final userId = ref.read(currentUserIdProvider);
+      final repo = ref.read(observationRepositoryProvider);
+      await repo.createObservation(
+        NewObservationInput(
+          userId: userId,
+          title: trimmedTitle,
+          body: trimmedBody,
+          cropType: trimmedCrop,
+          lat: lat,
+          lng: lng,
+        ),
+      );
+      state = const AsyncData<void>(null);
+      return true;
+    } catch (e, stack) {
+      state = AsyncError<void>(e, stack);
+      return false;
+    }
+  }
+}
+
+final observationsControllerProvider =
+    AsyncNotifierProvider.autoDispose<ObservationsController, void>(
+      ObservationsController.new,
+    );
+```
+
+## `pubspec.yaml`
+```yaml
+name: taung_thu_meit_swe
+description: "A new Flutter project."
+# The following line prevents the package from being accidentally published to
+# pub.dev using `flutter pub publish`. This is preferred for private packages.
+publish_to: 'none' # Remove this line if you wish to publish to pub.dev
+
+# The following defines the version and build number for your application.
+# A version number is three numbers separated by dots, like 1.2.43
+# followed by an optional build number separated by a +.
+# Both the version and the builder number may be overridden in flutter
+# build by specifying --build-name and --build-number, respectively.
+# In Android, build-name is used as versionName while build-number used as versionCode.
+# Read more about Android versioning at https://developer.android.com/studio/publish/versioning
+# In iOS, build-name is used as CFBundleShortVersionString while build-number is used as CFBundleVersion.
+# Read more about iOS versioning at
+# https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
+# In Windows, build-name is used as the major, minor, and patch parts
+# of the product and file versions while build-number is used as the build suffix.
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.13.7
+
+# Dependencies specify other packages that your package needs in order to work.
+# To automatically upgrade your package dependencies to the latest versions
+# consider running `flutter pub upgrade --major-versions`. Alternatively,
+# dependencies can be manually updated by changing the version numbers below to
+# the latest version available on pub.dev. To see which dependencies have newer
+# versions available, run `flutter pub outdated`.
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # The following adds the Cupertino Icons font to your application.
+  # Use with the CupertinoIcons class for iOS style icons.
+  cupertino_icons: ^1.0.8
+  appwrite: ^29.0.0
+  logger: ^2.8.0
+  shared_preferences: ^2.5.6
+  flutter_riverpod: ^3.5.0
+  flutter_gen: ^5.15.1
+  permission_handler: ^13.1.1
+  go_router: ^18.2.0
+  drift: ^2.36.0
+  sqlite3_flutter_libs: ^0.6.0+eol
+  path: ^1.9.1
+  path_provider: ^2.1.6
+  flutter_localizations:
+    sdk: flutter
+  flutter_svg: ^2.6.0
+  vector_graphics: ^1.3.2
+  record: ^7.2.0
+  just_audio: ^0.10.6
+  camera: ^0.12.2
+  dio: ^5.11.1
+  geolocator: ^14.0.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+  # The "flutter_lints" package below contains a set of recommended lints to
+  # encourage good coding practices. The lint set provided by the package is
+  # activated in the `analysis_options.yaml` file located at the root of your
+  # package. See that file for information about deactivating specific lint
+  # rules and activating additional ones.
+  flutter_lints: ^6.0.0
+  drift_dev: ^2.36.0
+  build_runner: ^2.17.1
+  vector_graphics_compiler: ^1.3.8
+
+# For information on the generic Dart part of this file, see the
+# following page: https://dart.dev/tools/pub/pubspec
+
+# The following section is specific to Flutter packages.
+flutter:
+
+  generate: true
+  # The following line ensures that the Material Icons font is
+  # included with your application, so that you can use the icons in
+  # the material Icons class.
+  uses-material-design: true
+
+  # To add assets to your application, add an assets section, like this:
+  # assets:
+  #   - images/a_dot_burr.jpeg
+  #   - images/a_dot_ham.jpeg
+
+  # An image asset can refer to one or more resolution-specific "variants", see
+  # https://flutter.dev/to/resolution-aware-images
+
+  # For details regarding adding assets from package dependencies, see
+  # https://flutter.dev/to/asset-from-package
+
+  # To add custom fonts to your application, add a fonts section here,
+  # in this "flutter" section. Each entry in this list should have a
+  # "family" key with the font family name, and a "fonts" key with a
+  # list giving the asset and other descriptors for the font. For
+  # example:
+  # fonts:
+  #   - family: Schyler
+  #     fonts:
+  #       - asset: fonts/Schyler-Regular.ttf
+  #       - asset: fonts/Schyler-Italic.ttf
+  #         style: italic
+  #   - family: Trajan Pro
+  #     fonts:
+  #       - asset: fonts/TrajanPro.ttf
+  #       - asset: fonts/TrajanPro_Bold.ttf
+  #         weight: 700
+  #
+  # For details regarding fonts from package dependencies,
+  # see https://flutter.dev/to/font-from-package
+```
+
+## `config/dart_defines.example.json`
+_file missing_

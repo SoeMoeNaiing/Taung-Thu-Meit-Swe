@@ -23,9 +23,8 @@ class DriftObservationRepository implements ObservationRepository {
       synced: const Value(false),
     );
     final id = await _db.into(_db.observations).insert(companion);
-    return (_db.select(
-      _db.observations,
-    )..where((tbl) => tbl.id.equals(id))).getSingle();
+    return (_db.select(_db.observations)..where((tbl) => tbl.id.equals(id)))
+        .getSingle();
   }
 
   @override
@@ -63,14 +62,31 @@ class DriftObservationRepository implements ObservationRepository {
     required int localId,
     required String remoteId,
   }) async {
-    await (_db.update(
-      _db.observations,
-    )..where((tbl) => tbl.id.equals(localId))).write(
-      ObservationsCompanion(
-        remoteId: Value(remoteId),
-        synced: const Value(true),
-        updatedAt: Value(DateTime.now().toUtc()),
-      ),
-    );
+    await (_db.update(_db.observations)
+          ..where((tbl) => tbl.id.equals(localId)))
+        .write(
+          ObservationsCompanion(
+            remoteId: Value(remoteId),
+            synced: const Value(true),
+            updatedAt: Value(DateTime.now().toUtc()),
+          ),
+        );
+  }
+
+  @override
+  Future<int> reassignUser({
+    required String fromUserId,
+    required String toUserId,
+  }) async {
+    if (fromUserId == toUserId) return 0;
+    final now = DateTime.now().toUtc();
+    return (_db.update(_db.observations)
+          ..where((tbl) => tbl.userId.equals(fromUserId)))
+        .write(
+          ObservationsCompanion(
+            userId: Value(toUserId),
+            updatedAt: Value(now),
+          ),
+        );
   }
 }

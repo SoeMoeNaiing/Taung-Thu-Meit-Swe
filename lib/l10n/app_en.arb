@@ -14,6 +14,7 @@
     }
   },
   "syncNowButton": "Sync pending notes",
+  "syncFailedMessage": "Could not sync. Your notes are saved on this device. Please try again.",
   "syncCompletedMessage": "Synced {count} note(s).",
   "@syncCompletedMessage": {
     "placeholders": {

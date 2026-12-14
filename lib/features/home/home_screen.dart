@@ -5,6 +5,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:taung_thu_meit_swe/l10n/app_localizations.dart';
 
 import '../../core/i18n/locale_controller.dart';
+import '../../core/services/auth/session_provider.dart';
 import '../../core/services/location/device_location_service.dart';
 import '../../core/services/location/location_provider.dart';
 import '../../core/services/location/myanmar_locations.dart';
@@ -178,18 +179,34 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 
   Future<void> _handleRestore(AppLocalizations l10n) async {
-    final restored = await ref
-        .read(recoveryRestoreControllerProvider.notifier)
-        .restoreFromCode(_restoreController.text);
-    if (!mounted) return;
-    setState(() {
-      _restoreSuccess = restored != null && restored.isNotEmpty;
-      _restoreFeedback = _restoreSuccess
-          ? l10n.restoreCodeSuccess
-          : l10n.restoreCodeNotFound;
-    });
-    if (_restoreSuccess) {
+    final code = _restoreController.text.trim().toUpperCase();
+    if (code.length != 6) {
+      setState(() {
+        _restoreSuccess = false;
+        _restoreFeedback = l10n.restoreCodeNotFound;
+      });
+      return;
+    }
+
+    try {
+      final service = ref.read(recoveryCodeServiceProvider);
+      final userId = await service.restoreUserIdFromCode(code);
+      if (userId == null || userId.isEmpty) {
+        throw StateError('Recovery code not found on this device.');
+      }
+      await ref.read(currentUserIdProvider.notifier).setUserId(userId);
+      if (!mounted) return;
+      setState(() {
+        _restoreSuccess = true;
+        _restoreFeedback = l10n.restoreCodeSuccess;
+      });
       _restoreController.clear();
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _restoreSuccess = false;
+        _restoreFeedback = l10n.restoreCodeNotFound;
+      });
     }
   }
 
@@ -1305,7 +1322,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                   ScaffoldMessenger.of(context).showSnackBar(
                                     SnackBar(
                                       content: Text(
-                                        l10n.syncCompletedMessage(synced),
+                                        ref
+                                                .read(
+                                                  syncActionControllerProvider,
+                                                )
+                                                .hasError
+                                            ? l10n.syncFailedMessage
+                                            : l10n.syncCompletedMessage(synced),
                                       ),
                                     ),
                                   );
@@ -1329,6 +1352,34 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         label: Text(l10n.checkLocationPermission),
                       ),
                     ],
+                  ),
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    key: const Key('add_sample_observation_button'),
+                    onPressed: () async {
+                      final controller = ref.read(
+                        observationsControllerProvider.notifier,
+                      );
+                      final loc = ref
+                          .read(farmLocationControllerProvider)
+                          .location;
+                      final ts = DateTime.now().toIso8601String();
+                      await controller.saveObservation(
+                        title: 'Sample',
+                        body: 'Created at $ts',
+                        cropType: 'rice',
+                        lat: loc.lat,
+                        lng: loc.lng,
+                      );
+                      if (!mounted) return;
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Sample observation added'),
+                        ),
+                      );
+                    },
+                    icon: const Icon(Icons.add_circle_outline, size: 18),
+                    label: const Text('Add sample observation'),
                   ),
                   const SizedBox(height: 8),
                   Row(

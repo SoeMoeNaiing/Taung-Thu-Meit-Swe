@@ -35,10 +35,10 @@ void main() {
         repository: repo,
         syncService: _FailingSyncService(),
       );
-      final offlineSynced = await offlineRunner.syncPendingForUser(
-        'farmer-offline',
+      await expectLater(
+        offlineRunner.syncPendingForUser('farmer-offline'),
+        throwsStateError,
       );
-      expect(offlineSynced, 0);
 
       final stillPending = await repo.getUnsyncedObservationsForUser(
         'farmer-offline',
