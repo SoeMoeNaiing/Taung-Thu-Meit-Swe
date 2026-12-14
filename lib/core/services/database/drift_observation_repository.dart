@@ -23,10 +23,9 @@ class DriftObservationRepository implements ObservationRepository {
       synced: const Value(false),
     );
     final id = await _db.into(_db.observations).insert(companion);
-    final created = await (_db.select(
+    return (_db.select(
       _db.observations,
     )..where((tbl) => tbl.id.equals(id))).getSingle();
-    return created;
   }
 
   @override
@@ -49,5 +48,29 @@ class DriftObservationRepository implements ObservationRepository {
             (tbl) => OrderingTerm.desc(tbl.id),
           ]))
         .get();
+  }
+
+  @override
+  Future<List<Observation>> getUnsyncedObservationsForUser(String userId) {
+    return (_db.select(_db.observations)
+          ..where((tbl) => tbl.userId.equals(userId) & tbl.synced.equals(false))
+          ..orderBy([(tbl) => OrderingTerm.asc(tbl.id)]))
+        .get();
+  }
+
+  @override
+  Future<void> markObservationSynced({
+    required int localId,
+    required String remoteId,
+  }) async {
+    await (_db.update(
+      _db.observations,
+    )..where((tbl) => tbl.id.equals(localId))).write(
+      ObservationsCompanion(
+        remoteId: Value(remoteId),
+        synced: const Value(true),
+        updatedAt: Value(DateTime.now().toUtc()),
+      ),
+    );
   }
 }

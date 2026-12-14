@@ -42,4 +42,19 @@ class AppLocalizationsMy extends AppLocalizations {
 
   @override
   String get featureDisabled => 'ဤလုပ်ဆောင်ချက်ကို လောလောဆယ် ပိတ်ထားပါသည်။';
+
+  @override
+  String get recoveryCodeLabel => 'ပြန်လည်ရယူကုဒ်';
+
+  @override
+  String get restoreCodeHint => '၆ လုံး ကုဒ်ရိုက်ထည့်ပါ';
+
+  @override
+  String get restoreCodeButton => 'ဒေတာပြန်ယူရန်';
+
+  @override
+  String get restoreCodeNotFound => 'ပြန်လည်ရယူကုဒ် မတွေ့ပါ။';
+
+  @override
+  String get restoreCodeSuccess => 'အကောင့်ပြန်လည်ရရှိပါပြီ။';
 }

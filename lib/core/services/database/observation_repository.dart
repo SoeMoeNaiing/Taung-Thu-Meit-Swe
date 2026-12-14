@@ -22,4 +22,9 @@ abstract class ObservationRepository {
   Future<Observation> createObservation(NewObservationInput input);
   Stream<List<Observation>> watchObservationsForUser(String userId);
   Future<List<Observation>> getObservationsForUser(String userId);
+  Future<List<Observation>> getUnsyncedObservationsForUser(String userId);
+  Future<void> markObservationSynced({
+    required int localId,
+    required String remoteId,
+  });
 }

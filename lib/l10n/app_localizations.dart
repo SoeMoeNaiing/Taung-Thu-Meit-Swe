@@ -163,6 +163,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This feature is currently disabled.'**
   String get featureDisabled;
+
+  /// Label showing the user's 6-character recovery code
+  ///
+  /// In en, this message translates to:
+  /// **'Recovery code'**
+  String get recoveryCodeLabel;
+
+  /// Input hint for restoring account via recovery code
+  ///
+  /// In en, this message translates to:
+  /// **'Enter 6-character code'**
+  String get restoreCodeHint;
+
+  /// Button label to restore user session from code
+  ///
+  /// In en, this message translates to:
+  /// **'Restore data'**
+  String get restoreCodeButton;
+
+  /// Message when entered recovery code does not match a stored user
+  ///
+  /// In en, this message translates to:
+  /// **'Recovery code not found.'**
+  String get restoreCodeNotFound;
+
+  /// Message when recovery code restores user session
+  ///
+  /// In en, this message translates to:
+  /// **'Account restored.'**
+  String get restoreCodeSuccess;
 }
 
 class _AppLocalizationsDelegate

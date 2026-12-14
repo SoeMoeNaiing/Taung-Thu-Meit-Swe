@@ -43,5 +43,25 @@
   "featureDisabled": "This feature is currently disabled.",
   "@featureDisabled": {
     "description": "Shown when feature flag is off"
+  },
+  "recoveryCodeLabel": "Recovery code",
+  "@recoveryCodeLabel": {
+    "description": "Label showing the user's 6-character recovery code"
+  },
+  "restoreCodeHint": "Enter 6-character code",
+  "@restoreCodeHint": {
+    "description": "Input hint for restoring account via recovery code"
+  },
+  "restoreCodeButton": "Restore data",
+  "@restoreCodeButton": {
+    "description": "Button label to restore user session from code"
+  },
+  "restoreCodeNotFound": "Recovery code not found.",
+  "@restoreCodeNotFound": {
+    "description": "Message when entered recovery code does not match a stored user"
+  },
+  "restoreCodeSuccess": "Account restored.",
+  "@restoreCodeSuccess": {
+    "description": "Message when recovery code restores user session"
   }
 }

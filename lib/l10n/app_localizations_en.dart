@@ -42,4 +42,19 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get featureDisabled => 'This feature is currently disabled.';
+
+  @override
+  String get recoveryCodeLabel => 'Recovery code';
+
+  @override
+  String get restoreCodeHint => 'Enter 6-character code';
+
+  @override
+  String get restoreCodeButton => 'Restore data';
+
+  @override
+  String get restoreCodeNotFound => 'Recovery code not found.';
+
+  @override
+  String get restoreCodeSuccess => 'Account restored.';
 }
