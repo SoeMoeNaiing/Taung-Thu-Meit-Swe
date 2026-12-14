@@ -17,29 +17,24 @@ class FakeObservationSyncService implements ObservationSyncService {
 }
 
 class ObservationSyncRunner {
-  ObservationSyncRunner({
-    required ObservationRepository repository,
-    required ObservationSyncService syncService,
-  }) : _repository = repository,
-       _syncService = syncService;
+  ObservationSyncRunner({required this.repository, required this.syncService});
 
-  final ObservationRepository _repository;
-  final ObservationSyncService _syncService;
+  final ObservationRepository repository;
+  final ObservationSyncService syncService;
 
   Future<int> syncPendingForUser(String userId) async {
-    final pending = await _repository.getUnsyncedObservationsForUser(userId);
+    final pending = await repository.getUnsyncedObservationsForUser(userId);
     var syncedCount = 0;
 
     for (final obs in pending) {
       try {
-        final remoteId = await _syncService.pushObservation(obs);
-        await _repository.markObservationSynced(
+        final remoteId = await syncService.pushObservation(obs);
+        await repository.markObservationSynced(
           localId: obs.id,
           remoteId: remoteId,
         );
         syncedCount++;
       } catch (_) {
-        // Keep unsynced in local DB; stop batch if offline or failing.
         break;
       }
     }

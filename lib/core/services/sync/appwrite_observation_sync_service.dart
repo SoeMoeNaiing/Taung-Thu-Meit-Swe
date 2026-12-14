@@ -1,17 +1,16 @@
 import 'package:appwrite/appwrite.dart';
-import 'package:appwrite/enums.dart';
 
 import '../database/app_database.dart';
 import 'observation_sync_service.dart';
 
 class AppwriteObservationSyncService implements ObservationSyncService {
   AppwriteObservationSyncService({
-    required Databases databases,
+    required this.databases,
     this.databaseId = 'agrilink',
     this.collectionId = 'observations',
-  }) : _databases = databases;
+  });
 
-  final Databases _databases;
+  final Databases databases;
   final String databaseId;
   final String collectionId;
 
@@ -27,7 +26,8 @@ class AppwriteObservationSyncService implements ObservationSyncService {
       'updatedAt': observation.updatedAt.toIso8601String(),
     };
 
-    final doc = await _databases.createDocument(
+    // ignore: deprecated_member_use
+    final doc = await databases.createDocument(
       databaseId: databaseId,
       collectionId: collectionId,
       documentId: observation.remoteId ?? ID.unique(),
