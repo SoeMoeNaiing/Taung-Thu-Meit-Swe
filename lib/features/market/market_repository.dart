@@ -45,6 +45,19 @@ final listingsProvider = FutureProvider.autoDispose(
   (ref) => ref.watch(marketProvider).list(),
 );
 
+/// One cursor page of the public produce market.
+class MarketPage {
+  const MarketPage({
+    required this.rows,
+    required this.hasMore,
+    required this.nextCursor,
+  });
+
+  final List<models.Row> rows;
+  final bool hasMore;
+  final String? nextCursor;
+}
+
 String listingPhoto(models.Row row) =>
     row.data['photo_id'] as String? ?? row.$id;
 
@@ -90,8 +103,37 @@ class MarketRepository {
     }
   }
 
-  Future<Uint8List> photo(String id) =>
-      _storage.getFileView(bucketId: _bucket, fileId: id);
+  /// Cursor-paginated feed ordered newest first. Fetches one extra row to
+  /// report whether another page exists without an extra request.
+  Future<MarketPage> listPage({String? cursor, int limit = 12}) async {
+    if (limit < 1 || limit > 100) {
+      throw ArgumentError.value(limit, 'limit', 'Must be 1..100');
+    }
+    await _session();
+    final page = await _tables.listRows(
+      databaseId: _db,
+      tableId: _table,
+      queries: [
+        Query.orderDesc(r'$createdAt'),
+        if (cursor != null && cursor.isNotEmpty) Query.cursorAfter(cursor),
+        Query.limit(limit + 1),
+      ],
+    );
+    final hasMore = page.rows.length > limit;
+    final rows = hasMore
+        ? page.rows.take(limit).toList(growable: false)
+        : page.rows;
+    return MarketPage(
+      rows: rows,
+      hasMore: hasMore,
+      nextCursor: rows.isEmpty ? null : rows.last.$id,
+    );
+  }
+
+  Future<Uint8List> photo(String id) async {
+    await _session();
+    return _storage.getFileView(bucketId: _bucket, fileId: id);
+  }
 
   Future<void> save(
     Uint8List? bytes,

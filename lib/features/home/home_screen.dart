@@ -11,14 +11,11 @@ import '../../core/services/location/device_location_service.dart';
 import '../../core/services/location/location_provider.dart';
 import '../../core/services/location/myanmar_locations.dart';
 import '../../core/services/recovery/recovery_code_provider.dart';
-import '../../core/services/shops/agro_shop_catalog.dart';
-import '../../core/services/disease/all_shops_provider.dart';
-import '../../core/services/disease/disease_data_service.dart';
-import '../../core/services/shops/shop_order_repository.dart';
 import '../../core/services/sync/sync_provider.dart';
 import '../../core/services/weather/weather_provider.dart';
 import '../../core/theme/app_theme.dart';
 import '../market/market_screen.dart';
+import '../shops/shops_tab.dart';
 import '../observations/observations_controller.dart';
 import '../observations/observations_screen.dart';
 import '../voice/voice_assistant_controller.dart';
@@ -101,78 +98,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     setState(() {
       _locationGranted = status.isGranted;
     });
-  }
-
-  Future<void> _placeMedicationOrder({
-    required AppLocalizations l10n,
-    required bool isMyanmar,
-    required Shop shop,
-    required Product product,
-  }) async {
-    final userId = ref.read(currentUserIdProvider).trim();
-    final location = ref.read(farmLocationControllerProvider).location;
-    final priceMmk = (product.price ?? 0).round();
-
-    var syncedToCloud = false;
-    if (userId.isNotEmpty) {
-      try {
-        await ref
-            .read(shopOrderRepositoryProvider)
-            .placeOrder(
-              userId: userId,
-              shop: shop,
-              product: product,
-              location: location,
-            );
-        syncedToCloud = true;
-      } catch (e) {
-        debugPrint('[HomeShops] Appwrite order error, saving local record: $e');
-        await _saveLocalFallbackOrder(shop, product, priceMmk);
-      }
-    } else {
-      await _saveLocalFallbackOrder(shop, product, priceMmk);
-    }
-
-    if (!mounted) return;
-    final message = syncedToCloud
-        ? '${l10n.myOrdersTitle}: ${shop.name}'
-        : l10n.shopOrderSuccess(shop.name);
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(message)));
-  }
-
-  Future<void> _saveLocalFallbackOrder(
-    Shop shop,
-    Product product,
-    int priceMmk,
-  ) async {
-    await ref
-        .read(shopOrdersControllerProvider.notifier)
-        .placeOrder(
-          shop: AgroShop(
-            id: shop.id,
-            nameEn: shop.name,
-            nameMy: shop.name,
-            regionId: shop.city ?? '',
-            townId: shop.township ?? '',
-            addressEn: shop.displayAddress,
-            addressMy: shop.displayAddress,
-            phone: shop.phone ?? '',
-            lat: shop.lat ?? 0.0,
-            lng: shop.lng ?? 0.0,
-            medications: const [],
-          ),
-          medication: MedicationProduct(
-            id: product.id,
-            diseaseCode: product.category ?? '',
-            nameEn: product.name,
-            nameMy: product.name,
-            activeIngredient: product.unit ?? '',
-            dosageEn: product.description ?? '',
-            dosageMy: product.description ?? '',
-            priceMmk: priceMmk,
-          ),
-        );
   }
 
   String _weatherLabel(AppLocalizations l10n, int code) {
@@ -263,9 +188,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final isMyanmar = locale.languageCode == 'my';
     final locationState = ref.watch(farmLocationControllerProvider);
     final isLockedToOnboarding = !locationState.hasCompletedOnboarding;
-    final observationsAsync = ref.watch(userObservationsStreamProvider);
+    final observationsAsync = isLockedToOnboarding
+        ? null
+        : ref.watch(userObservationsStreamProvider);
     final pendingCount =
-        observationsAsync.value?.where((o) => o.remoteId == null).length ?? 0;
+        observationsAsync?.value?.where((o) => o.remoteId == null).length ?? 0;
 
     return Scaffold(
       appBar: AppBar(
@@ -337,9 +264,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 ),
               ),
               child: Text(
-                l10n.languageToggle,
+                isMyanmar ? 'ဘာသာစကားပြောင်းရန်' : 'Switch language',
                 style: TextStyle(
                   fontWeight: FontWeight.w700,
+                  fontSize: 12.5,
                   color: colors.brandPrimary,
                 ),
               ),
@@ -362,13 +290,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       isMyanmar,
                       locationState,
                     ),
-                    _buildShopsTab(
-                      context,
-                      l10n,
-                      colors,
-                      isMyanmar,
-                      locationState,
-                    ),
+                    const ShopsTab(),
                     if (_selectedIndex == 2)
                       const MarketScreen()
                     else
@@ -562,7 +484,26 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 18),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      key: const Key('open_observations_button'),
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const ObservationsScreen(
+                            openComposerOnStart: true,
+                          ),
+                        ),
+                      ),
+                      icon: const Icon(Icons.auto_stories_outlined, size: 18),
+                      label: Text(
+                        isMyanmar
+                            ? 'လယ်ယာမှတ်တမ်း ကြည့်ရန်'
+                            : 'Open farm records',
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
                   SizedBox(
                     height: 56,
                     child: FilledButton.icon(
@@ -1131,409 +1072,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           ),
         ),
       ],
-    );
-  }
-
-  Widget _buildShopsTab(
-    BuildContext context,
-    AppLocalizations l10n,
-    AppColors colors,
-    bool isMyanmar,
-    FarmLocationState locationState,
-  ) {
-    final shopGroupsAsync = ref.watch(allShopGroupsProvider);
-    final orders = ref.watch(shopOrdersControllerProvider);
-    final locationLabel = _activeLocationLabel(
-      locationState.location,
-      isMyanmar,
-    );
-
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-      children: [
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Row(
-              children: [
-                _iconBadge(
-                  icon: Icons.store_mall_directory_outlined,
-                  foreground: colors.brandPrimary,
-                  background: colors.brandTint,
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        l10n.nearbyShopsTitle,
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                      Text(
-                        l10n.shopFilterRegionBadge(locationLabel),
-                        style: Theme.of(context).textTheme.bodySmall
-                            ?.copyWith(color: colors.textMuted),
-                      ),
-                    ],
-                  ),
-                ),
-                TextButton(
-                  onPressed: () => ref
-                      .read(farmLocationControllerProvider.notifier)
-                      .reopenSetup(),
-                  child: Text(
-                    l10n.changeLocationButton,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 12),
-        Card(
-          child: ListTile(
-            onTap: () => context.push('/orders'),
-            leading: _iconBadge(
-              icon: Icons.receipt_long_outlined,
-              foreground: colors.accentHarvest,
-              background: colors.accentHarvestTint,
-            ),
-            title: Text(
-              l10n.myOrdersTitle,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.titleSmall,
-            ),
-            subtitle: orders.isNotEmpty
-                ? Text(
-                    '${orders.length} ${l10n.badgeOffline}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  )
-                : null,
-            trailing: const Icon(Icons.chevron_right),
-          ),
-        ),
-        const SizedBox(height: 12),
-        shopGroupsAsync.when(
-          loading: () => const Padding(
-            padding: EdgeInsets.symmetric(vertical: 32),
-            child: Center(child: CircularProgressIndicator()),
-          ),
-          error: (err, _) => Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    '$err',
-                    style: Theme.of(context).textTheme.bodyMedium
-                        ?.copyWith(color: Theme.of(context).colorScheme.error),
-                  ),
-                  const SizedBox(height: 10),
-                  FilledButton.tonal(
-                    onPressed: () => ref.invalidate(allShopGroupsProvider),
-                    child: const Text('Retry'),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          data: (groups) {
-            if (groups.isEmpty) {
-              return Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Text(
-                    l10n.noShopsInArea,
-                    style: Theme.of(context).textTheme.bodyMedium
-                        ?.copyWith(color: colors.textMuted),
-                  ),
-                ),
-              );
-            }
-            return Column(
-              children: [
-                for (final entry in groups) ...[
-                  _buildLiveShopCard(
-                    context: context,
-                    l10n: l10n,
-                    colors: colors,
-                    isMyanmar: isMyanmar,
-                    shop: entry.$1,
-                    products: entry.$2,
-                  ),
-                  const SizedBox(height: 12),
-                ],
-              ],
-            );
-          },
-        ),
-        if (orders.isNotEmpty) ...[
-          const SizedBox(height: 6),
-          Card(
-            clipBehavior: Clip.antiAlias,
-            child: ExpansionTile(
-              initiallyExpanded: false,
-              leading: _iconBadge(
-                icon: Icons.receipt_long,
-                foreground: colors.accentHarvest,
-                background: colors.accentHarvestTint,
-              ),
-              title: Text(
-                '${l10n.myOrdersTitle} (${orders.length})',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.titleSmall,
-              ),
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  TextButton(
-                    onPressed: () => context.push('/orders'),
-                    child: const Text('All'),
-                  ),
-                  const Icon(Icons.expand_more),
-                ],
-              ),
-              children: [
-                for (final order in orders)
-                  ListTile(
-                    dense: true,
-                    title: Text(
-                      isMyanmar
-                          ? order.medicationNameMy
-                          : order.medicationNameEn,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    subtitle: Text(
-                      '${isMyanmar ? order.shopNameMy : order.shopNameEn} • ${order.priceMmk} MMK',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    trailing: Text(
-                      l10n.badgeOffline,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: colors.accentHarvest,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ],
-      ],
-    );
-  }
-
-  Widget _buildProductPhoto({
-    required AppColors colors,
-    required String? photoUrl,
-  }) {
-    if (photoUrl == null || photoUrl.isEmpty) {
-      return _iconBadge(
-        icon: Icons.inventory_2_outlined,
-        foreground: colors.brandPrimary,
-        background: colors.brandTint,
-      );
-    }
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(10),
-      child: SizedBox(
-        width: 48,
-        height: 48,
-        child: Image.network(
-          photoUrl,
-          fit: BoxFit.cover,
-          errorBuilder: (context, error, stackTrace) {
-            // Silently fallback - 404s are expected when photo files don't exist in storage
-            // debugPrint('[ProductPhoto error] $error');
-            return Container(
-              color: colors.brandTint,
-              alignment: Alignment.center,
-              child: Icon(
-                Icons.inventory_2_outlined,
-                size: 22,
-                color: colors.brandPrimary,
-              ),
-            );
-          },
-        ),
-      ),
-    );
-  }
-
-  Widget _buildLiveShopCard({
-    required BuildContext context,
-    required AppLocalizations l10n,
-    required AppColors colors,
-    required bool isMyanmar,
-    required Shop shop,
-    required List<Product> products,
-  }) {
-    final addressLine = shop.displayAddress;
-    final phoneLine = shop.phone ?? '';
-    final contactText = [
-      addressLine,
-      phoneLine,
-    ].where((s) => s.trim().isNotEmpty).join(' • ');
-
-    return Card(
-      key: Key('shop_card_${shop.id}'),
-      clipBehavior: Clip.antiAlias,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (shop.photoUrl != null && shop.photoUrl!.isNotEmpty) ...[
-              ClipRRect(
-                borderRadius: BorderRadius.circular(12),
-                child: SizedBox(
-                  height: 150,
-                  width: double.infinity,
-                  child: Image.network(
-                    shop.photoUrl!,
-                    fit: BoxFit.cover,
-                    errorBuilder: (context, error, stackTrace) {
-                      debugPrint('[ShopPhoto error ${shop.id}] $error');
-                      return Container(
-                        color: colors.brandTint,
-                        alignment: Alignment.center,
-                        child: Icon(
-                          Icons.storefront_outlined,
-                          size: 36,
-                          color: colors.brandPrimary,
-                        ),
-                      );
-                    },
-                  ),
-                ),
-              ),
-              const SizedBox(height: 12),
-            ],
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    shop.name,
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: colors.brandTint,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Text(
-                    l10n.shopInStockBadge,
-                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      color: colors.brandPrimary,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            if (contactText.isNotEmpty) ...[
-              const SizedBox(height: 4),
-              Text(
-                contactText,
-                style: Theme.of(context).textTheme.bodySmall
-                    ?.copyWith(color: colors.textMuted),
-              ),
-            ],
-            const SizedBox(height: 12),
-            if (products.isEmpty)
-              Text(
-                '-',
-                style: Theme.of(context).textTheme.bodySmall
-                    ?.copyWith(color: colors.textMuted),
-              )
-            else
-              for (final product in products)
-                Container(
-                  margin: const EdgeInsets.only(bottom: 10),
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: colors.bgPage,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: colors.borderSubtle),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          _buildProductPhoto(
-                            colors: colors,
-                            photoUrl: product.photoUrl,
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Text(
-                              product.name,
-                              style: Theme.of(context).textTheme.titleSmall,
-                            ),
-                          ),
-                          Text(
-                            '${(product.price ?? 0).round()} MMK',
-                            style: Theme.of(context).textTheme.labelLarge
-                                ?.copyWith(color: colors.accentInfo),
-                          ),
-                        ],
-                      ),
-                      if ((product.description ?? '').isNotEmpty ||
-                          (product.unit ?? '').isNotEmpty) ...[
-                        const SizedBox(height: 4),
-                        Text(
-                          [
-                            if ((product.description ?? '').isNotEmpty)
-                              product.description!,
-                            if ((product.unit ?? '').isNotEmpty) product.unit!,
-                          ].join(' • '),
-                          style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(color: colors.textMuted),
-                        ),
-                      ],
-                      const SizedBox(height: 10),
-                      SizedBox(
-                        width: double.infinity,
-                        child: FilledButton.icon(
-                          onPressed: product.available
-                              ? () => _placeMedicationOrder(
-                                  l10n: l10n,
-                                  isMyanmar: isMyanmar,
-                                  shop: shop,
-                                  product: product,
-                                )
-                              : null,
-                          icon: const Icon(
-                            Icons.shopping_cart_checkout,
-                            size: 18,
-                          ),
-                          label: Text(l10n.orderFromShopButton),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-          ],
-        ),
-      ),
     );
   }
 

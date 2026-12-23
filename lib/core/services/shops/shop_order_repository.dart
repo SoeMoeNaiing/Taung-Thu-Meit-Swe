@@ -53,10 +53,37 @@ class OrderRow {
   }
 }
 
+class OrderException implements Exception {
+  const OrderException(this.code, this.message);
+  final String code;
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
+/// Receipt returned from a committed shop order.
+class PlacedOrder {
+  const PlacedOrder({
+    required this.rowId,
+    required this.orderId,
+    required this.quantity,
+    required this.totalMmk,
+    required this.unitPrice,
+  });
+
+  final String rowId;
+  final String orderId;
+  final int quantity;
+  final int totalMmk;
+  final double unitPrice;
+}
+
 class ShopOrderRepository {
   ShopOrderRepository(this._tables);
   final TablesDB _tables;
 
+  /// Backwards-compatible helper returning the created order row id.
   Future<String> placeOrder({
     required String userId,
     required Shop shop,
@@ -65,30 +92,153 @@ class ShopOrderRepository {
     String? farmerPhone,
     int quantity = 1,
   }) async {
-    final now = DateTime.now().toUtc();
-    final orderId =
-        'ORD-${now.millisecondsSinceEpoch}-${userId.hashCode.abs() % 1000}';
-    final total = ((product.price ?? 0) * quantity).round();
-
-    final row = await _tables.createRow(
-      databaseId: AppwriteConfig.databaseId,
-      tableId: AppwriteConfig.shopOrdersCollectionId,
-      rowId: ID.unique(),
-      data: {
-        'order_id': orderId,
-        'owner_user_id': userId,
-        'shop_id': shop.id,
-        'item_id': product.id,
-        'quantity': quantity,
-        'total_mmk': total,
-        'status': 'pending',
-        'created_at': now.toIso8601String(),
-        'farmer_phone': farmerPhone ?? '',
-        'region_id': location?.regionId ?? '',
-        'town_id': location?.townId ?? '',
-      },
+    final placed = await placeOrderReceipt(
+      userId: userId,
+      shop: shop,
+      product: product,
+      location: location,
+      farmerPhone: farmerPhone,
+      quantity: quantity,
     );
-    return row.$id;
+    return placed.rowId;
+  }
+
+  /// Places an order atomically:
+  /// read product inside the transaction → validate stock & status →
+  /// decrement stock → insert `shop_orders` row → commit. Any failure rolls
+  /// the whole transaction back so stock and orders never drift apart.
+  Future<PlacedOrder> placeOrderReceipt({
+    required String userId,
+    required Shop shop,
+    required Product product,
+    FarmLocation? location,
+    String? farmerPhone,
+    int quantity = 1,
+  }) async {
+    final uid = userId.trim();
+    if (uid.isEmpty) {
+      throw const OrderException(
+        'missing_user',
+        'Your farmer profile is not ready yet.',
+      );
+    }
+    if (quantity < 1) {
+      throw const OrderException(
+        'invalid_quantity',
+        'Quantity must be at least 1.',
+      );
+    }
+
+    final transaction = await _tables.createTransaction();
+    try {
+      final current = await _tables.getRow(
+        databaseId: AppwriteConfig.databaseId,
+        tableId: kProductsTableId,
+        rowId: product.id,
+        transactionId: transaction.$id,
+      );
+      final data = current.data;
+      final status = (data['status'] as String?)?.trim();
+      final approval = (data['approvalStatus'] as String?)?.trim();
+      final available = data['available'] == true;
+      final liveStock = (data['stock'] as num?)?.toInt();
+      final livePrice = (data['price'] as num?)?.toDouble();
+      final liveShopId = (data['shopId'] as String?)?.trim();
+
+      if ((status != null && status.isNotEmpty && status != 'active') ||
+          (approval != null && approval.isNotEmpty && approval != 'approved')) {
+        throw const OrderException(
+          'unavailable',
+          'This product is no longer available.',
+        );
+      }
+      if (!available) {
+        throw const OrderException(
+          'unavailable',
+          'This product is currently unavailable.',
+        );
+      }
+      if (liveShopId != null &&
+          liveShopId.isNotEmpty &&
+          liveShopId != shop.id) {
+        throw const OrderException(
+          'shop_changed',
+          'This product now belongs to a different shop. Refresh and retry.',
+        );
+      }
+      if (liveStock == null || liveStock < quantity) {
+        throw OrderException(
+          'out_of_stock',
+          liveStock == null || liveStock <= 0
+              ? 'This product is out of stock.'
+              : 'Only $liveStock left in stock.',
+        );
+      }
+      final unitPrice = livePrice ?? product.price;
+      if (unitPrice == null || unitPrice < 0) {
+        throw const OrderException(
+          'invalid_price',
+          'This product has no valid price yet.',
+        );
+      }
+
+      final remaining = liveStock - quantity;
+      final now = DateTime.now().toUtc();
+      final orderId =
+          'ORD-${now.millisecondsSinceEpoch}-${uid.hashCode.abs() % 1000}';
+      final total = (unitPrice * quantity).round();
+      final phone = (farmerPhone ?? '').trim();
+
+      await _tables.updateRow(
+        databaseId: AppwriteConfig.databaseId,
+        tableId: kProductsTableId,
+        rowId: product.id,
+        data: {'stock': remaining},
+        transactionId: transaction.$id,
+      );
+
+      final row = await _tables.createRow(
+        databaseId: AppwriteConfig.databaseId,
+        tableId: AppwriteConfig.shopOrdersCollectionId,
+        rowId: ID.unique(),
+        transactionId: transaction.$id,
+        data: {
+          'order_id': orderId,
+          'owner_user_id': uid,
+          'shop_id': shop.id,
+          'item_id': product.id,
+          'quantity': quantity,
+          'total_mmk': total,
+          'status': 'pending',
+          'created_at': now.toIso8601String(),
+          'farmer_phone': phone,
+          'region_id': location?.regionId ?? '',
+          'town_id': location?.townId ?? '',
+        },
+      );
+
+      await _tables.updateTransaction(
+        transactionId: transaction.$id,
+        commit: true,
+      );
+      return PlacedOrder(
+        rowId: row.$id,
+        orderId: orderId,
+        quantity: quantity,
+        totalMmk: total,
+        unitPrice: unitPrice,
+      );
+    } catch (error) {
+      try {
+        await _tables.updateTransaction(
+          transactionId: transaction.$id,
+          rollback: true,
+        );
+      } catch (_) {
+        // The transaction may already have expired or rolled back.
+      }
+      rethrow;
+    }
   }
 
   Future<List<OrderRow>> listForUser(String userId, {int limit = 50}) async {

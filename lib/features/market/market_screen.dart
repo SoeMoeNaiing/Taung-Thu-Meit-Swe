@@ -5,14 +5,13 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 
-import '../../core/theme/app_theme.dart';
+import '../../core/i18n/l10n_ext.dart';
 import '../../core/services/location/location_provider.dart';
+import '../../core/theme/app_theme.dart';
 import 'market_repository.dart';
 import 'seller_location.dart';
 
 extension on BuildContext {
-  String tr(String en, String my) =>
-      Localizations.localeOf(this).languageCode == 'my' ? my : en;
   String? marketLocation(Map<String, dynamic> data) => locationLabel(
     data,
     myanmar: Localizations.localeOf(this).languageCode == 'my',
@@ -104,18 +103,141 @@ final _photoProvider = FutureProvider.autoDispose.family<Uint8List, String>(
   (ref, id) => ref.watch(marketProvider).photo(id),
 );
 
+// ─── Paged market feed ───────────────────────────────────
+
+class MarketFeedState {
+  const MarketFeedState({
+    this.rows = const <models.Row>[],
+    this.hasMore = false,
+    this.nextCursor,
+    this.loadingMore = false,
+    this.error,
+  });
+
+  final List<models.Row> rows;
+  final bool hasMore;
+  final String? nextCursor;
+  final bool loadingMore;
+  final Object? error;
+
+  MarketFeedState copyWith({
+    List<models.Row>? rows,
+    bool? hasMore,
+    String? nextCursor,
+    bool clearCursor = false,
+    bool? loadingMore,
+    Object? error,
+    bool clearError = false,
+  }) {
+    return MarketFeedState(
+      rows: rows ?? this.rows,
+      hasMore: hasMore ?? this.hasMore,
+      nextCursor: clearCursor ? null : (nextCursor ?? this.nextCursor),
+      loadingMore: loadingMore ?? this.loadingMore,
+      error: clearError ? null : (error ?? this.error),
+    );
+  }
+}
+
+class MarketFeedController extends AsyncNotifier<MarketFeedState> {
+  static const int _pageSize = 12;
+  int _generation = 0;
+
+  @override
+  Future<MarketFeedState> build() async {
+    final page = await ref.watch(marketProvider).listPage(limit: _pageSize);
+    return MarketFeedState(
+      rows: page.rows,
+      hasMore: page.hasMore,
+      nextCursor: page.nextCursor,
+    );
+  }
+
+  /// Reloads from the first page while keeping old rows visible during the
+  /// request, so pull-to-refresh doesn't blank the feed.
+  Future<void> refresh() async {
+    final gen = ++_generation;
+    final previous = state.value;
+    try {
+      final page = await ref.read(marketProvider).listPage(limit: _pageSize);
+      if (!ref.mounted || gen != _generation) return;
+      state = AsyncData(
+        MarketFeedState(
+          rows: page.rows,
+          hasMore: page.hasMore,
+          nextCursor: page.nextCursor,
+        ),
+      );
+    } catch (error, stack) {
+      if (!ref.mounted || gen != _generation) return;
+      if (previous == null || previous.rows.isEmpty) {
+        state = AsyncError<MarketFeedState>(error, stack);
+      } else {
+        state = AsyncData(previous.copyWith(error: error, loadingMore: false));
+      }
+    }
+  }
+
+  Future<void> loadMore() async {
+    final current = state.value;
+    if (current == null || current.loadingMore || !current.hasMore) return;
+    final gen = _generation;
+    state = AsyncData(current.copyWith(loadingMore: true, clearError: true));
+    try {
+      final page = await ref
+          .read(marketProvider)
+          .listPage(cursor: current.nextCursor, limit: _pageSize);
+      if (!ref.mounted || gen != _generation) return;
+      final latest = state.value ?? current;
+      final seen = {for (final row in latest.rows) row.$id};
+      final merged = <models.Row>[
+        ...latest.rows,
+        ...page.rows.where((row) => seen.add(row.$id)),
+      ];
+      state = AsyncData(
+        MarketFeedState(
+          rows: merged,
+          hasMore: page.hasMore,
+          nextCursor: page.nextCursor,
+        ),
+      );
+    } catch (error) {
+      if (!ref.mounted || gen != _generation) return;
+      final latest = state.value ?? current;
+      state = AsyncData(latest.copyWith(loadingMore: false, error: error));
+    }
+  }
+}
+
+final marketFeedProvider =
+    AsyncNotifierProvider.autoDispose<MarketFeedController, MarketFeedState>(
+      MarketFeedController.new,
+    );
+
+// ─── Screens ─────────────────────────────────────────────
+
 class MarketScreen extends ConsumerWidget {
   const MarketScreen({super.key, this.onlyMine = false});
   final bool onlyMine;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (onlyMine) return const _MyListingsView();
+    return const _MarketFeedView();
+  }
+}
+
+class _MyListingsView extends ConsumerWidget {
+  const _MyListingsView();
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = context.tr;
     final listings = ref.watch(listingsProvider);
     final repo = ref.watch(marketProvider);
-    final allRows = listings.value ?? [];
-    final rows = onlyMine
-        ? allRows.where(repo.owns).toList(growable: false)
-        : allRows;
+    final allRows = listings.value ?? const <models.Row>[];
+    final rows = allRows.where(repo.owns).toList(growable: false);
+
     return RefreshIndicator(
       onRefresh: () async {
         ref.invalidate(listingsProvider);
@@ -125,280 +247,657 @@ class MarketScreen extends ConsumerWidget {
       },
       child: ListView.builder(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(16),
-        itemCount: 2 + rows.length,
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+        itemCount: 1 + rows.length,
         itemBuilder: (context, index) {
           if (index == 0) {
-            if (onlyMine) return const SizedBox.shrink();
-            return MarketBanner(
-              sell: true,
-              onTap: () async {
-                final saved = await Navigator.of(context).push<bool>(
-                  MaterialPageRoute(builder: (_) => const SellScreen()),
-                );
-                if (context.mounted && saved == true) {
-                  ref.invalidate(listingsProvider);
-                  context.message(
-                    'Listing published',
-                    'ရောင်းရန် တင်ပြီးပါပြီ',
-                  );
-                }
-              },
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  t(
+                    'Your listings (${rows.length})',
+                    'သင်တင်ထားသော သီးနှံများ (${rows.length})',
+                  ),
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+                const SizedBox(height: 10),
+                if (listings.isLoading && !listings.hasValue)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 28),
+                    child: Center(child: CircularProgressIndicator()),
+                  )
+                else if (listings.hasError)
+                  _RetryCard(
+                    message:
+                        context.accessIssue(listings.error) ??
+                        t(
+                          'Couldn’t load listings. Retry',
+                          'မရရှိပါ။ ထပ်ကြိုးစားပါ',
+                        ),
+                    onRetry: () => ref.invalidate(listingsProvider),
+                  )
+                else if (rows.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 28),
+                    child: Column(
+                      children: [
+                        Container(
+                          width: 64,
+                          height: 64,
+                          decoration: BoxDecoration(
+                            color: context.appColors.brandTint,
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(
+                            Icons.agriculture_outlined,
+                            size: 32,
+                            color: context.appColors.brandPrimary,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        Text(
+                          t(
+                            'You haven’t posted yet. Sell your harvest from Market.',
+                            'ပို့စ်မတင်ရသေးပါ။ ဈေးကွက်တွင် သင့်သီးနှံကို ရောင်းရန် တင်နိုင်ပါသည်။',
+                          ),
+                          textAlign: TextAlign.center,
+                          style: Theme.of(context).textTheme.bodyMedium
+                              ?.copyWith(color: context.appColors.textMuted),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
             );
+          }
+          final row = rows[index - 1];
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 14),
+            child: MarketListingCard(
+              row: row,
+              onChanged: () => ref.invalidate(listingsProvider),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _MarketFeedView extends ConsumerStatefulWidget {
+  const _MarketFeedView();
+
+  @override
+  ConsumerState<_MarketFeedView> createState() => _MarketFeedViewState();
+}
+
+class _MarketFeedViewState extends ConsumerState<_MarketFeedView> {
+  final _scroll = ScrollController();
+
+  @override
+  void initState() {
+    super.initState();
+    _scroll.addListener(_onScroll);
+  }
+
+  @override
+  void dispose() {
+    _scroll.removeListener(_onScroll);
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _onScroll() {
+    if (!_scroll.hasClients) return;
+    if (_scroll.position.extentAfter < 420) {
+      ref.read(marketFeedProvider.notifier).loadMore();
+    }
+  }
+
+  Future<void> _openSell() async {
+    final saved = await Navigator.of(context)
+        .push<bool>(MaterialPageRoute(builder: (_) => const SellScreen()));
+    if (!mounted || saved != true) return;
+    await ref.read(marketFeedProvider.notifier).refresh();
+    if (mounted) context.message('Listing published', 'ရောင်းရန် တင်ပြီးပါပြီ');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tr;
+    final feedAsync = ref.watch(marketFeedProvider);
+    final feed = feedAsync.value;
+
+    if (feed == null) {
+      if (feedAsync.hasError) {
+        return RefreshIndicator(
+          onRefresh: () => ref.read(marketFeedProvider.notifier).refresh(),
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.all(16),
+            children: [
+              MarketBanner(sell: true, onTap: _openSell),
+              const SizedBox(height: 18),
+              _RetryCard(
+                message:
+                    context.accessIssue(feedAsync.error) ??
+                    t(
+                      'Couldn’t load listings. Retry',
+                      'မရရှိပါ။ ထပ်ကြိုးစားပါ',
+                    ),
+                onRetry: () => ref.invalidate(marketFeedProvider),
+              ),
+            ],
+          ),
+        );
+      }
+      return RefreshIndicator(
+        onRefresh: () => ref.read(marketFeedProvider.notifier).refresh(),
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+          children: [
+            MarketBanner(sell: true, onTap: _openSell),
+            const SizedBox(height: 32),
+            const Center(child: CircularProgressIndicator()),
+          ],
+        ),
+      );
+    }
+
+    final rows = feed.rows;
+    final trailingCount = rows.isEmpty ? 0 : 1;
+    return RefreshIndicator(
+      onRefresh: () => ref.read(marketFeedProvider.notifier).refresh(),
+      child: ListView.builder(
+        controller: _scroll,
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+        itemCount: 2 + rows.length + trailingCount,
+        itemBuilder: (context, index) {
+          if (index == 0) {
+            return MarketBanner(sell: true, onTap: _openSell);
           }
           if (index == 1) {
             return Padding(
-              padding: const EdgeInsets.symmetric(vertical: 18),
+              padding: const EdgeInsets.fromLTRB(0, 18, 0, 14),
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(
-                    onlyMine
-                        ? t(
-                            'Your listings (${rows.length})',
-                            'သင်တင်ထားသော သီးနှံများ (${rows.length})',
-                          )
-                        : t('Latest produce', 'အသစ်တင်ထားသော သီးနှံများ'),
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                  const SizedBox(height: 10),
-                  if (listings.isLoading)
-                    const LinearProgressIndicator()
-                  else if (listings.hasError)
-                    OutlinedButton.icon(
-                      onPressed: () => ref.invalidate(listingsProvider),
-                      icon: const Icon(Icons.refresh),
-                      label: Text(
-                        context.accessIssue(listings.error) ??
-                            t(
-                              'Couldn’t load listings. Retry',
-                              'မရရှိပါ။ ထပ်ကြိုးစားပါ',
-                            ),
-                      ),
-                    )
-                  else if (rows.isEmpty)
-                    Text(
-                      onlyMine
-                          ? t(
-                              'You haven’t posted yet. Sell your harvest from Market.',
-                              'ပို့စ်မတင်ရသေးပါ။ ဈေးကွက်တွင် သင့်သီးနှံကို ရောင်းရန် တင်နိုင်ပါသည်။',
-                            )
-                          : t(
-                              'No produce for sale yet. Add the first listing above.',
-                              'ရောင်းရန် သီးနှံမရှိသေးပါ။ အပေါ်မှ စတင်တင်နိုင်ပါသည်။',
-                            ),
+                  if (feed.error != null) ...[
+                    _InlineError(
+                      message:
+                          context.accessIssue(feed.error) ??
+                          t(
+                            'Couldn’t refresh listings. Pull down to retry.',
+                            'မရရှိပါ။ အောက်သို့ဆွဲ၍ ထပ်ကြိုးစားပါ။',
+                          ),
                     ),
+                    const SizedBox(height: 10),
+                  ],
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          t('Latest produce', 'အသစ်တင်ထားသော သီးနှံများ'),
+                          style: Theme.of(context).textTheme.titleLarge,
+                        ),
+                      ),
+                      if (rows.isNotEmpty)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: context.appColors.brandTint,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Text(
+                            t('${rows.length} shown', '${rows.length} ခု'),
+                            style: Theme.of(context).textTheme.labelSmall
+                                ?.copyWith(
+                                  color: context.appColors.brandPrimary,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                          ),
+                        ),
+                    ],
+                  ),
+                  if (rows.isEmpty) ...[
+                    const SizedBox(height: 22),
+                    Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(20),
+                        child: Column(
+                          children: [
+                            Container(
+                              width: 64,
+                              height: 64,
+                              decoration: BoxDecoration(
+                                color: context.appColors.brandTint,
+                                shape: BoxShape.circle,
+                              ),
+                              child: Icon(
+                                Icons.agriculture_outlined,
+                                size: 32,
+                                color: context.appColors.brandPrimary,
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            Text(
+                              t(
+                                'No produce for sale yet. Add the first listing above.',
+                                'ရောင်းရန် သီးနှံမရှိသေးပါ။ အပေါ်မှ စတင်တင်နိုင်ပါသည်။',
+                              ),
+                              textAlign: TextAlign.center,
+                              style: Theme.of(context).textTheme.bodyMedium
+                                  ?.copyWith(
+                                    color: context.appColors.textMuted,
+                                  ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
                 ],
               ),
             );
           }
-          final row = rows[index - 2], data = row.data;
-          final isOwnPost = repo.owns(row);
-          final dry = data['condition'] == 'dry';
-          final unit = data['price_unit'] == 'tin' ? Unit.tin : Unit.viss;
+          if (index >= 2 + rows.length) {
+            return _buildFooter(context, feed);
+          }
+          final row = rows[index - 2];
           return Padding(
             padding: const EdgeInsets.only(bottom: 14),
-            child: Card(
-              clipBehavior: Clip.antiAlias,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+            child: MarketListingCard(
+              row: row,
+              onChanged: () => ref.read(marketFeedProvider.notifier).refresh(),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildFooter(BuildContext context, MarketFeedState feed) {
+    final t = context.tr;
+    final colors = context.appColors;
+    if (feed.loadingMore) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 18),
+        child: Center(
+          child: SizedBox(
+            width: 24,
+            height: 24,
+            child: CircularProgressIndicator(strokeWidth: 2.4),
+          ),
+        ),
+      );
+    }
+    if (feed.error != null) {
+      return Padding(
+        padding: const EdgeInsets.only(top: 4, bottom: 12),
+        child: Center(
+          child: OutlinedButton.icon(
+            onPressed: () => ref.read(marketFeedProvider.notifier).loadMore(),
+            icon: const Icon(Icons.refresh),
+            label: Text(t('Load more', 'နောက်ထပ်ကြည့်ရန်')),
+          ),
+        ),
+      );
+    }
+    if (feed.hasMore) {
+      return Padding(
+        padding: const EdgeInsets.only(top: 2, bottom: 12),
+        child: Center(
+          child: TextButton(
+            onPressed: () => ref.read(marketFeedProvider.notifier).loadMore(),
+            child: Text(t('Load more produce', 'နောက်ထပ် သီးနှံများ ကြည့်ရန်')),
+          ),
+        ),
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      child: Row(
+        children: [
+          Expanded(child: Divider(color: colors.borderSubtle)),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            child: Text(
+              t('You’re all caught up', 'အားလုံး ကြည့်ပြီးပါပြီ'),
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: colors.textMuted),
+            ),
+          ),
+          Expanded(child: Divider(color: colors.borderSubtle)),
+        ],
+      ),
+    );
+  }
+}
+
+class _RetryCard extends StatelessWidget {
+  const _RetryCard({required this.message, required this.onRetry});
+  final String message;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(message, style: Theme.of(context).textTheme.bodyMedium),
+            const SizedBox(height: 10),
+            OutlinedButton.icon(
+              onPressed: onRetry,
+              icon: const Icon(Icons.refresh),
+              label: Text(context.tr('Retry', 'ထပ်စမ်းပါ')),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _InlineError extends StatelessWidget {
+  const _InlineError({required this.message});
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: colors.accentHarvestTint.withValues(alpha: 0.7),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.info_outline, size: 18, color: colors.accentHarvest),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              message,
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: colors.textMain),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ─── Listing card ────────────────────────────────────────
+
+class MarketListingCard extends ConsumerWidget {
+  const MarketListingCard({
+    super.key,
+    required this.row,
+    required this.onChanged,
+  });
+
+  final models.Row row;
+  final VoidCallback onChanged;
+
+  Future<void> _edit(BuildContext context, WidgetRef ref) async {
+    final saved = await Navigator.of(
+      context,
+    ).push<bool>(MaterialPageRoute(builder: (_) => SellScreen(existing: row)));
+    if (!context.mounted || saved != true) return;
+    onChanged();
+    context.message('Listing updated', 'ပြင်ဆင်ပြီးပါပြီ');
+  }
+
+  Future<void> _remove(BuildContext context, WidgetRef ref) async {
+    final t = context.tr;
+    final remove = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text(
+          t('Remove listing and photo?', 'သီးနှံနှင့် ဓာတ်ပုံကို ဖျက်မလား။'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(c),
+            child: Text(t('Cancel', 'မလုပ်တော့ပါ')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(c, true),
+            child: Text(t('Remove', 'ဖျက်မည်')),
+          ),
+        ],
+      ),
+    );
+    if (remove != true || !context.mounted) return;
+    final repo = ref.read(marketProvider);
+    try {
+      await repo.remove(row);
+    } on PhotoCleanupFailed {
+      if (context.mounted) {
+        context.message(
+          'Listing removed, but photo cleanup failed.',
+          'ကြော်ငြာကို ဖျက်ပြီးပါပြီ။ ဓာတ်ပုံကို ဖျက်၍မရပါ။',
+        );
+      }
+    } catch (_) {
+      if (context.mounted) {
+        context.message('Couldn’t finish removal', 'ဖျက်၍မရပါ');
+      }
+    }
+    onChanged();
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.tr;
+    final colors = context.appColors;
+    final data = row.data;
+    final repo = ref.watch(marketProvider);
+    final isOwnPost = repo.owns(row);
+    final dry = data['condition'] == 'dry';
+    final unit = data['price_unit'] == 'tin' ? Unit.tin : Unit.viss;
+    final seller = data['seller_name'];
+    final place = context.marketLocation(data);
+
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (isOwnPost)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              color: colors.brandTint,
+              child: Row(
                 children: [
-                  if (isOwnPost)
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 8,
-                      ),
-                      color: context.appColors.brandTint,
-                      child: Row(
-                        children: [
-                          Icon(
-                            Icons.verified_user_outlined,
-                            size: 18,
-                            color: context.appColors.brandPrimary,
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            t('Your post', 'သင်တင်ထားသော ပို့စ်'),
-                            style: TextStyle(
-                              color: context.appColors.brandPrimary,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  SizedBox(
-                    height: 190,
-                    child: Consumer(
-                      builder: (context, ref, _) => ref
-                          .watch(_photoProvider(listingPhoto(row)))
-                          .when(
-                            data: (bytes) => Image.memory(
-                              bytes,
-                              fit: BoxFit.cover,
-                              cacheWidth: 900,
-                              errorBuilder: (_, _, _) =>
-                                  const Icon(Icons.broken_image_outlined),
-                            ),
-                            error: (_, _) =>
-                                const Icon(Icons.broken_image_outlined),
-                            loading: () => const Center(
-                              child: CircularProgressIndicator(),
-                            ),
-                          ),
-                    ),
+                  Icon(
+                    Icons.verified_user_outlined,
+                    size: 18,
+                    color: colors.brandPrimary,
                   ),
-                  Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                data['product'],
-                                style: Theme.of(context).textTheme.titleLarge,
-                              ),
-                            ),
-                            Chip(
-                              avatar: Icon(
-                                dry
-                                    ? Icons.wb_sunny_outlined
-                                    : Icons.water_drop_outlined,
-                                size: 18,
-                              ),
-                              label: Text(
-                                dry ? t('Dry', 'အခြောက်') : t('Wet', 'အစို'),
-                              ),
-                              backgroundColor: dry
-                                  ? context.appColors.accentHarvestTint
-                                  : context.appColors.accentInfoTint,
-                              side: BorderSide.none,
-                            ),
-                          ],
-                        ),
-                        Text(
-                          '${data["price_mmk"]} ကျပ် / ${unit.label}',
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 18,
-                            color: context.appColors.brandPrimary,
-                          ),
-                        ),
-                        Text(weights(data['quantity_viss'])),
-                        if (data['seller_name'] case final String seller)
-                          _Detail(icon: Icons.person_outline, text: seller),
-                        if (context.marketLocation(data)
-                            case final String place)
-                          _Detail(
-                            icon: Icons.location_on_outlined,
-                            text: place,
-                          ),
-                        const Divider(),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: TextButton.icon(
-                                icon: const Icon(Icons.copy, size: 18),
-                                label: Text(data['contact']),
-                                onPressed: () async {
-                                  await Clipboard.setData(
-                                    ClipboardData(text: data['contact']),
-                                  );
-                                  if (context.mounted) {
-                                    context.message(
-                                      'Phone number copied',
-                                      'ဖုန်းနံပါတ် ကူးယူပြီးပါပြီ',
-                                    );
-                                  }
-                                },
-                              ),
-                            ),
-                            if (repo.owns(row))
-                              IconButton(
-                                tooltip: t('Edit listing', 'ပြင်ဆင်ရန်'),
-                                icon: const Icon(Icons.edit_outlined),
-                                onPressed: () async {
-                                  final saved = await Navigator.of(context)
-                                      .push<bool>(
-                                        MaterialPageRoute(
-                                          builder: (_) =>
-                                              SellScreen(existing: row),
-                                        ),
-                                      );
-                                  if (context.mounted && saved == true) {
-                                    ref.invalidate(listingsProvider);
-                                    context.message(
-                                      'Listing updated',
-                                      'ပြင်ဆင်ပြီးပါပြီ',
-                                    );
-                                  }
-                                },
-                              ),
-                            if (repo.owns(row))
-                              IconButton(
-                                tooltip: t('Remove listing', 'ဖယ်ရှားရန်'),
-                                icon: const Icon(Icons.delete_outline),
-                                onPressed: () async {
-                                  final remove = await showDialog<bool>(
-                                    context: context,
-                                    builder: (c) => AlertDialog(
-                                      title: Text(
-                                        t(
-                                          'Remove listing and photo?',
-                                          'သီးနှံနှင့် ဓာတ်ပုံကို ဖျက်မလား။',
-                                        ),
-                                      ),
-                                      actions: [
-                                        TextButton(
-                                          onPressed: () => Navigator.pop(c),
-                                          child: Text(
-                                            t('Cancel', 'မလုပ်တော့ပါ'),
-                                          ),
-                                        ),
-                                        FilledButton(
-                                          onPressed: () =>
-                                              Navigator.pop(c, true),
-                                          child: Text(t('Remove', 'ဖျက်မည်')),
-                                        ),
-                                      ],
-                                    ),
-                                  );
-                                  if (remove != true) return;
-                                  try {
-                                    await repo.remove(row);
-                                  } on PhotoCleanupFailed {
-                                    if (context.mounted) {
-                                      context.message(
-                                        'Listing removed, but photo cleanup failed.',
-                                        'ကြော်ငြာကို ဖျက်ပြီးပါပြီ။ ဓာတ်ပုံကို ဖျက်၍မရပါ။',
-                                      );
-                                    }
-                                  } catch (_) {
-                                    if (context.mounted) {
-                                      context.message(
-                                        'Couldn’t finish removal',
-                                        'ဖျက်၍မရပါ',
-                                      );
-                                    }
-                                  }
-                                  if (context.mounted) {
-                                    ref.invalidate(listingsProvider);
-                                  }
-                                },
-                              ),
-                          ],
-                        ),
-                      ],
+                  const SizedBox(width: 8),
+                  Text(
+                    t('Your post', 'သင်တင်ထားသော ပို့စ်'),
+                    style: TextStyle(
+                      color: colors.brandPrimary,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                 ],
               ),
             ),
-          );
-        },
+          AspectRatio(
+            aspectRatio: 16 / 10,
+            child: Consumer(
+              builder: (context, ref, _) => ref
+                  .watch(_photoProvider(listingPhoto(row)))
+                  .when(
+                    data: (bytes) => Image.memory(
+                      bytes,
+                      fit: BoxFit.cover,
+                      cacheWidth: 900,
+                      errorBuilder: (_, _, _) =>
+                          _PhotoFallback(icon: Icons.broken_image_outlined),
+                    ),
+                    error: (_, _) =>
+                        _PhotoFallback(icon: Icons.broken_image_outlined),
+                    loading: () => const _PhotoFallback(loading: true),
+                  ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        data['product'],
+                        style: Theme.of(context).textTheme.titleLarge,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: dry
+                            ? colors.accentHarvestTint
+                            : colors.accentInfoTint,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            dry
+                                ? Icons.wb_sunny_outlined
+                                : Icons.water_drop_outlined,
+                            size: 15,
+                            color: dry
+                                ? colors.accentHarvest
+                                : colors.accentInfo,
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            dry ? t('Dry', 'အခြောက်') : t('Wet', 'အစို'),
+                            style: Theme.of(context).textTheme.labelSmall
+                                ?.copyWith(
+                                  color: dry
+                                      ? colors.accentHarvest
+                                      : colors.accentInfo,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  '${data["price_mmk"]} ကျပ် / ${unit.label}',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 18,
+                    color: colors.brandPrimary,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  weights(data['quantity_viss']),
+                  style: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(color: colors.textMuted),
+                ),
+                const SizedBox(height: 8),
+                if (seller is String && seller.trim().isNotEmpty)
+                  _Detail(icon: Icons.person_outline, text: seller),
+                if (place != null)
+                  _Detail(icon: Icons.location_on_outlined, text: place),
+                const Divider(height: 24),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextButton.icon(
+                        icon: const Icon(Icons.copy, size: 18),
+                        label: Text(
+                          data['contact'],
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        onPressed: () async {
+                          await Clipboard.setData(
+                            ClipboardData(text: data['contact']),
+                          );
+                          if (context.mounted) {
+                            context.message(
+                              'Phone number copied',
+                              'ဖုန်းနံပါတ် ကူးယူပြီးပါပြီ',
+                            );
+                          }
+                        },
+                      ),
+                    ),
+                    if (isOwnPost) ...[
+                      IconButton(
+                        tooltip: t('Edit listing', 'ပြင်ဆင်ရန်'),
+                        icon: const Icon(Icons.edit_outlined),
+                        onPressed: () => _edit(context, ref),
+                      ),
+                      IconButton(
+                        tooltip: t('Remove listing', 'ဖယ်ရှားရန်'),
+                        icon: const Icon(Icons.delete_outline),
+                        onPressed: () => _remove(context, ref),
+                      ),
+                    ],
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PhotoFallback extends StatelessWidget {
+  const _PhotoFallback({this.icon, this.loading = false});
+  final IconData? icon;
+  final bool loading;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    return ColoredBox(
+      color: colors.brandTint.withValues(alpha: 0.6),
+      child: Center(
+        child: loading
+            ? const SizedBox(
+                width: 24,
+                height: 24,
+                child: CircularProgressIndicator(strokeWidth: 2.4),
+              )
+            : Icon(
+                icon ?? Icons.image_outlined,
+                size: 38,
+                color: colors.brandPrimary,
+              ),
       ),
     );
   }
@@ -410,16 +909,22 @@ class _Detail extends StatelessWidget {
   final String text;
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: 8),
+    padding: const EdgeInsets.only(top: 6),
     child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(icon, size: 20, color: context.appColors.brandPrimary),
+        Padding(
+          padding: const EdgeInsets.only(top: 1),
+          child: Icon(icon, size: 18, color: context.appColors.brandPrimary),
+        ),
         const SizedBox(width: 8),
         Expanded(child: Text(text)),
       ],
     ),
   );
 }
+
+// ─── Sell / edit screen ──────────────────────────────────
 
 class SellScreen extends ConsumerStatefulWidget {
   const SellScreen({super.key, this.existing});
@@ -530,7 +1035,7 @@ class _SellScreenState extends ConsumerState<SellScreen> {
     } else if (mmk == null) {
       issue = t(
         'Enter a whole price from 1 to 1,000,000,000 MMK',
-        'ဈေးနှုန်း ၁ မှ ၁၀၀၀၀၀၀၀၀၀ ကျပ်အတွင်း ထည့်ပါ',
+        'ဈေးနှုန်း ၁ မှ ၁၀၀၀၀၀၀၀၀ ကျပ်အတွင်း ထည့်ပါ',
       );
     } else if (quantity == null) {
       issue = t(
@@ -597,9 +1102,78 @@ class _SellScreenState extends ConsumerState<SellScreen> {
     showSelectedIcon: false,
     onSelectionChanged: (s) => setState(() => change(s.first)),
   );
+
+  Widget _photoPreview(
+    BuildContext context,
+    String Function(String, String) t,
+    AppColors colors,
+  ) {
+    if (bytes != null) {
+      return Image.memory(
+        bytes!,
+        fit: BoxFit.cover,
+        errorBuilder: (_, _, _) =>
+            const _PhotoFallback(icon: Icons.broken_image_outlined),
+      );
+    }
+    final existing = widget.existing;
+    if (existing != null) {
+      return Consumer(
+        builder: (context, ref, _) => ref
+            .watch(_photoProvider(listingPhoto(existing)))
+            .when(
+              data: (image) => Image.memory(
+                image,
+                fit: BoxFit.cover,
+                cacheWidth: 900,
+                errorBuilder: (_, _, _) =>
+                    const _PhotoFallback(icon: Icons.broken_image_outlined),
+              ),
+              error: (_, _) =>
+                  const _PhotoFallback(icon: Icons.broken_image_outlined),
+              loading: () => const _PhotoFallback(loading: true),
+            ),
+      );
+    }
+    return Container(
+      color: colors.brandTint.withValues(alpha: 0.7),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(
+            Icons.add_photo_alternate_outlined,
+            size: 46,
+            color: colors.brandPrimary,
+          ),
+          const SizedBox(height: 6),
+          Text(
+            t('Add a clear crop photo', 'သီးနှံဓာတ်ပုံ ရှင်းလင်းစွာ ထည့်ပါ'),
+            style: Theme.of(context).textTheme.bodySmall
+                ?.copyWith(color: colors.brandPrimary),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _sectionTitle(BuildContext context, String text, IconData icon) {
+    final colors = context.appColors;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Row(
+        children: [
+          Icon(icon, size: 17, color: colors.brandPrimary),
+          const SizedBox(width: 7),
+          Text(text, style: Theme.of(context).textTheme.titleSmall),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = context.tr;
+    final colors = context.appColors;
     final quantity = stock(amount.text, stockUnit), mmk = price(rate.text);
     final place = context.marketLocation(
       selectedLocation(ref.watch(farmLocationControllerProvider)),
@@ -620,238 +1194,339 @@ class _SellScreenState extends ConsumerState<SellScreen> {
             child: Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 580),
-                child: ListView(
-                  padding: const EdgeInsets.all(16),
-                  children: [
-                    Card(
-                      clipBehavior: Clip.antiAlias,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          if (bytes != null)
-                            Image.memory(
-                              bytes!,
-                              height: 200,
-                              fit: BoxFit.cover,
-                              errorBuilder: (_, _, _) =>
-                                  const Icon(Icons.broken_image),
-                            )
-                          else if (widget.existing case final models.Row row)
-                            SizedBox(
-                              height: 200,
-                              child: ref
-                                  .watch(_photoProvider(listingPhoto(row)))
-                                  .when(
-                                    data: (image) => Image.memory(
-                                      image,
-                                      fit: BoxFit.cover,
-                                      cacheWidth: 900,
-                                      errorBuilder: (_, _, _) => const Icon(
-                                        Icons.broken_image_outlined,
-                                      ),
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(14, 12, 14, 24),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Card(
+                        clipBehavior: Clip.antiAlias,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            AspectRatio(
+                              aspectRatio: 2.6,
+                              child: _photoPreview(context, t, colors),
+                            ),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 2,
+                              ),
+                              child: Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceEvenly,
+                                children: [
+                                  TextButton.icon(
+                                    onPressed: () => pick(ImageSource.camera),
+                                    icon: const Icon(
+                                      Icons.photo_camera_outlined,
                                     ),
-                                    error: (_, _) =>
-                                        const Icon(Icons.broken_image_outlined),
-                                    loading: () => const Center(
-                                      child: CircularProgressIndicator(),
-                                    ),
+                                    label: Text(t('Camera', 'ကင်မရာ')),
                                   ),
-                            )
-                          else
-                            Container(
-                              height: 110,
-                              color: context.appColors.brandTint,
-                              child: Icon(
-                                Icons.add_photo_alternate_outlined,
-                                size: 50,
-                                color: context.appColors.brandPrimary,
+                                  TextButton.icon(
+                                    onPressed: () => pick(ImageSource.gallery),
+                                    icon: const Icon(
+                                      Icons.photo_library_outlined,
+                                    ),
+                                    label: Text(t('Gallery', 'ဓာတ်ပုံများ')),
+                                  ),
+                                ],
                               ),
                             ),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      _sectionTitle(
+                        context,
+                        t('Crop details', 'သီးနှံအချက်အလက်'),
+                        Icons.grass_outlined,
+                      ),
+                      Card(
+                        child: Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              TextButton.icon(
-                                onPressed: () => pick(ImageSource.camera),
-                                icon: const Icon(Icons.photo_camera_outlined),
-                                label: Text(t('Camera', 'ကင်မရာ')),
+                              TextField(
+                                controller: name,
+                                maxLength: 80,
+                                decoration: InputDecoration(
+                                  labelText: t('Product name', 'သီးနှံအမည်'),
+                                  prefixIcon: const Icon(
+                                    Icons.inventory_2_outlined,
+                                  ),
+                                  counterText: '',
+                                ),
                               ),
-                              TextButton.icon(
-                                onPressed: () => pick(ImageSource.gallery),
-                                icon: const Icon(Icons.photo_library_outlined),
-                                label: Text(t('Gallery', 'ဓာတ်ပုံများ')),
+                              const SizedBox(height: 10),
+                              SegmentedButton<String>(
+                                segments: [
+                                  ButtonSegment(
+                                    value: 'dry',
+                                    icon: const Icon(Icons.sunny),
+                                    label: Text(t('Dry', 'အခြောက်')),
+                                  ),
+                                  ButtonSegment(
+                                    value: 'wet',
+                                    icon: const Icon(Icons.water_drop),
+                                    label: Text(t('Wet', 'အစို')),
+                                  ),
+                                ],
+                                selected: {?condition},
+                                emptySelectionAllowed: true,
+                                onSelectionChanged: (s) =>
+                                    setState(() => condition = s.firstOrNull),
                               ),
                             ],
                           ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    TextField(
-                      controller: name,
-                      maxLength: 80,
-                      decoration: InputDecoration(
-                        labelText: t('Product name', 'သီးနှံအမည်'),
-                        counterText: '',
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    SegmentedButton<String>(
-                      segments: [
-                        ButtonSegment(
-                          value: 'dry',
-                          icon: const Icon(Icons.sunny),
-                          label: Text(t('Dry', 'အခြောက်')),
                         ),
-                        ButtonSegment(
-                          value: 'wet',
-                          icon: const Icon(Icons.water_drop),
-                          label: Text(t('Wet', 'အစို')),
-                        ),
-                      ],
-                      selected: {?condition},
-                      emptySelectionAllowed: true,
-                      onSelectionChanged: (s) =>
-                          setState(() => condition = s.firstOrNull),
-                    ),
-                    const SizedBox(height: 20),
-                    TextField(
-                      controller: rate,
-                      keyboardType: TextInputType.number,
-                      onChanged: (_) => setState(() {}),
-                      decoration: InputDecoration(
-                        labelText: t('Price (MMK)', 'ဈေးနှုန်း (ကျပ်)'),
-                        suffixText: '/ ၁ ${priceUnit.label}',
                       ),
-                    ),
-                    units(priceUnit, (u) => priceUnit = u),
-                    const SizedBox(height: 16),
-                    TextField(
-                      controller: amount,
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
+                      const SizedBox(height: 10),
+                      _sectionTitle(
+                        context,
+                        t('Price and stock', 'ဈေးနှုန်းနှင့် လက်ကျန်'),
+                        Icons.sell_outlined,
                       ),
-                      onChanged: (_) => setState(() {}),
-                      decoration: InputDecoration(
-                        labelText: t('Available quantity', 'ရောင်းမည့် ပမာဏ'),
-                        suffixText: stockUnit.label,
-                      ),
-                    ),
-                    units(stockUnit, (u) => stockUnit = u),
-                    const SizedBox(height: 10),
-                    Card(
-                      color: context.appColors.accentHarvestTint,
-                      child: Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Column(
-                          children: [
-                            Text(
-                              quantity == null
-                                  ? '၁ တင်း = ၁၅ ပိဿာ'
-                                  : weights(quantity),
-                            ),
-                            if (quantity != null && mmk != null)
-                              Text(
-                                '${t("Estimated total", "ခန့်မှန်း စုစုပေါင်း")}  ${(quantity * mmk / priceUnit.weight).round()} ကျပ်',
-                                style: Theme.of(context).textTheme.titleMedium,
+                      Card(
+                        child: Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              TextField(
+                                controller: rate,
+                                keyboardType: TextInputType.number,
+                                onChanged: (_) => setState(() {}),
+                                decoration: InputDecoration(
+                                  labelText: t(
+                                    'Price (MMK)',
+                                    'ဈေးနှုန်း (ကျပ်)',
+                                  ),
+                                  suffixText: '/ ၁ ${priceUnit.label}',
+                                ),
                               ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    TextField(
-                      controller: seller,
-                      maxLength: 80,
-                      textCapitalization: TextCapitalization.words,
-                      autofillHints: const [AutofillHints.name],
-                      textInputAction: TextInputAction.next,
-                      decoration: InputDecoration(
-                        prefixIcon: const Icon(Icons.person_outline),
-                        labelText: t('Seller name *', 'ရောင်းသူအမည် *'),
-                        counterText: '',
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    TextField(
-                      controller: phone,
-                      keyboardType: TextInputType.phone,
-                      decoration: InputDecoration(
-                        labelText: t('Seller phone', 'ရောင်းသူ ဖုန်းနံပါတ်'),
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    Card(
-                      color: context.appColors.brandTint,
-                      child: Padding(
-                        padding: const EdgeInsets.all(14),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              t(
-                                'Saved farm location',
-                                'သိမ်းထားသော လယ်ယာတည်နေရာ',
+                              const SizedBox(height: 8),
+                              Align(
+                                alignment: Alignment.centerLeft,
+                                child: units(priceUnit, (u) => priceUnit = u),
                               ),
-                              style: Theme.of(context).textTheme.titleSmall,
-                            ),
-                            if (editing &&
-                                context.marketLocation(widget.existing!.data) !=
-                                    null)
-                              SwitchListTile(
-                                contentPadding: EdgeInsets.zero,
-                                title: Text(
-                                  t(
-                                    'Use latest saved location',
-                                    'နောက်ဆုံး သိမ်းထားသော တည်နေရာသုံးမည်',
+                              const SizedBox(height: 10),
+                              TextField(
+                                controller: amount,
+                                keyboardType:
+                                    const TextInputType.numberWithOptions(
+                                      decimal: true,
+                                    ),
+                                onChanged: (_) => setState(() {}),
+                                decoration: InputDecoration(
+                                  labelText: t(
+                                    'Available quantity',
+                                    'ရောင်းမည့် ပမာဏ',
+                                  ),
+                                  suffixText: stockUnit.label,
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              Align(
+                                alignment: Alignment.centerLeft,
+                                child: units(stockUnit, (u) => stockUnit = u),
+                              ),
+                              const SizedBox(height: 8),
+                              Card(
+                                margin: EdgeInsets.zero,
+                                color: colors.accentHarvestTint.withValues(
+                                  alpha: 0.65,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                  side: BorderSide(
+                                    color: colors.accentHarvest.withValues(
+                                      alpha: 0.25,
+                                    ),
                                   ),
                                 ),
-                                value: useLatestLocation,
-                                onChanged: (v) =>
-                                    setState(() => useLatestLocation = v),
-                              ),
-                            _Detail(
-                              icon: Icons.location_on_outlined,
-                              text:
-                                  place ??
-                                  t(
-                                    'No location saved',
-                                    'တည်နေရာ မသိမ်းရသေးပါ',
+                                child: Padding(
+                                  padding: const EdgeInsets.all(12),
+                                  child: Column(
+                                    children: [
+                                      Text(
+                                        quantity == null
+                                            ? '၁ တင်း = ၁၅ ပိဿာ'
+                                            : weights(quantity),
+                                        textAlign: TextAlign.center,
+                                      ),
+                                      if (quantity != null && mmk != null) ...[
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          '${t("Estimated total", "ခန့်မှန်း စုစုပေါင်း")}  ${(quantity * mmk / priceUnit.weight).round()} ကျပ်',
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .titleMedium,
+                                        ),
+                                      ],
+                                    ],
                                   ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      _sectionTitle(
+                        context,
+                        t('Seller and pickup', 'ရောင်းသူနှင့် လာယူရမည့်နေရာ'),
+                        Icons.person_outline,
+                      ),
+                      Card(
+                        child: Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              TextField(
+                                controller: seller,
+                                maxLength: 80,
+                                textCapitalization: TextCapitalization.words,
+                                autofillHints: const [AutofillHints.name],
+                                textInputAction: TextInputAction.next,
+                                decoration: InputDecoration(
+                                  prefixIcon: const Icon(Icons.person_outline),
+                                  labelText: t(
+                                    'Seller name *',
+                                    'ရောင်းသူအမည် *',
+                                  ),
+                                  counterText: '',
+                                ),
+                              ),
+                              const SizedBox(height: 10),
+                              TextField(
+                                controller: phone,
+                                keyboardType: TextInputType.phone,
+                                decoration: InputDecoration(
+                                  prefixIcon: const Icon(Icons.phone_outlined),
+                                  labelText: t(
+                                    'Seller phone',
+                                    'ရောင်းသူ ဖုန်းနံပါတ်',
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              Material(
+                                color: colors.brandTint.withValues(alpha: 0.55),
+                                borderRadius: BorderRadius.circular(14),
+                                clipBehavior: Clip.antiAlias,
+                                child: Padding(
+                                  padding: const EdgeInsets.all(10),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        t(
+                                          'Saved farm location',
+                                          'သိမ်းထားသော လယ်ယာတည်နေရာ',
+                                        ),
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .titleSmall,
+                                      ),
+                                      if (editing &&
+                                          context.marketLocation(
+                                                widget.existing!.data,
+                                              ) !=
+                                              null)
+                                        SwitchListTile(
+                                          contentPadding: EdgeInsets.zero,
+                                          dense: true,
+                                          title: Text(
+                                            t(
+                                              'Use latest saved location',
+                                              'နောက်ဆုံး သိမ်းထားသော တည်နေရာသုံးမည်',
+                                            ),
+                                          ),
+                                          value: useLatestLocation,
+                                          onChanged: (v) => setState(
+                                            () => useLatestLocation = v,
+                                          ),
+                                        ),
+                                      _Detail(
+                                        icon: Icons.location_on_outlined,
+                                        text:
+                                            place ??
+                                            t(
+                                              'No location saved',
+                                              'တည်နေရာ မသိမ်းရသေးပါ',
+                                            ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Icon(
+                            Icons.info_outline,
+                            size: 16,
+                            color: colors.textMuted,
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              t(
+                                'Everyone in the market can see your name, phone number, photo and the location shown above.',
+                                'ဈေးကွက်အသုံးပြုသူအားလုံး သင့်အမည်၊ ဖုန်းနံပါတ်၊ ဓာတ်ပုံနှင့် အထက်ပါ တည်နေရာကို မြင်နိုင်ပါသည်။',
+                              ),
+                              style: Theme.of(context).textTheme.bodySmall
+                                  ?.copyWith(color: colors.textMuted),
                             ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
-                    ),
-                    const SizedBox(height: 10),
-                    Text(
-                      t(
-                        'Everyone in the market can see your name, phone number, photo and the location shown above.',
-                        'ဈေးကွက်အသုံးပြုသူအားလုံး သင့်အမည်၊ ဖုန်းနံပါတ်၊ ဓာတ်ပုံနှင့် အထက်ပါ တည်နေရာကို မြင်နိုင်ပါသည်။',
-                      ),
-                    ),
-                    if (error != null)
-                      Text(
-                        error!,
-                        style: TextStyle(
-                          color: Theme.of(context).colorScheme.error,
+                      if (error != null) ...[
+                        const SizedBox(height: 8),
+                        Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: Theme.of(context).colorScheme.errorContainer
+                                .withValues(alpha: 0.6),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Text(
+                            error!,
+                            style: TextStyle(
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onErrorContainer,
+                            ),
+                          ),
                         ),
-                      ),
-                    const SizedBox(height: 12),
-                    if (busy)
-                      const LinearProgressIndicator()
-                    else
-                      FilledButton.icon(
-                        onPressed: publish,
-                        icon: Icon(
-                          editing ? Icons.save_outlined : Icons.publish,
+                      ],
+                      const SizedBox(height: 10),
+                      if (busy)
+                        const LinearProgressIndicator()
+                      else
+                        FilledButton.icon(
+                          onPressed: publish,
+                          icon: Icon(
+                            editing ? Icons.save_outlined : Icons.publish,
+                          ),
+                          label: Text(
+                            editing
+                                ? t('Save changes', 'ပြင်ဆင်ချက် သိမ်းမည်')
+                                : t('Publish listing', 'ရောင်းရန် တင်မည်'),
+                          ),
                         ),
-                        label: Text(
-                          editing
-                              ? t('Save changes', 'ပြင်ဆင်ချက် သိမ်းမည်')
-                              : t('Publish listing', 'ရောင်းရန် တင်မည်'),
-                        ),
-                      ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),

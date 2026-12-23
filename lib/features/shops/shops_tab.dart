@@ -1,0 +1,1617 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../core/i18n/l10n_ext.dart';
+import '../../core/services/disease/disease_data_service.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/widgets/appwrite_file_image.dart';
+import '../../core/widgets/product_buy_sheet.dart';
+
+enum _CatalogMode { products, shops }
+
+enum _ProductSort { recommended, priceLow, priceHigh }
+
+class ShopCatalog {
+  const ShopCatalog({required this.products, required this.shops});
+
+  final List<Product> products;
+  final List<Shop> shops;
+
+  Map<String, Shop> get shopById => {for (final s in shops) s.id: s};
+
+  List<Product> productsForShop(String shopId) =>
+      products.where((p) => p.shopId == shopId).toList(growable: false);
+
+  List<String> get categories {
+    final values = <String>{
+      for (final p in products)
+        if ((p.category ?? '').trim().isNotEmpty) p.category!.trim(),
+    }.toList()..sort();
+    return values;
+  }
+
+  List<String> get areas {
+    final values = <String>{
+      for (final s in shops)
+        for (final place in [s.township, s.city])
+          if ((place ?? '').trim().isNotEmpty) place!.trim(),
+    }.toList()..sort();
+    return values;
+  }
+}
+
+/// Index-backed catalog: only active products and verified shops are loaded.
+final shopCatalogProvider = FutureProvider<ShopCatalog>((ref) async {
+  final service = ref.watch(diseaseDataServiceProvider);
+  final results = await Future.wait([
+    service.loadActiveProducts(),
+    service.loadVerifiedShops(),
+  ]);
+  return ShopCatalog(
+    products: results[0] as List<Product>,
+    shops: results[1] as List<Shop>,
+  );
+});
+
+class ShopsTab extends ConsumerStatefulWidget {
+  const ShopsTab({super.key});
+
+  @override
+  ConsumerState<ShopsTab> createState() => _ShopsTabState();
+}
+
+class _ShopsTabState extends ConsumerState<ShopsTab> {
+  final _searchController = TextEditingController();
+  _CatalogMode _mode = _CatalogMode.products;
+  _ProductSort _sort = _ProductSort.recommended;
+  String? _category;
+  String? _area;
+  bool _inStockOnly = false;
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _refresh() async {
+    ref.invalidate(shopCatalogProvider);
+    await ref
+        .read(shopCatalogProvider.future)
+        .then<void>((_) {}, onError: (_) {});
+  }
+
+  Future<void> _buy(Product product) async {
+    final catalog = ref.read(shopCatalogProvider).value;
+    final shopId = product.shopId;
+    final shop = shopId == null ? null : catalog?.shopById[shopId];
+    if (shop == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            context.tr(
+              'Shop details are unavailable for this product.',
+              'ဤပစ္စည်းအတွက် ဆိုင်အချက်အလက် မရနိုင်ပါ။',
+            ),
+          ),
+        ),
+      );
+      return;
+    }
+    final placed = await showProductBuySheet(
+      context,
+      product: product,
+      shop: shop,
+    );
+    if (!mounted || placed != true) return;
+    ref.invalidate(shopCatalogProvider);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          context.tr('Order placed successfully', 'အော်ဒါ တင်ပြီးပါပြီ'),
+        ),
+      ),
+    );
+  }
+
+  void _openProduct(Product product) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _ProductDetailSheet(product: product),
+    );
+  }
+
+  void _openShop(Shop shop) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _ShopDetailSheet(shop: shop),
+    );
+  }
+
+  void _clearFilters() {
+    setState(() {
+      _searchController.clear();
+      _category = null;
+      _area = null;
+      _inStockOnly = false;
+      _sort = _ProductSort.recommended;
+    });
+  }
+
+  List<Product> _filterProducts(ShopCatalog catalog) {
+    final query = _searchController.text.trim().toLowerCase();
+    final shops = catalog.shopById;
+    final items = catalog.products.where((p) {
+      if (_inStockOnly && !p.isOrderable) return false;
+      if (_category != null && (p.category ?? '').trim() != _category) {
+        return false;
+      }
+      if (query.isNotEmpty) {
+        final shopName = shops[p.shopId]?.name ?? '';
+        final hay = [
+          p.name,
+          p.description ?? '',
+          p.category ?? '',
+          p.searchText ?? '',
+          shopName,
+        ].join(' ').toLowerCase();
+        if (!hay.contains(query)) return false;
+      }
+      return true;
+    }).toList();
+
+    int compareRecommended(Product a, Product b) {
+      final stock = (b.isOrderable ? 1 : 0).compareTo(a.isOrderable ? 1 : 0);
+      if (stock != 0) return stock;
+      final category = (a.category ?? '').compareTo(b.category ?? '');
+      if (category != 0) return category;
+      return a.name.compareTo(b.name);
+    }
+
+    items.sort((a, b) {
+      switch (_sort) {
+        case _ProductSort.priceLow:
+          return (a.price ?? double.infinity).compareTo(
+            b.price ?? double.infinity,
+          );
+        case _ProductSort.priceHigh:
+          return (b.price ?? -1).compareTo(a.price ?? -1);
+        case _ProductSort.recommended:
+          return compareRecommended(a, b);
+      }
+    });
+    return items;
+  }
+
+  List<Shop> _filterShops(ShopCatalog catalog) {
+    final query = _searchController.text.trim().toLowerCase();
+    final items = catalog.shops.where((s) {
+      if (_area != null) {
+        final places = [s.township, s.city].whereType<String>();
+        if (!places.any((p) => p.trim() == _area)) return false;
+      }
+      if (query.isNotEmpty) {
+        final hay = [
+          s.name,
+          s.ownerName ?? '',
+          s.address ?? '',
+          s.township ?? '',
+          s.city ?? '',
+          s.village ?? '',
+        ].join(' ').toLowerCase();
+        if (!hay.contains(query)) return false;
+      }
+      return true;
+    }).toList();
+    items.sort((a, b) {
+      final ac = catalog.productsForShop(a.id).length;
+      final bc = catalog.productsForShop(b.id).length;
+      if (ac != bc) return bc.compareTo(ac);
+      return a.name.compareTo(b.name);
+    });
+    return items;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final catalogAsync = ref.watch(shopCatalogProvider);
+    final colors = context.appColors;
+    final catalog = catalogAsync.value;
+    final isRefreshing = catalogAsync.isLoading && catalog != null;
+
+    return RefreshIndicator(
+      onRefresh: _refresh,
+      child: CustomScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        slivers: [
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+            sliver: SliverToBoxAdapter(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              context.tr(
+                                'Farm shops & products',
+                                'လယ်ယာဆိုင်များနှင့် ပစ္စည်းများ',
+                              ),
+                              style: Theme.of(context).textTheme.titleMedium
+                                  ?.copyWith(fontWeight: FontWeight.w700),
+                            ),
+                            Text(
+                              context.tr(
+                                'Verified shops with real stock',
+                                'အတည်ပြုဆိုင်များနှင့် လက်ကျန်ပစ္စည်းများ',
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context).textTheme.bodySmall
+                                  ?.copyWith(color: colors.textMuted),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      OutlinedButton.icon(
+                        key: const Key('open_orders_button'),
+                        onPressed: () => context.push('/orders'),
+                        style: OutlinedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 11,
+                            vertical: 8,
+                          ),
+                          minimumSize: const Size(0, 38),
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        icon: const Icon(Icons.receipt_long_outlined, size: 17),
+                        label: Text(
+                          context.tr('My orders', 'အော်ဒါများ'),
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  SegmentedButton<_CatalogMode>(
+                    segments: [
+                      ButtonSegment(
+                        value: _CatalogMode.products,
+                        icon: const Icon(Icons.inventory_2_outlined, size: 18),
+                        label: Text(
+                          catalog == null
+                              ? context.tr('Products', 'ပစ္စည်းများ')
+                              : context.tr(
+                                  'Products (${catalog.products.length})',
+                                  'ပစ္စည်းများ (${catalog.products.length})',
+                                ),
+                        ),
+                      ),
+                      ButtonSegment(
+                        value: _CatalogMode.shops,
+                        icon: const Icon(Icons.storefront_outlined, size: 18),
+                        label: Text(
+                          catalog == null
+                              ? context.tr('Shops', 'ဆိုင်များ')
+                              : context.tr(
+                                  'Shops (${catalog.shops.length})',
+                                  'ဆိုင်များ (${catalog.shops.length})',
+                                ),
+                        ),
+                      ),
+                    ],
+                    selected: {_mode},
+                    showSelectedIcon: false,
+                    onSelectionChanged: (selection) {
+                      setState(() {
+                        _mode = selection.first;
+                        _searchController.clear();
+                        _category = null;
+                        _area = null;
+                      });
+                    },
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _searchController,
+                    onChanged: (_) => setState(() {}),
+                    textInputAction: TextInputAction.search,
+                    decoration: InputDecoration(
+                      hintText: _mode == _CatalogMode.products
+                          ? context.tr(
+                              'Search products or shops',
+                              'ပစ္စည်း သို့မဟုတ် ဆိုင် ရှာရန်',
+                            )
+                          : context.tr(
+                              'Search shops or towns',
+                              'ဆိုင် သို့မဟုတ် မြို့ ရှာရန်',
+                            ),
+                      prefixIcon: const Icon(Icons.search),
+                      suffixIcon: _searchController.text.isEmpty
+                          ? null
+                          : IconButton(
+                              tooltip: context.tr(
+                                'Clear search',
+                                'ရှာဖွေမှု ရှင်းရန်',
+                              ),
+                              icon: const Icon(Icons.close),
+                              onPressed: () {
+                                setState(_searchController.clear);
+                              },
+                            ),
+                    ),
+                  ),
+                  if (isRefreshing) ...[
+                    const SizedBox(height: 8),
+                    const LinearProgressIndicator(minHeight: 2),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          ..._buildBody(context, colors, catalogAsync),
+        ],
+      ),
+    );
+  }
+
+  List<Widget> _buildBody(
+    BuildContext context,
+    AppColors colors,
+    AsyncValue<ShopCatalog> catalogAsync,
+  ) {
+    final catalog = catalogAsync.value;
+    if (catalog == null) {
+      if (catalogAsync.hasError) {
+        return [
+          SliverFillRemaining(
+            hasScrollBody: false,
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Center(
+                child: Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(20),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.cloud_off_outlined,
+                          size: 42,
+                          color: colors.textMuted,
+                        ),
+                        const SizedBox(height: 10),
+                        Text(
+                          context.tr(
+                            'Could not load shops and products.',
+                            'ဆိုင်များနှင့် ပစ္စည်းများကို မရယူနိုင်ပါ။',
+                          ),
+                          textAlign: TextAlign.center,
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          context.tr(
+                            'Check your connection and try again.',
+                            'အင်တာနက် စစ်ဆေးပြီး ထပ်ကြိုးစားပါ။',
+                          ),
+                          textAlign: TextAlign.center,
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(color: colors.textMuted),
+                        ),
+                        const SizedBox(height: 14),
+                        FilledButton.icon(
+                          onPressed: () => ref.invalidate(shopCatalogProvider),
+                          icon: const Icon(Icons.refresh),
+                          label: Text(context.tr('Retry', 'ထပ်စမ်းပါ')),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ];
+      }
+      return [
+        const SliverFillRemaining(
+          hasScrollBody: false,
+          child: Center(child: CircularProgressIndicator()),
+        ),
+      ];
+    }
+
+    if (_mode == _CatalogMode.products) {
+      return _buildProducts(context, colors, catalog);
+    }
+    return _buildShops(context, colors, catalog);
+  }
+
+  List<Widget> _buildProducts(
+    BuildContext context,
+    AppColors colors,
+    ShopCatalog catalog,
+  ) {
+    final categories = catalog.categories;
+    if (_category != null && !categories.contains(_category)) {
+      _category = null;
+    }
+    final items = _filterProducts(catalog);
+    return [
+      SliverPadding(
+        padding: const EdgeInsets.fromLTRB(16, 10, 8, 8),
+        sliver: SliverToBoxAdapter(
+          child: Row(
+            children: [
+              Expanded(
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      FilterChip(
+                        label: Text(context.tr('In stock', 'လက်ကျန်ရှိ')),
+                        selected: _inStockOnly,
+                        onSelected: (v) => setState(() => _inStockOnly = v),
+                        showCheckmark: false,
+                      ),
+                      const SizedBox(width: 8),
+                      ChoiceChip(
+                        label: Text(context.tr('All', 'အားလုံး')),
+                        selected: _category == null,
+                        onSelected: (_) => setState(() => _category = null),
+                      ),
+                      for (final category in categories) ...[
+                        const SizedBox(width: 8),
+                        ChoiceChip(
+                          label: Text(category),
+                          selected: _category == category,
+                          onSelected: (_) =>
+                              setState(() => _category = category),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+              PopupMenuButton<_ProductSort>(
+                tooltip: context.tr('Sort products', 'ပစ္စည်းများ စီရန်'),
+                icon: const Icon(Icons.sort_rounded),
+                initialValue: _sort,
+                onSelected: (sort) => setState(() => _sort = sort),
+                itemBuilder: (_) => [
+                  _sortItem(
+                    _ProductSort.recommended,
+                    context.tr('Recommended', 'အကြံပြုအစီအစဉ်'),
+                  ),
+                  _sortItem(
+                    _ProductSort.priceLow,
+                    context.tr('Price: low to high', 'ဈေးနှုန်း: နည်းမှများ'),
+                  ),
+                  _sortItem(
+                    _ProductSort.priceHigh,
+                    context.tr('Price: high to low', 'ဈေးနှုန်း: များမှနည်း'),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+      SliverPadding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+        sliver: SliverToBoxAdapter(
+          child: Text(
+            context.tr(
+              '${items.length} product${items.length == 1 ? '' : 's'}',
+              'ပစ္စည်း ${items.length} မျိုး',
+            ),
+            style: Theme.of(context).textTheme.bodySmall
+                ?.copyWith(color: colors.textMuted),
+          ),
+        ),
+      ),
+      if (items.isEmpty)
+        SliverFillRemaining(
+          hasScrollBody: false,
+          child: _EmptyState(
+            icon: Icons.search_off_rounded,
+            title: context.tr(
+              'No matching products',
+              'ကိုက်ညီသော ပစ္စည်းမရှိပါ',
+            ),
+            subtitle: context.tr(
+              'Try another search or clear the filters.',
+              'အခြားရှာဖွေမှုဖြင့် စမ်းပါ သို့မဟုတ် စစ်ထုတ်မှုများ ရှင်းပါ။',
+            ),
+            actionLabel: context.tr('Clear filters', 'စစ်ထုတ်မှု ရှင်းမည်'),
+            onAction: _clearFilters,
+          ),
+        )
+      else
+        SliverLayoutBuilder(
+          builder: (context, constraints) {
+            final width = constraints.crossAxisExtent;
+            final columns = width >= 1050
+                ? 4
+                : width >= 720
+                ? 3
+                : 2;
+            return SliverPadding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
+              sliver: SliverGrid(
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: columns,
+                  crossAxisSpacing: 12,
+                  mainAxisSpacing: 12,
+                  mainAxisExtent: 316,
+                ),
+                delegate: SliverChildBuilderDelegate((context, index) {
+                  final product = items[index];
+                  final shop = product.shopId == null
+                      ? null
+                      : catalog.shopById[product.shopId];
+                  return _ProductGridCard(
+                    product: product,
+                    shop: shop,
+                    onTap: () => _openProduct(product),
+                    onBuy: product.isOrderable ? () => _buy(product) : null,
+                  );
+                }, childCount: items.length),
+              ),
+            );
+          },
+        ),
+    ];
+  }
+
+  PopupMenuItem<_ProductSort> _sortItem(_ProductSort value, String label) {
+    return PopupMenuItem<_ProductSort>(
+      value: value,
+      child: Row(
+        children: [
+          Icon(
+            _sort == value ? Icons.check_rounded : Icons.remove,
+            size: 18,
+            color: _sort == value ? context.appColors.brandPrimary : null,
+          ),
+          const SizedBox(width: 8),
+          Text(label),
+        ],
+      ),
+    );
+  }
+
+  List<Widget> _buildShops(
+    BuildContext context,
+    AppColors colors,
+    ShopCatalog catalog,
+  ) {
+    final areas = catalog.areas;
+    if (_area != null && !areas.contains(_area)) _area = null;
+    final shops = _filterShops(catalog);
+    return [
+      SliverPadding(
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
+        sliver: SliverToBoxAdapter(
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                ChoiceChip(
+                  label: Text(context.tr('All areas', 'ဒေသအားလုံး')),
+                  selected: _area == null,
+                  onSelected: (_) => setState(() => _area = null),
+                ),
+                for (final area in areas) ...[
+                  const SizedBox(width: 8),
+                  ChoiceChip(
+                    label: Text(area),
+                    selected: _area == area,
+                    onSelected: (_) => setState(() => _area = area),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+      SliverPadding(
+        padding: const EdgeInsets.fromLTRB(16, 2, 16, 8),
+        sliver: SliverToBoxAdapter(
+          child: Text(
+            context.tr(
+              '${shops.length} shop${shops.length == 1 ? '' : 's'}',
+              'ဆိုင် ${shops.length} ဆိုင်',
+            ),
+            style: Theme.of(context).textTheme.bodySmall
+                ?.copyWith(color: colors.textMuted),
+          ),
+        ),
+      ),
+      if (shops.isEmpty)
+        SliverFillRemaining(
+          hasScrollBody: false,
+          child: _EmptyState(
+            icon: Icons.store_mall_directory_outlined,
+            title: context.tr('No matching shops', 'ကိုက်ညီသော ဆိုင်မရှိပါ'),
+            subtitle: context.tr(
+              'Try another area or clear the filters.',
+              'အခြားဒေသ ရွေးပါ သို့မဟုတ် စစ်ထုတ်မှုများ ရှင်းပါ။',
+            ),
+            actionLabel: context.tr('Clear filters', 'စစ်ထုတ်မှု ရှင်းမည်'),
+            onAction: _clearFilters,
+          ),
+        )
+      else
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 28),
+          sliver: SliverList.separated(
+            itemCount: shops.length,
+            separatorBuilder: (_, _) => const SizedBox(height: 12),
+            itemBuilder: (context, index) {
+              final shop = shops[index];
+              final products = catalog.productsForShop(shop.id);
+              return _ShopCard(
+                shop: shop,
+                products: products,
+                onTap: () => _openShop(shop),
+              );
+            },
+          ),
+        ),
+    ];
+  }
+}
+
+// ─── Product grid card ───────────────────────────────────
+
+class _ProductGridCard extends StatelessWidget {
+  const _ProductGridCard({
+    required this.product,
+    required this.shop,
+    required this.onTap,
+    required this.onBuy,
+  });
+
+  final Product product;
+  final Shop? shop;
+  final VoidCallback onTap;
+  final VoidCallback? onBuy;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    final unit = product.unit?.trim() ?? '';
+    final stock = product.stock;
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SizedBox(
+              height: 120,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  AppwriteFileImage(
+                    fileId: product.imageFileId,
+                    remoteUrl: product.photoUrl,
+                    placeholderIcon: Icons.inventory_2_outlined,
+                  ),
+                  if (!product.isOrderable)
+                    Container(
+                      color: Colors.black.withValues(alpha: 0.42),
+                      alignment: Alignment.center,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: colors.bgSurface,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Text(
+                          product.isOutOfStock
+                              ? context.tr('Out of stock', 'လက်ကျန်မရှိ')
+                              : context.tr('Unavailable', 'မရနိုင်ပါ'),
+                          style: Theme.of(context).textTheme.labelSmall
+                              ?.copyWith(
+                                color: colors.textMain,
+                                fontWeight: FontWeight.w700,
+                              ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if ((product.category ?? '').trim().isNotEmpty)
+                      Text(
+                        product.category!.trim(),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          color: colors.brandPrimary,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 11,
+                          height: 1.25,
+                        ),
+                      ),
+                    const SizedBox(height: 2),
+                    Expanded(
+                      child: Text(
+                        product.name,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.titleSmall
+                            ?.copyWith(fontSize: 14, height: 1.3),
+                      ),
+                    ),
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.storefront_outlined,
+                          size: 13,
+                          color: colors.textMuted,
+                        ),
+                        const SizedBox(width: 3),
+                        Expanded(
+                          child: Text(
+                            shop?.name ??
+                                context.tr('Shop unavailable', 'ဆိုင်မရှိပါ'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(
+                                  color: colors.textMuted,
+                                  fontSize: 11.5,
+                                  height: 1.2,
+                                ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            formatMmk(product.price ?? 0),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.titleSmall
+                                ?.copyWith(
+                                  color: colors.accentInfo,
+                                  fontSize: 14,
+                                  height: 1.2,
+                                ),
+                          ),
+                        ),
+                        if (stock != null && stock > 0)
+                          Text(
+                            unit.isEmpty ? '$stock' : '$stock $unit',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.labelSmall
+                                ?.copyWith(
+                                  color: colors.textMuted,
+                                  fontSize: 11,
+                                  height: 1.2,
+                                ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    SizedBox(
+                      height: 34,
+                      child: FilledButton(
+                        onPressed: onBuy,
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size.fromHeight(34),
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        child: Text(
+                          context.tr('Buy', 'ဝယ်မည်'),
+                          style: const TextStyle(fontSize: 13),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ─── Shop card ───────────────────────────────────────────
+
+class _ShopCard extends StatelessWidget {
+  const _ShopCard({
+    required this.shop,
+    required this.products,
+    required this.onTap,
+  });
+
+  final Shop shop;
+  final List<Product> products;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    final address = shop.displayAddress.isNotEmpty
+        ? shop.displayAddress
+        : (shop.address ?? '').trim();
+    final contact = [
+      if ((shop.ownerName ?? '').trim().isNotEmpty) shop.ownerName!.trim(),
+      if ((shop.phone ?? '').trim().isNotEmpty) shop.phone!.trim(),
+    ].join(' • ');
+    final inStockCount = products.where((p) => p.isOrderable).length;
+
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(14),
+                    child: SizedBox.square(
+                      dimension: 58,
+                      child: AppwriteFileImage(
+                        fileId: shop.logoFileId,
+                        remoteUrl: shop.photoUrl,
+                        placeholderIcon: Icons.storefront_outlined,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          shop.name,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                        if (address.isNotEmpty) ...[
+                          const SizedBox(height: 3),
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Padding(
+                                padding: const EdgeInsets.only(top: 1),
+                                child: Icon(
+                                  Icons.location_on_outlined,
+                                  size: 14,
+                                  color: colors.textMuted,
+                                ),
+                              ),
+                              const SizedBox(width: 3),
+                              Expanded(
+                                child: Text(
+                                  address,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: Theme.of(context).textTheme.bodySmall
+                                      ?.copyWith(color: colors.textMuted),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                        if (contact.isNotEmpty) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            contact,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(color: colors.textMuted),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: colors.brandTint,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      context.tr(
+                        '${products.length} item${products.length == 1 ? '' : 's'}',
+                        'ပစ္စည်း ${products.length}',
+                      ),
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        color: colors.brandPrimary,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  if (products.isNotEmpty) ...[
+                    for (final p in products.take(3)) ...[
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(9),
+                        child: SizedBox.square(
+                          dimension: 42,
+                          child: AppwriteFileImage(
+                            fileId: p.imageFileId,
+                            remoteUrl: p.photoUrl,
+                            placeholderIcon: Icons.inventory_2_outlined,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                    ],
+                    if (products.length > 3)
+                      Container(
+                        height: 42,
+                        padding: const EdgeInsets.symmetric(horizontal: 9),
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: colors.bgPage,
+                          borderRadius: BorderRadius.circular(9),
+                          border: Border.all(color: colors.borderSubtle),
+                        ),
+                        child: Text(
+                          '+${products.length - 3}',
+                          style: Theme.of(context).textTheme.labelMedium
+                              ?.copyWith(fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        context.tr(
+                          '$inStockCount in stock',
+                          'လက်ကျန်ရှိ $inStockCount',
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.bodySmall
+                            ?.copyWith(color: colors.textMuted),
+                      ),
+                    ),
+                  ] else
+                    Expanded(
+                      child: Text(
+                        context.tr(
+                          'No products listed yet',
+                          'ပစ္စည်းများ မတင်ရသေးပါ',
+                        ),
+                        style: Theme.of(context).textTheme.bodySmall
+                            ?.copyWith(color: colors.textMuted),
+                      ),
+                    ),
+                  Icon(Icons.chevron_right_rounded, color: colors.textMuted),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _EmptyState extends StatelessWidget {
+  const _EmptyState({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.actionLabel,
+    required this.onAction,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final String actionLabel;
+  final VoidCallback onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 28, 24, 40),
+      child: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 62,
+              height: 62,
+              decoration: BoxDecoration(
+                color: colors.brandTint,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(icon, size: 30, color: colors.brandPrimary),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              title,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: 4),
+            Text(
+              subtitle,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: colors.textMuted),
+            ),
+            const SizedBox(height: 12),
+            OutlinedButton(onPressed: onAction, child: Text(actionLabel)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ─── Product detail sheet ────────────────────────────────
+
+class _ProductDetailSheet extends ConsumerWidget {
+  const _ProductDetailSheet({required this.product});
+  final Product product;
+
+  Future<void> _buy(
+    BuildContext context,
+    WidgetRef ref,
+    Product latest,
+    Shop shop,
+  ) async {
+    final placed = await showProductBuySheet(
+      context,
+      product: latest,
+      shop: shop,
+    );
+    if (placed != true) return;
+    ref.invalidate(shopCatalogProvider);
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            context.tr('Order placed successfully', 'အော်ဒါ တင်ပြီးပါပြီ'),
+          ),
+        ),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final colors = context.appColors;
+    final catalog = ref.watch(shopCatalogProvider).value;
+    final latest =
+        catalog?.products.where((p) => p.id == product.id).firstOrNull ??
+        product;
+    final shop = latest.shopId == null
+        ? null
+        : catalog?.shopById[latest.shopId];
+    final orderable = latest.isOrderable && shop != null;
+    final unit = latest.unit?.trim() ?? '';
+
+    return Container(
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(context).height * 0.9,
+      ),
+      decoration: BoxDecoration(
+        color: colors.bgSurface,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
+        border: Border.all(color: colors.borderSubtle),
+      ),
+      child: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Stack(
+                children: [
+                  AspectRatio(
+                    aspectRatio: 16 / 10,
+                    child: AppwriteFileImage(
+                      fileId: latest.imageFileId,
+                      remoteUrl: latest.photoUrl,
+                      placeholderIcon: Icons.inventory_2_outlined,
+                    ),
+                  ),
+                  Positioned(
+                    top: 12,
+                    right: 12,
+                    child: Material(
+                      color: colors.bgSurface.withValues(alpha: 0.92),
+                      shape: const CircleBorder(),
+                      child: IconButton(
+                        tooltip: context.tr('Close', 'ပိတ်မည်'),
+                        icon: const Icon(Icons.close),
+                        onPressed: () => Navigator.of(context).pop(),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(18, 16, 18, 20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if ((latest.category ?? '').trim().isNotEmpty)
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: colors.brandTint,
+                            borderRadius: BorderRadius.circular(9),
+                          ),
+                          child: Text(
+                            latest.category!.trim(),
+                            style: Theme.of(context).textTheme.labelSmall
+                                ?.copyWith(
+                                  color: colors.brandPrimary,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                          ),
+                        ),
+                      ),
+                    const SizedBox(height: 8),
+                    Text(
+                      latest.name,
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                    if ((latest.description ?? '').trim().isNotEmpty) ...[
+                      const SizedBox(height: 6),
+                      Text(
+                        latest.description!.trim(),
+                        style: Theme.of(context).textTheme.bodyMedium
+                            ?.copyWith(color: colors.textMuted),
+                      ),
+                    ],
+                    const SizedBox(height: 14),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                context.tr('Price', 'ဈေးနှုန်း'),
+                                style: Theme.of(context).textTheme.bodySmall
+                                    ?.copyWith(color: colors.textMuted),
+                              ),
+                              Text(
+                                formatMmk(latest.price ?? 0),
+                                style: Theme.of(context).textTheme.titleLarge
+                                    ?.copyWith(
+                                      color: colors.accentInfo,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            Text(
+                              context.tr('Stock', 'လက်ကျန်'),
+                              style: Theme.of(context).textTheme.bodySmall
+                                  ?.copyWith(color: colors.textMuted),
+                            ),
+                            Text(
+                              latest.stock == null
+                                  ? (orderable
+                                        ? context.tr('Available', 'ရနိုင်သည်')
+                                        : context.tr(
+                                            'Unavailable',
+                                            'မရနိုင်ပါ',
+                                          ))
+                                  : '${latest.stock}${unit.isEmpty ? '' : ' $unit'}',
+                              style: Theme.of(context).textTheme.titleSmall
+                                  ?.copyWith(
+                                    color: orderable
+                                        ? colors.brandPrimary
+                                        : Theme.of(context).colorScheme.error,
+                                  ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    if (shop != null) ...[
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: colors.bgPage,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: colors.borderSubtle),
+                        ),
+                        child: Row(
+                          children: [
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(10),
+                              child: SizedBox.square(
+                                dimension: 42,
+                                child: AppwriteFileImage(
+                                  fileId: shop.logoFileId,
+                                  remoteUrl: shop.photoUrl,
+                                  placeholderIcon: Icons.storefront_outlined,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    shop.name,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .titleSmall,
+                                  ),
+                                  if (shop.displayAddress.isNotEmpty)
+                                    Text(
+                                      shop.displayAddress,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodySmall
+                                          ?.copyWith(color: colors.textMuted),
+                                    ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                    ],
+                    FilledButton.icon(
+                      onPressed: orderable
+                          ? () => _buy(context, ref, latest, shop)
+                          : null,
+                      icon: const Icon(Icons.shopping_bag_outlined),
+                      label: Text(
+                        orderable
+                            ? context.tr('Buy now', 'ယခုဝယ်မည်')
+                            : context.tr(
+                                'Currently unavailable',
+                                'ယခုမရနိုင်ပါ',
+                              ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ─── Shop detail sheet ───────────────────────────────────
+
+class _ShopDetailSheet extends ConsumerWidget {
+  const _ShopDetailSheet({required this.shop});
+  final Shop shop;
+
+  Future<void> _buy(
+    BuildContext context,
+    WidgetRef ref,
+    Product product,
+    Shop shop,
+  ) async {
+    final placed = await showProductBuySheet(
+      context,
+      product: product,
+      shop: shop,
+    );
+    if (placed != true) return;
+    ref.invalidate(shopCatalogProvider);
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            context.tr('Order placed successfully', 'အော်ဒါ တင်ပြီးပါပြီ'),
+          ),
+        ),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final colors = context.appColors;
+    final catalog = ref.watch(shopCatalogProvider).value;
+    final latest =
+        catalog?.shops.where((s) => s.id == shop.id).firstOrNull ?? shop;
+    final products = catalog?.productsForShop(shop.id) ?? const <Product>[];
+    final sorted = [...products]
+      ..sort((a, b) {
+        final stock = (b.isOrderable ? 1 : 0).compareTo(a.isOrderable ? 1 : 0);
+        return stock != 0 ? stock : a.name.compareTo(b.name);
+      });
+    final address = latest.displayAddress.isNotEmpty
+        ? latest.displayAddress
+        : (latest.address ?? '').trim();
+    final phone = (latest.phone ?? '').trim();
+
+    return Container(
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(context).height * 0.9,
+      ),
+      decoration: BoxDecoration(
+        color: colors.bgSurface,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
+        border: Border.all(color: colors.borderSubtle),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 14, 8, 10),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(14),
+                    child: SizedBox.square(
+                      dimension: 62,
+                      child: AppwriteFileImage(
+                        fileId: latest.logoFileId,
+                        remoteUrl: latest.photoUrl,
+                        placeholderIcon: Icons.storefront_outlined,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          latest.name,
+                          style: Theme.of(context).textTheme.titleLarge,
+                        ),
+                        if (address.isNotEmpty) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                            address,
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(color: colors.textMuted),
+                          ),
+                        ],
+                        if ((latest.ownerName ?? '').trim().isNotEmpty) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            latest.ownerName!.trim(),
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(color: colors.textMuted),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: context.tr('Close', 'ပိတ်မည်'),
+                    icon: const Icon(Icons.close),
+                    onPressed: () => Navigator.of(context).pop(),
+                  ),
+                ],
+              ),
+            ),
+            if (phone.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(18, 0, 18, 12),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () async {
+                          await Clipboard.setData(ClipboardData(text: phone));
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  context.tr(
+                                    'Phone number copied',
+                                    'ဖုန်းနံပါတ် ကူးယူပြီးပါပြီ',
+                                  ),
+                                ),
+                              ),
+                            );
+                          }
+                        },
+                        icon: const Icon(Icons.phone_outlined, size: 18),
+                        label: Text(phone),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            const Divider(height: 1),
+            Expanded(
+              child: sorted.isEmpty
+                  ? Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Text(
+                          context.tr(
+                            'No products listed yet.',
+                            'ပစ္စည်းများ မတင်ရသေးပါ။',
+                          ),
+                          style: Theme.of(context).textTheme.bodyMedium
+                              ?.copyWith(color: colors.textMuted),
+                        ),
+                      ),
+                    )
+                  : ListView.separated(
+                      padding: const EdgeInsets.fromLTRB(18, 14, 18, 24),
+                      itemCount: sorted.length,
+                      separatorBuilder: (_, _) => const Divider(height: 22),
+                      itemBuilder: (context, index) {
+                        final product = sorted[index];
+                        final unit = product.unit?.trim() ?? '';
+                        final orderable = product.isOrderable;
+                        return Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(12),
+                              child: SizedBox.square(
+                                dimension: 68,
+                                child: AppwriteFileImage(
+                                  fileId: product.imageFileId,
+                                  remoteUrl: product.photoUrl,
+                                  placeholderIcon: Icons.inventory_2_outlined,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    product.name,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .titleSmall,
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    [
+                                      formatMmk(product.price ?? 0),
+                                      if (product.stock != null)
+                                        unit.isEmpty
+                                            ? '${product.stock} left'
+                                            : '${product.stock} $unit left',
+                                    ].join(' • '),
+                                    style: Theme.of(context).textTheme.bodySmall
+                                        ?.copyWith(
+                                          color: orderable
+                                              ? colors.accentInfo
+                                              : colors.textMuted,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  SizedBox(
+                                    height: 34,
+                                    child: FilledButton(
+                                      onPressed: orderable
+                                          ? () => _buy(
+                                              context,
+                                              ref,
+                                              product,
+                                              latest,
+                                            )
+                                          : null,
+                                      style: FilledButton.styleFrom(
+                                        minimumSize: const Size(0, 34),
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 14,
+                                        ),
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.circular(
+                                            10,
+                                          ),
+                                        ),
+                                      ),
+                                      child: Text(
+                                        orderable
+                                            ? context.tr('Buy', 'ဝယ်မည်')
+                                            : context.tr(
+                                                'Out of stock',
+                                                'လက်ကျန်မရှိ',
+                                              ),
+                                        style: const TextStyle(fontSize: 13),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        );
+                      },
+                    ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

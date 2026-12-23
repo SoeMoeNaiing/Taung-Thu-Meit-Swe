@@ -1,17 +1,29 @@
-import 'package:flutter/foundation.dart';
-
 import 'dart:convert';
 
 import 'package:appwrite/appwrite.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../config/appwrite_config.dart';
+import '../ai/disease_detector.dart';
 import '../location/myanmar_locations.dart';
 import '../sync/sync_provider.dart';
 
 const String kShopTableId = 'shops';
 const String kKnowledgeTableId = 'disease_knowledge';
 const String kProductsTableId = 'products';
+
+final RegExp _invisibleFormatChars = RegExp(r'[\u200B-\u200D\uFEFF]');
+final RegExp _whitespaceRun = RegExp(r'\s+');
+
+/// Cleans labels for matching without changing display copy. Some imported
+/// categories contain invisible zero-width characters or repeated spaces.
+String _normalizedLabel(String? value) {
+  if (value == null) return '';
+  return value
+      .replaceAll(_invisibleFormatChars, '')
+      .replaceAll(_whitespaceRun, ' ')
+      .trim();
+}
 
 String _s(Map<String, dynamic> d, List<String> keys) {
   for (final k in keys) {
@@ -85,6 +97,9 @@ class Product {
   final bool available;
   final String? searchText;
   final String? photoUrl;
+  final String? imageFileId;
+  final String? status;
+  final String? approvalStatus;
 
   Product({
     required this.id,
@@ -99,7 +114,18 @@ class Product {
     this.available = true,
     this.searchText,
     this.photoUrl,
+    this.imageFileId,
+    this.status,
+    this.approvalStatus,
   });
+
+  bool get isOrderable =>
+      available &&
+      (status == null || status == 'active') &&
+      (approvalStatus == null || approvalStatus == 'approved') &&
+      (stock == null || stock! > 0);
+
+  bool get isOutOfStock => stock != null && stock! <= 0;
 
   factory Product.fromRow(Map<String, dynamic> d, String id) {
     return Product(
@@ -115,6 +141,9 @@ class Product {
       available: d['available'] == true,
       searchText: _sOrNull(d, ['searchText', 'search_text']),
       photoUrl: _extractRowMediaUrl(d),
+      imageFileId: _firstMediaFileId(d, ['imageIds', 'imageId', 'photoIds']),
+      status: _sOrNull(d, ['status']),
+      approvalStatus: _sOrNull(d, ['approvalStatus']),
     );
   }
 }
@@ -131,6 +160,8 @@ class Shop {
   final String? township;
   final String? village;
   final String? photoUrl;
+  final String? logoFileId;
+  final String? status;
 
   Shop({
     required this.id,
@@ -144,6 +175,8 @@ class Shop {
     this.township,
     this.village,
     this.photoUrl,
+    this.logoFileId,
+    this.status,
   });
 
   factory Shop.fromRow(Map<String, dynamic> d, String rowId) {
@@ -159,6 +192,8 @@ class Shop {
       township: _sOrNull(d, ['township']),
       village: _sOrNull(d, ['village']),
       photoUrl: _extractRowMediaUrl(d),
+      logoFileId: _firstMediaFileId(d, ['logoId', 'logoIds', 'imageIds']),
+      status: _sOrNull(d, ['status']),
     );
   }
 
@@ -171,6 +206,59 @@ class Shop {
     if (parts.isEmpty) return address ?? '';
     return parts.join(', ');
   }
+}
+
+dynamic _decodeJsonContainer(dynamic value) {
+  if (value is! String) return value;
+  final trimmed = value.trim();
+  if ((trimmed.startsWith('[') && trimmed.endsWith(']')) ||
+      (trimmed.startsWith('{') && trimmed.endsWith('}'))) {
+    try {
+      return jsonDecode(trimmed);
+    } catch (_) {}
+  }
+  return value;
+}
+
+String? _fileIdFromValue(dynamic value) {
+  final decoded = _decodeJsonContainer(value);
+  if (decoded is String) {
+    final trimmed = decoded.trim();
+    if (trimmed.isEmpty) return null;
+    // Tolerate comma-separated lists if a media field was stored as text.
+    if (trimmed.contains(',')) {
+      for (final part in trimmed.split(',')) {
+        final candidate = part.trim();
+        if (candidate.isNotEmpty) return candidate;
+      }
+      return null;
+    }
+    return trimmed;
+  }
+  if (decoded is List) {
+    for (final item in decoded) {
+      final id = _fileIdFromValue(item);
+      if (id != null) return id;
+    }
+    return null;
+  }
+  if (decoded is Map) {
+    for (final key in const [r'$id', 'id', 'fileId', 'file_id']) {
+      if (decoded[key] != null) {
+        final id = _fileIdFromValue(decoded[key]);
+        if (id != null) return id;
+      }
+    }
+  }
+  return null;
+}
+
+String? _firstMediaFileId(Map<String, dynamic> d, List<String> keys) {
+  for (final key in keys) {
+    final id = _fileIdFromValue(d[key]);
+    if (id != null) return id;
+  }
+  return null;
 }
 
 String? _extractRowMediaUrl(Map<String, dynamic> d) {
@@ -199,6 +287,7 @@ String? _extractRowMediaUrl(Map<String, dynamic> d) {
 
 String? _coerceMediaString(dynamic v) {
   if (v == null) return null;
+  v = _decodeJsonContainer(v);
   if (v is String) return v.trim().isEmpty ? null : v.trim();
   if (v is List && v.isNotEmpty) return _coerceMediaString(v.first);
   if (v is Map) {
@@ -459,6 +548,235 @@ class DiseaseDataService {
       return const [];
     }
   }
+
+  /// Index-backed product query used by the catalog and scan suggestions.
+  Future<List<Product>> loadActiveProducts() async {
+    final res = await _tables.listRows(
+      databaseId: AppwriteConfig.databaseId,
+      tableId: kProductsTableId,
+      queries: [
+        Query.equal('status', ['active']),
+        Query.limit(200),
+      ],
+    );
+    return res.rows
+        .map((r) => Product.fromRow(r.data, r.$id))
+        .where(
+          (p) =>
+              (p.status == null || p.status == 'active') &&
+              (p.approvalStatus == null || p.approvalStatus == 'approved'),
+        )
+        .toList();
+  }
+
+  /// Index-backed shop query for verified agricultural shops.
+  Future<List<Shop>> loadVerifiedShops() async {
+    final res = await _tables.listRows(
+      databaseId: AppwriteConfig.databaseId,
+      tableId: kShopTableId,
+      queries: [
+        Query.equal('status', ['verified']),
+        Query.limit(200),
+      ],
+    );
+    return res.rows
+        .map((r) => Shop.fromRow(r.data, r.$id))
+        .where((shop) => shop.status == null || shop.status == 'verified')
+        .toList();
+  }
+
+  /// Rank real database products for a diagnosis. Products matching the
+  /// knowledge base, disease/medication text, or inferred product category
+  /// come first. If nothing matches, in-stock products are shown as a
+  /// practical fallback so the farmer can still buy something useful.
+  Future<List<SuggestedProduct>> suggestProductsForDetection(
+    DiseaseDetection detection, {
+    KnowledgeDoc? knowledge,
+  }) async {
+    final products = await loadActiveProducts();
+    final available = products.where((p) => p.available).toList();
+    if (available.isEmpty) return const [];
+
+    final combined = [
+      detection.plant,
+      detection.disease,
+      detection.treatment,
+      detection.prevention,
+      for (final m in detection.medications) ...[
+        m.name,
+        m.activeIngredient,
+        m.dosage,
+        m.note,
+      ],
+    ].join(' ').toLowerCase();
+
+    final tokens = <String>{
+      for (final raw in [
+        detection.disease,
+        detection.plant,
+        for (final m in detection.medications) ...[m.name, m.activeIngredient],
+      ])
+        ...raw
+            .toLowerCase()
+            .split(RegExp(r'[\s,;:()\[\]{}/\\\-–—•]+'))
+            .map((e) => e.trim())
+            .where((e) => e.length >= 3),
+    };
+    final hint = _categoryHintFor(combined);
+
+    bool recommendedByKnowledge(Product p) {
+      if (knowledge == null) return false;
+      final name = p.name.toLowerCase();
+      for (final rec in knowledge.productRecommendations) {
+        final wanted = rec.trim().toLowerCase();
+        if (wanted.isEmpty) continue;
+        if (wanted == p.id.toLowerCase() ||
+            wanted == name ||
+            name.contains(wanted) ||
+            wanted.contains(name)) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    int score(Product p) {
+      var total = 0;
+      final hay = [
+        p.name,
+        p.description ?? '',
+        p.category ?? '',
+        p.categoryId ?? '',
+        p.searchText ?? '',
+      ].join(' ').toLowerCase();
+      if (recommendedByKnowledge(p)) total += 250;
+      if (hint != null && _matchesCategoryHint(p.category, hint)) {
+        total += 120;
+      }
+      for (final token in tokens) {
+        if (hay.contains(token)) {
+          total += token.length >= 4 ? 60 : 45;
+        }
+      }
+      if (p.isOrderable) total += 20;
+      if ((p.shopId ?? '').isNotEmpty) total += 5;
+      return total;
+    }
+
+    final scored = available.map((p) => (p, score(p))).toList();
+    scored.sort((a, b) {
+      final byScore = b.$2.compareTo(a.$2);
+      if (byScore != 0) return byScore;
+      final inStock = (b.$1.isOrderable ? 1 : 0).compareTo(
+        a.$1.isOrderable ? 1 : 0,
+      );
+      if (inStock != 0) return inStock;
+      return a.$1.name.compareTo(b.$1.name);
+    });
+
+    final strong = scored.where((e) => e.$2 >= 60).toList();
+    final matched = strong.isNotEmpty;
+    final pool = matched
+        ? strong
+        : (scored.where((e) => e.$1.isOrderable).toList().isNotEmpty
+              ? scored.where((e) => e.$1.isOrderable).toList()
+              : scored);
+
+    final selected = pool.take(6).map((e) => e.$1).toList();
+    final shops = await loadShopsByIds(
+      selected.map((p) => p.shopId ?? '').where((e) => e.isNotEmpty),
+    );
+    return [
+      for (final product in selected)
+        SuggestedProduct(
+          product: product,
+          shop: shops[product.shopId],
+          matched: matched,
+        ),
+    ];
+  }
+
+  String? _categoryHintFor(String text) {
+    bool hasAny(List<String> terms) => terms.any(text.contains);
+    if (hasAny([
+      'မှို',
+      'ခြောက်',
+      'အစက်',
+      'အပြောက်',
+      'ပွား',
+      'သံချေး',
+      'ဖား',
+      'fung',
+      'mildew',
+      'blight',
+      'blast',
+      'rust',
+      'spot',
+    ])) {
+      return 'မှိုသတ်ဆေး';
+    }
+    if (hasAny([
+      'ပိုး',
+      'လှေး',
+      'ယင်',
+      'မွှား',
+      'insect',
+      'pest',
+      'worm',
+      'aphid',
+      'thrip',
+      'mite',
+    ])) {
+      return 'ပိုးသတ်ဆေး';
+    }
+    if (hasAny(['ပေါင်း', 'မြက်', 'weed', 'herbicide'])) {
+      return 'ပေါင်းသတ်ဆေး';
+    }
+    if (hasAny([
+      'အာဟာရ',
+      'ဓာတ်',
+      'မြေဩဇာ',
+      'ရွက်ဝါ',
+      'fertilizer',
+      'nutrient',
+      'urea',
+      'npk',
+      'yellow',
+    ])) {
+      return 'ဓာတ်မြေဩဇာ';
+    }
+    if (hasAny(['အားဆေး', 'ရွက်ဖျန်း', 'tonic', 'booster'])) {
+      return 'ရွက်ဖျန်းအားဆေး';
+    }
+    return null;
+  }
+
+  bool _matchesCategoryHint(String? category, String hint) {
+    final normalized = _normalizedLabel(category);
+    if (normalized.isEmpty) return false;
+    if (normalized == hint) return true;
+    return switch (hint) {
+      'မှိုသတ်ဆေး' => normalized.contains('မှိုသတ်'),
+      'ပိုးသတ်ဆေး' => normalized.contains('ပိုးသတ်'),
+      'ပေါင်းသတ်ဆေး' => normalized.contains('ပေါင်းသတ်'),
+      'ဓာတ်မြေဩဇာ' => normalized.contains('မြေဩဇာ'),
+      'ရွက်ဖျန်းအားဆေး' =>
+        normalized.contains('အားဆေး') || normalized.contains('ရွက်ဖျန်း'),
+      _ => false,
+    };
+  }
+}
+
+class SuggestedProduct {
+  const SuggestedProduct({
+    required this.product,
+    required this.shop,
+    required this.matched,
+  });
+
+  final Product product;
+  final Shop? shop;
+  final bool matched;
 }
 
 final diseaseDataServiceProvider = Provider<DiseaseDataService>((ref) {

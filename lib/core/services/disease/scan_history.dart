@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -93,9 +94,28 @@ final localScansProvider = FutureProvider.autoDispose(
   (ref) =>
       ref.watch(scanHistoryProvider).read(ref.watch(currentUserIdProvider)),
 );
-final cloudScansProvider = FutureProvider.autoDispose(
-  (ref) => ref
+final cloudScansProvider = FutureProvider.autoDispose<List<DiseaseDetection>>((
+  ref,
+) {
+  final completer = Completer<List<DiseaseDetection>>();
+  final timer = Timer(const Duration(seconds: 12), () {
+    if (!completer.isCompleted) {
+      completer.completeError(TimeoutException('Cloud scan history timed out'));
+    }
+  });
+  ref.onDispose(timer.cancel);
+  ref
       .watch(diseaseDetectionsRepositoryProvider)
       .listForUser(ref.watch(currentUserIdProvider))
-      .timeout(const Duration(seconds: 12)),
-);
+      .then(
+        (rows) {
+          timer.cancel();
+          if (!completer.isCompleted) completer.complete(rows);
+        },
+        onError: (Object error, StackTrace stack) {
+          timer.cancel();
+          if (!completer.isCompleted) completer.completeError(error, stack);
+        },
+      );
+  return completer.future;
+});
