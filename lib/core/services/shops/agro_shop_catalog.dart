@@ -245,7 +245,8 @@ List<AgroShop> shopsForLocation(FarmLocation location) {
 }
 
 final regionalShopsProvider = Provider<List<AgroShop>>(
-  (ref) => const <AgroShop>[],  // demo removed — real shops live on DiseaseScreen
+  (ref) =>
+      const <AgroShop>[], // demo removed — real shops live on DiseaseScreen
 );
 
 class ShopOrdersController extends Notifier<List<ShopOrderRecord>> {

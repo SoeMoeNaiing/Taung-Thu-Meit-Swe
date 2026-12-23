@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../config/appwrite_config.dart';
 import '../disease/disease_data_service.dart';
+import 'farmer_phone.dart';
 import '../location/myanmar_locations.dart';
 import '../sync/sync_provider.dart';
 
@@ -19,6 +20,8 @@ class OrderRow {
   final String? farmerPhone;
   final String? regionId;
   final String? townId;
+
+  bool get hasFarmerPhone => (farmerPhone ?? '').trim().isNotEmpty;
 
   const OrderRow({
     required this.id,
@@ -89,7 +92,7 @@ class ShopOrderRepository {
     required Shop shop,
     required Product product,
     FarmLocation? location,
-    String? farmerPhone,
+    required String farmerPhone,
     int quantity = 1,
   }) async {
     final placed = await placeOrderReceipt(
@@ -112,7 +115,7 @@ class ShopOrderRepository {
     required Shop shop,
     required Product product,
     FarmLocation? location,
-    String? farmerPhone,
+    required String farmerPhone,
     int quantity = 1,
   }) async {
     final uid = userId.trim();
@@ -126,6 +129,13 @@ class ShopOrderRepository {
       throw const OrderException(
         'invalid_quantity',
         'Quantity must be at least 1.',
+      );
+    }
+    final phone = normalizeFarmerPhone(farmerPhone);
+    if (phone == null) {
+      throw const OrderException(
+        'missing_phone',
+        'A valid phone number is required so the shop can confirm your order.',
       );
     }
 
@@ -187,7 +197,6 @@ class ShopOrderRepository {
       final orderId =
           'ORD-${now.millisecondsSinceEpoch}-${uid.hashCode.abs() % 1000}';
       final total = (unitPrice * quantity).round();
-      final phone = (farmerPhone ?? '').trim();
 
       await _tables.updateRow(
         databaseId: AppwriteConfig.databaseId,

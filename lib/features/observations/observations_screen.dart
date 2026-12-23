@@ -404,114 +404,50 @@ class _RecordsSummary extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
+    final scanLabel = context.tr(
+      '$scanCount scan${scanCount == 1 ? '' : 's'}',
+      'စစ်ဆေးမှု $scanCount',
+    );
+    final noteLabel = context.tr(
+      '$noteCount note${noteCount == 1 ? '' : 's'}',
+      'မှတ်စု $noteCount',
+    );
+    final counts = [
+      scanLabel,
+      noteLabel,
+      if (pendingCount > 0)
+        context.tr('$pendingCount pending', 'စောင့်ဆိုင်း $pendingCount'),
+    ].join(' · ');
+
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
         color: colors.brandPrimary,
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(18),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Row(
         children: [
-          Row(
-            children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(12),
+          const Icon(Icons.menu_book_rounded, color: Colors.white, size: 20),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  context.tr('Farm records', 'လယ်ယာမှတ်တမ်း'),
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
-                child: const Icon(
-                  Icons.menu_book_rounded,
-                  color: Colors.white,
-                  size: 22,
+                const SizedBox(height: 1),
+                Text(
+                  counts,
+                  style: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(color: Colors.white.withValues(alpha: 0.82)),
                 ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      context.tr('Farm records', 'လယ်ယာမှတ်တမ်း'),
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    Text(
-                      context.tr(
-                        'Crop scans and field notes in one place',
-                        'သီးနှံစစ်ဆေးမှုနှင့် လယ်ကွက်မှတ်စုများ တစ်နေရာတည်း',
-                      ),
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: Colors.white.withValues(alpha: 0.78),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          Row(
-            children: [
-              Expanded(
-                child: _StatPill(
-                  label: context.tr('Scans', 'စစ်ဆေးမှု'),
-                  value: '$scanCount',
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: _StatPill(
-                  label: context.tr('Notes', 'မှတ်စု'),
-                  value: '$noteCount',
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: _StatPill(
-                  label: context.tr('Pending', 'စောင့်ဆိုင်း'),
-                  value: '$pendingCount',
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _StatPill extends StatelessWidget {
-  const _StatPill({required this.label, required this.value});
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            value,
-            style: Theme.of(context).textTheme.titleLarge
-                ?.copyWith(color: Colors.white, fontWeight: FontWeight.w700),
-          ),
-          Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: Theme.of(context).textTheme.labelSmall
-                ?.copyWith(color: Colors.white.withValues(alpha: 0.8)),
+              ],
+            ),
           ),
         ],
       ),
@@ -717,7 +653,7 @@ class _ScanCard extends StatelessWidget {
                                   color: result.isHealthy
                                       ? colors.brandPrimary
                                       : Theme.of(context).colorScheme.error,
-                                  fontWeight: FontWeight.w700,
+                                  fontWeight: FontWeight.w600,
                                 ),
                           ),
                         ),
@@ -727,7 +663,7 @@ class _ScanCard extends StatelessWidget {
                           style: Theme.of(context).textTheme.labelSmall
                               ?.copyWith(
                                 color: colors.textMuted,
-                                fontWeight: FontWeight.w700,
+                                fontWeight: FontWeight.w600,
                               ),
                         ),
                       ],
@@ -922,7 +858,7 @@ class _NoteCard extends StatelessWidget {
               Text(
                 note.title,
                 style: Theme.of(context).textTheme.titleSmall
-                    ?.copyWith(fontWeight: FontWeight.w700),
+                    ?.copyWith(fontWeight: FontWeight.w600),
               ),
               const SizedBox(height: 4),
               Text(

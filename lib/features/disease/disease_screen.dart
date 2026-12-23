@@ -16,6 +16,7 @@ import '../../core/services/disease/scan_history.dart';
 import '../../core/services/disease/disease_data_service.dart';
 import '../../core/services/disease/disease_detections_repository.dart';
 import '../../core/services/location/device_location_service.dart';
+import '../../core/services/location/location_resolver.dart';
 import '../../core/services/location/location_provider.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/appwrite_file_image.dart';
@@ -217,9 +218,12 @@ class _DiseaseScreenState extends ConsumerState<DiseaseScreen> {
           .read(deviceLocationServiceProvider)
           .resolveCurrentPosition();
       if (coords != null) {
+        final place = await ref
+            .read(locationResolverProvider)
+            .resolve(coords.lat, coords.lng);
         await ref
             .read(farmLocationControllerProvider.notifier)
-            .useGpsCoordinates(lat: coords.lat, lng: coords.lng);
+            .useGpsCoordinates(lat: coords.lat, lng: coords.lng, place: place);
       }
     } catch (_) {}
     if (mounted) setState(() => _locBusy = false);
@@ -331,7 +335,8 @@ class _DiseaseScreenState extends ConsumerState<DiseaseScreen> {
                 loading: _suggestLoading,
                 error: _suggestError,
                 items: _suggestions,
-                matched: _suggestions?.isNotEmpty == true &&
+                matched:
+                    _suggestions?.isNotEmpty == true &&
                     _suggestions!.first.matched,
                 onRetry: () => _loadSuggestions(result, _knowledge),
                 onBuy: _openBuy,
@@ -439,9 +444,8 @@ class _EmptyImagePlaceholder extends StatelessWidget {
               'ကျရောက်နေသော အရွက် သို့မဟုတ် ပင်စည်ကို ရှင်းလင်းစွာ ရိုက်ပါ',
             ),
             textAlign: TextAlign.center,
-            style: Theme.of(
-              context,
-            ).textTheme.bodyMedium?.copyWith(color: colors.textMuted),
+            style: Theme.of(context).textTheme.bodyMedium
+                ?.copyWith(color: colors.textMuted),
           ),
         ],
       ),
@@ -464,7 +468,11 @@ class _KnowledgeCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                Icon(Icons.menu_book_outlined, size: 20, color: colors.brandPrimary),
+                Icon(
+                  Icons.menu_book_outlined,
+                  size: 20,
+                  color: colors.brandPrimary,
+                ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
@@ -559,9 +567,8 @@ class _SuggestionsSection extends StatelessWidget {
                             'In-stock products from real shops',
                             'ဆိုင်များတွင် လက်ကျန်ရှိသော ပစ္စည်းများ',
                           ),
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: colors.textMuted,
-                    ),
+                    style: Theme.of(context).textTheme.bodySmall
+                        ?.copyWith(color: colors.textMuted),
                   ),
                 ],
               ),
@@ -583,9 +590,8 @@ class _SuggestionsSection extends StatelessWidget {
                 children: [
                   Text(
                     error!,
-                    style: Theme.of(
-                      context,
-                    ).textTheme.bodyMedium?.copyWith(color: colors.textMuted),
+                    style: Theme.of(context).textTheme.bodyMedium
+                        ?.copyWith(color: colors.textMuted),
                   ),
                   const SizedBox(height: 10),
                   OutlinedButton.icon(
@@ -606,9 +612,8 @@ class _SuggestionsSection extends StatelessWidget {
                   'No matching products are in stock right now. Check back after shops restock.',
                   'ကိုက်ညီသော ပစ္စည်းများ လက်ကျန်မရှိသေးပါ။ ဆိုင်များ ပစ္စည်းပြန်ဖြည့်ပြီးမှ ပြန်ကြည့်ပါ။',
                 ),
-                style: Theme.of(
-                  context,
-                ).textTheme.bodyMedium?.copyWith(color: colors.textMuted),
+                style: Theme.of(context).textTheme.bodyMedium
+                    ?.copyWith(color: colors.textMuted),
               ),
             ),
           )
@@ -673,7 +678,7 @@ class _SuggestedProductCard extends StatelessWidget {
                       product.category!.trim(),
                       style: Theme.of(context).textTheme.labelSmall?.copyWith(
                         color: colors.brandPrimary,
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ],
@@ -711,7 +716,7 @@ class _SuggestedProductCard extends StatelessWidget {
                               style: Theme.of(context).textTheme.titleSmall
                                   ?.copyWith(
                                     color: colors.accentInfo,
-                                    fontWeight: FontWeight.w700,
+                                    fontWeight: FontWeight.w600,
                                   ),
                             ),
                             Text(
@@ -823,7 +828,7 @@ class DiseaseResultCard extends StatelessWidget {
                         ? context.tr('Healthy plant', 'ကျန်းမာသောအပင်')
                         : context.tr('Disease detected', 'ရောဂါတွေ့ရှိသည်'),
                     style: Theme.of(context).textTheme.titleMedium
-                        ?.copyWith(fontWeight: FontWeight.w700),
+                        ?.copyWith(fontWeight: FontWeight.w600),
                   ),
                 ),
                 Container(
@@ -837,9 +842,8 @@ class DiseaseResultCard extends StatelessWidget {
                   ),
                   child: Text(
                     '${(result.confidence * 100).round()}%',
-                    style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
+                    style: Theme.of(context).textTheme.labelLarge
+                        ?.copyWith(fontWeight: FontWeight.w600),
                   ),
                 ),
               ],

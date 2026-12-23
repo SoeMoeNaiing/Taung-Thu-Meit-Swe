@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../i18n/locale_controller.dart';
+import 'location_resolver.dart';
 import 'myanmar_locations.dart';
 
 const String _kOnboardingDoneKey = 'farm_location_onboarding_done_v1';
@@ -9,6 +10,17 @@ const String _kTownIdKey = 'farm_location_town_id_v1';
 const String _kLatKey = 'farm_location_lat_v1';
 const String _kLngKey = 'farm_location_lng_v1';
 const String _kIsGpsKey = 'farm_location_is_gps_v1';
+const String _kPlaceEnKey = 'farm_location_place_en_v1';
+const String _kPlaceMyKey = 'farm_location_place_my_v1';
+
+String? _composeResolvedPlace(String? town, String? region) {
+  final t = town?.trim() ?? '';
+  final r = region?.trim() ?? '';
+  if (t.isEmpty && r.isEmpty) return null;
+  if (t.isEmpty) return r;
+  if (r.isEmpty || r == t) return t;
+  return '$t • $r';
+}
 
 class FarmLocationState {
   const FarmLocationState({
@@ -36,23 +48,27 @@ class FarmLocationController extends Notifier<FarmLocationState> {
   FarmLocationState build() {
     final prefs = ref.watch(sharedPreferencesProvider);
     final done = prefs.getBool(_kOnboardingDoneKey) ?? false;
-    final regionId = prefs.getString(_kRegionIdKey);
-    final townId = prefs.getString(_kTownIdKey);
+    final savedRegionId = prefs.getString(_kRegionIdKey);
+    final savedTownId = prefs.getString(_kTownIdKey);
     final isGps = prefs.getBool(_kIsGpsKey) ?? false;
 
-    final region = regionById(regionId);
-    final town = townById(region, townId);
+    final region = findRegionById(savedRegionId) ?? kMyanmarRegions.first;
+    final town = townById(region, savedTownId);
 
     final lat = prefs.getDouble(_kLatKey) ?? town.lat;
     final lng = prefs.getDouble(_kLngKey) ?? town.lng;
+    final placeEn = prefs.getString(_kPlaceEnKey);
+    final placeMy = prefs.getString(_kPlaceMyKey);
 
     return FarmLocationState(
       location: FarmLocation(
         lat: lat,
         lng: lng,
         isGps: isGps,
-        regionId: isGps ? null : region.id,
-        townId: isGps ? null : town.id,
+        regionId: isGps ? savedRegionId : region.id,
+        townId: isGps ? savedTownId : town.id,
+        placeEn: isGps ? placeEn : null,
+        placeMy: isGps ? placeMy : null,
       ),
       hasCompletedOnboarding: done,
     );
@@ -72,6 +88,8 @@ class FarmLocationController extends Notifier<FarmLocationState> {
     await prefs.setDouble(_kLngKey, town.lng);
     await prefs.setBool(_kIsGpsKey, false);
     await prefs.setBool(_kOnboardingDoneKey, true);
+    await prefs.remove(_kPlaceEnKey);
+    await prefs.remove(_kPlaceMyKey);
 
     state = FarmLocationState(
       location: FarmLocation(
@@ -85,9 +103,13 @@ class FarmLocationController extends Notifier<FarmLocationState> {
     );
   }
 
+  /// Saves a GPS point. When [place] is provided (hybrid offline/online
+  /// resolution), the resolved town/region names are kept so weather tips,
+  /// nearby shops and orders know which city or town this point is in.
   Future<void> useGpsCoordinates({
     required double lat,
     required double lng,
+    ResolvedPlace? place,
   }) async {
     final prefs = ref.read(sharedPreferencesProvider);
     await prefs.setDouble(_kLatKey, lat);
@@ -95,8 +117,42 @@ class FarmLocationController extends Notifier<FarmLocationState> {
     await prefs.setBool(_kIsGpsKey, true);
     await prefs.setBool(_kOnboardingDoneKey, true);
 
+    final regionId = place?.regionId;
+    final townId = place?.townId;
+    final placeEn = _composeResolvedPlace(place?.townEn, place?.regionEn);
+    final placeMy = _composeResolvedPlace(place?.townMy, place?.regionMy);
+
+    if (regionId != null && regionId.isNotEmpty) {
+      await prefs.setString(_kRegionIdKey, regionId);
+    } else {
+      await prefs.remove(_kRegionIdKey);
+    }
+    if (townId != null && townId.isNotEmpty) {
+      await prefs.setString(_kTownIdKey, townId);
+    } else {
+      await prefs.remove(_kTownIdKey);
+    }
+    if (placeEn != null) {
+      await prefs.setString(_kPlaceEnKey, placeEn);
+    } else {
+      await prefs.remove(_kPlaceEnKey);
+    }
+    if (placeMy != null) {
+      await prefs.setString(_kPlaceMyKey, placeMy);
+    } else {
+      await prefs.remove(_kPlaceMyKey);
+    }
+
     state = FarmLocationState(
-      location: FarmLocation(lat: lat, lng: lng, isGps: true),
+      location: FarmLocation(
+        lat: lat,
+        lng: lng,
+        isGps: true,
+        regionId: regionId,
+        townId: townId,
+        placeEn: placeEn,
+        placeMy: placeMy,
+      ),
       hasCompletedOnboarding: true,
     );
   }

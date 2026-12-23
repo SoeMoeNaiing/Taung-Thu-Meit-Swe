@@ -31,16 +31,15 @@ class DetectionOutcome {
     int? promptTokens,
     int? completionTokens,
     int? reasoningTokens,
-  }) =>
-      DetectionOutcome._(
-        detection: detection,
-        rawContent: rawContent,
-        httpStatus: httpStatus,
-        finishReason: finishReason,
-        promptTokens: promptTokens,
-        completionTokens: completionTokens,
-        reasoningTokens: reasoningTokens,
-      );
+  }) => DetectionOutcome._(
+    detection: detection,
+    rawContent: rawContent,
+    httpStatus: httpStatus,
+    finishReason: finishReason,
+    promptTokens: promptTokens,
+    completionTokens: completionTokens,
+    reasoningTokens: reasoningTokens,
+  );
 
   factory DetectionOutcome.failure({
     required String error,
@@ -50,14 +49,13 @@ class DetectionOutcome {
     int? promptTokens,
     int? completionTokens,
     int? reasoningTokens,
-  }) =>
-      DetectionOutcome._(
-        error: error,
-        rawContent: rawContent,
-        httpStatus: httpStatus,
-        finishReason: finishReason,
-        promptTokens: promptTokens,
-        completionTokens: completionTokens,
-        reasoningTokens: reasoningTokens,
-      );
+  }) => DetectionOutcome._(
+    error: error,
+    rawContent: rawContent,
+    httpStatus: httpStatus,
+    finishReason: finishReason,
+    promptTokens: promptTokens,
+    completionTokens: completionTokens,
+    reasoningTokens: reasoningTokens,
+  );
 }

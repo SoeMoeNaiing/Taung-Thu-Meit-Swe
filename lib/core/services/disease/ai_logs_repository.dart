@@ -39,8 +39,7 @@ class AiLogsRepository {
           'createdAt': DateTime.now().toUtc().toIso8601String(),
         },
       );
-    } catch (e) {
-    }
+    } catch (e) {}
   }
 }
 

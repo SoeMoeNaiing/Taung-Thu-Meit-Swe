@@ -5,9 +5,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../i18n/l10n_ext.dart';
+import '../i18n/locale_controller.dart';
 import '../services/auth/session_provider.dart';
 import '../services/disease/disease_data_service.dart';
 import '../services/location/location_provider.dart';
+import '../services/shops/farmer_phone.dart';
 import '../services/shops/shop_order_repository.dart';
 import '../theme/app_theme.dart';
 import 'appwrite_file_image.dart';
@@ -69,6 +71,8 @@ class _ProductBuySheetState extends ConsumerState<_ProductBuySheet> {
   String? _orderId;
   int _placedTotal = 0;
   int _placedQuantity = 1;
+  String _placedPhone = '';
+  final _phoneFocus = FocusNode();
 
   Product get product => widget.product;
   int? get _maxQuantity =>
@@ -78,11 +82,15 @@ class _ProductBuySheetState extends ConsumerState<_ProductBuySheet> {
   @override
   void initState() {
     super.initState();
-    _phone.text = widget.initialPhone ?? '';
+    final saved = ref
+        .read(sharedPreferencesProvider)
+        .getString(kFarmerPhonePrefsKey);
+    _phone.text = (widget.initialPhone ?? saved ?? '').trim();
   }
 
   @override
   void dispose() {
+    _phoneFocus.dispose();
     _phone.dispose();
     super.dispose();
   }
@@ -117,6 +125,10 @@ class _ProductBuySheetState extends ConsumerState<_ProductBuySheet> {
               : 'Your farmer profile is not ready yet.',
         'invalid_quantity' =>
           my ? 'အနည်းဆုံး ၁ ခု ရွေးပါ။' : 'Choose at least 1 item.',
+        'missing_phone' || 'invalid_phone' =>
+          my
+              ? 'ဆိုင်မှ ဆက်သွယ်နိုင်ရန် မှန်ကန်သော ဖုန်းနံပါတ် ထည့်ပါ။'
+              : 'Enter a valid phone number so the shop can contact you.',
         _ =>
           my
               ? 'အော်ဒါမတင်နိုင်ပါ။ ထပ်စမ်းပါ။'
@@ -151,18 +163,16 @@ class _ProductBuySheetState extends ConsumerState<_ProductBuySheet> {
       );
       return;
     }
-    final rawPhone = _phone.text.trim();
-    if (rawPhone.isNotEmpty) {
-      final digitsOnly = rawPhone.replaceAll(RegExp(r'[\s-]'), '');
-      if (!RegExp(r'^\+?[0-9]{7,15}$').hasMatch(digitsOnly)) {
-        setState(
-          () => _error = context.tr(
-            'Enter a valid phone number or leave it blank.',
-            'မှန်ကန်သော ဖုန်းနံပါတ် ထည့်ပါ သို့မဟုတ် ကွက်လပ်ထားပါ။',
-          ),
-        );
-        return;
-      }
+    final phone = normalizeFarmerPhone(_phone.text);
+    if (phone == null) {
+      setState(
+        () => _error = context.tr(
+          'Enter a valid phone number so the shop can contact you.',
+          'ဆိုင်မှ ဆက်သွယ်နိုင်ရန် မှန်ကန်သော ဖုန်းနံပါတ် ထည့်ပါ။',
+        ),
+      );
+      _phoneFocus.requestFocus();
+      return;
     }
     setState(() {
       _busy = true;
@@ -178,9 +188,12 @@ class _ProductBuySheetState extends ConsumerState<_ProductBuySheet> {
             shop: widget.shop,
             product: product,
             location: location,
-            farmerPhone: rawPhone.isEmpty ? null : rawPhone,
+            farmerPhone: phone,
             quantity: _quantity,
           );
+      await ref
+          .read(sharedPreferencesProvider)
+          .setString(kFarmerPhonePrefsKey, phone);
       if (!mounted) return;
       setState(() {
         _busy = false;
@@ -188,6 +201,7 @@ class _ProductBuySheetState extends ConsumerState<_ProductBuySheet> {
         _orderId = placed.orderId;
         _placedQuantity = placed.quantity;
         _placedTotal = placed.totalMmk;
+        _placedPhone = phone;
       });
     } catch (error) {
       if (!mounted) return;
@@ -268,7 +282,7 @@ class _ProductBuySheetState extends ConsumerState<_ProductBuySheet> {
                     context.tr('Buy product', 'ပစ္စည်းဝယ်ရန်'),
                     style: Theme.of(context).textTheme.labelMedium?.copyWith(
                       color: colors.brandPrimary,
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                   const SizedBox(height: 2),
@@ -369,15 +383,19 @@ class _ProductBuySheetState extends ConsumerState<_ProductBuySheet> {
         const SizedBox(height: 14),
         TextField(
           controller: _phone,
+          focusNode: _phoneFocus,
           enabled: !_busy,
           keyboardType: TextInputType.phone,
+          textInputAction: TextInputAction.next,
+          autofillHints: const [AutofillHints.telephoneNumber],
           inputFormatters: [
-            FilteringTextInputFormatter.allow(RegExp(r'[0-9+\-\s]')),
+            FilteringTextInputFormatter.allow(RegExp(r'[0-9+\-\s၀-၉]')),
           ],
           decoration: InputDecoration(
-            labelText: context.tr(
-              'Phone for the shop (optional)',
-              'ဆိုင်ဆက်သွယ်ရန် ဖုန်း (မဖြည့်လည်းရ)',
+            labelText: context.tr('Phone number *', 'ဖုန်းနံပါတ် *'),
+            helperText: context.tr(
+              'Required — the shop will call this number to confirm.',
+              'မဖြစ်မနေ — ဆိုင်မှ အတည်ပြုရန် ဤနံပါတ်သို့ ဆက်သွယ်ပါမည်။',
             ),
             prefixIcon: const Icon(Icons.phone_outlined),
           ),
@@ -428,7 +446,7 @@ class _ProductBuySheetState extends ConsumerState<_ProductBuySheet> {
                     formatMmk(total),
                     style: Theme.of(context).textTheme.titleLarge?.copyWith(
                       color: colors.brandPrimary,
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ],
@@ -532,6 +550,11 @@ class _ProductBuySheetState extends ConsumerState<_ProductBuySheet> {
               ),
               const SizedBox(height: 8),
               _SuccessRow(
+                label: context.tr('Phone', 'ဖုန်းနံပါတ်'),
+                value: _placedPhone,
+              ),
+              const SizedBox(height: 8),
+              _SuccessRow(
                 label: context.tr('Total', 'စုစုပေါင်း'),
                 value: formatMmk(_placedTotal),
                 emphasize: true,
@@ -629,7 +652,7 @@ class _SuccessRow extends StatelessWidget {
             value,
             textAlign: TextAlign.right,
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              fontWeight: emphasize ? FontWeight.w700 : FontWeight.w600,
+              fontWeight: emphasize ? FontWeight.w600 : FontWeight.w600,
               color: emphasize ? colors.brandPrimary : colors.textMain,
             ),
           ),

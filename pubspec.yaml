@@ -89,6 +89,30 @@ flutter:
   # the material Icons class.
   uses-material-design: true
 
+  # Bundled offline fonts: Noto Sans Myanmar for Burmese copy and Noto Sans
+  # for Latin/English copy, with real weights instead of synthetic bold.
+  fonts:
+    - family: NotoSansMyanmar
+      fonts:
+        - asset: assets/fonts/NotoSansMyanmar-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/NotoSansMyanmar-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/NotoSansMyanmar-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/NotoSansMyanmar-Bold.ttf
+          weight: 700
+    - family: NotoSans
+      fonts:
+        - asset: assets/fonts/NotoSans-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/NotoSans-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/NotoSans-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/NotoSans-Bold.ttf
+          weight: 700
+
   assets:
     - assets/farmer.png
     - assets/voice/models.json

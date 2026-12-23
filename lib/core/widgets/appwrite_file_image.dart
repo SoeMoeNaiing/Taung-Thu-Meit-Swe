@@ -131,7 +131,11 @@ class _RemoteOrPlaceholder extends StatelessWidget {
           _Placeholder(width: width, height: height, icon: placeholderIcon),
       loadingBuilder: (context, child, progress) {
         if (progress == null) return child;
-        return _Placeholder(width: width, height: height, icon: placeholderIcon);
+        return _Placeholder(
+          width: width,
+          height: height,
+          icon: placeholderIcon,
+        );
       },
     );
   }

@@ -29,7 +29,8 @@ class CacheWeatherService implements WeatherService {
       cached = WeatherSnapshot.tryDecode(raw, isFromCache: true);
     }
 
-    final fresh = cached != null &&
+    final fresh =
+        cached != null &&
         DateTime.now().toUtc().difference(cached.fetchedAt).inMinutes <
             _cacheMinutes;
     if (fresh) return cached;

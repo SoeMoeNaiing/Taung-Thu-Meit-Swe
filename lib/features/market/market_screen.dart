@@ -70,7 +70,7 @@ class MarketBanner extends StatelessWidget {
                           : t('Farmers’ market', 'တောင်သူဈေးကွက်'),
                       style: const TextStyle(
                         color: Colors.white,
-                        fontWeight: FontWeight.bold,
+                        fontWeight: FontWeight.w600,
                         fontSize: 19,
                       ),
                     ),
@@ -459,7 +459,7 @@ class _MarketFeedViewState extends ConsumerState<_MarketFeedView> {
                             style: Theme.of(context).textTheme.labelSmall
                                 ?.copyWith(
                                   color: context.appColors.brandPrimary,
-                                  fontWeight: FontWeight.w700,
+                                  fontWeight: FontWeight.w600,
                                 ),
                           ),
                         ),
@@ -730,7 +730,7 @@ class MarketListingCard extends ConsumerWidget {
                     t('Your post', 'သင်တင်ထားသော ပို့စ်'),
                     style: TextStyle(
                       color: colors.brandPrimary,
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ],
@@ -801,7 +801,7 @@ class MarketListingCard extends ConsumerWidget {
                                   color: dry
                                       ? colors.accentHarvest
                                       : colors.accentInfo,
-                                  fontWeight: FontWeight.w700,
+                                  fontWeight: FontWeight.w600,
                                 ),
                           ),
                         ],
@@ -813,7 +813,7 @@ class MarketListingCard extends ConsumerWidget {
                 Text(
                   '${data["price_mmk"]} ကျပ် / ${unit.label}',
                   style: TextStyle(
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w600,
                     fontSize: 18,
                     color: colors.brandPrimary,
                   ),
@@ -1205,7 +1205,7 @@ class _SellScreenState extends ConsumerState<SellScreen> {
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             AspectRatio(
-                              aspectRatio: 2.6,
+                              aspectRatio: 3.0,
                               child: _photoPreview(context, t, colors),
                             ),
                             Padding(
@@ -1221,6 +1221,7 @@ class _SellScreenState extends ConsumerState<SellScreen> {
                                     onPressed: () => pick(ImageSource.camera),
                                     icon: const Icon(
                                       Icons.photo_camera_outlined,
+                                      size: 19,
                                     ),
                                     label: Text(t('Camera', 'ကင်မရာ')),
                                   ),
@@ -1228,6 +1229,7 @@ class _SellScreenState extends ConsumerState<SellScreen> {
                                     onPressed: () => pick(ImageSource.gallery),
                                     icon: const Icon(
                                       Icons.photo_library_outlined,
+                                      size: 19,
                                     ),
                                     label: Text(t('Gallery', 'ဓာတ်ပုံများ')),
                                   ),
@@ -1238,17 +1240,17 @@ class _SellScreenState extends ConsumerState<SellScreen> {
                         ),
                       ),
                       const SizedBox(height: 10),
-                      _sectionTitle(
-                        context,
-                        t('Crop details', 'သီးနှံအချက်အလက်'),
-                        Icons.grass_outlined,
-                      ),
                       Card(
                         child: Padding(
-                          padding: const EdgeInsets.all(12),
+                          padding: const EdgeInsets.fromLTRB(14, 14, 14, 16),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
+                              _sectionTitle(
+                                context,
+                                t('Crop details', 'သီးနှံအချက်အလက်'),
+                                Icons.grass_outlined,
+                              ),
                               TextField(
                                 controller: name,
                                 maxLength: 80,
@@ -1260,17 +1262,20 @@ class _SellScreenState extends ConsumerState<SellScreen> {
                                   counterText: '',
                                 ),
                               ),
-                              const SizedBox(height: 10),
+                              const SizedBox(height: 8),
                               SegmentedButton<String>(
                                 segments: [
                                   ButtonSegment(
                                     value: 'dry',
-                                    icon: const Icon(Icons.sunny),
+                                    icon: const Icon(Icons.sunny, size: 18),
                                     label: Text(t('Dry', 'အခြောက်')),
                                   ),
                                   ButtonSegment(
                                     value: 'wet',
-                                    icon: const Icon(Icons.water_drop),
+                                    icon: const Icon(
+                                      Icons.water_drop,
+                                      size: 18,
+                                    ),
                                     label: Text(t('Wet', 'အစို')),
                                   ),
                                 ],
@@ -1279,22 +1284,12 @@ class _SellScreenState extends ConsumerState<SellScreen> {
                                 onSelectionChanged: (s) =>
                                     setState(() => condition = s.firstOrNull),
                               ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      _sectionTitle(
-                        context,
-                        t('Price and stock', 'ဈေးနှုန်းနှင့် လက်ကျန်'),
-                        Icons.sell_outlined,
-                      ),
-                      Card(
-                        child: Padding(
-                          padding: const EdgeInsets.all(12),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
+                              const SizedBox(height: 16),
+                              _sectionTitle(
+                                context,
+                                t('Price and stock', 'ဈေးနှုန်းနှင့် လက်ကျန်'),
+                                Icons.sell_outlined,
+                              ),
                               TextField(
                                 controller: rate,
                                 keyboardType: TextInputType.number,
@@ -1307,7 +1302,7 @@ class _SellScreenState extends ConsumerState<SellScreen> {
                                   suffixText: '/ ၁ ${priceUnit.label}',
                                 ),
                               ),
-                              const SizedBox(height: 8),
+                              const SizedBox(height: 6),
                               Align(
                                 alignment: Alignment.centerLeft,
                                 child: units(priceUnit, (u) => priceUnit = u),
@@ -1328,64 +1323,59 @@ class _SellScreenState extends ConsumerState<SellScreen> {
                                   suffixText: stockUnit.label,
                                 ),
                               ),
-                              const SizedBox(height: 8),
+                              const SizedBox(height: 6),
                               Align(
                                 alignment: Alignment.centerLeft,
                                 child: units(stockUnit, (u) => stockUnit = u),
                               ),
-                              const SizedBox(height: 8),
-                              Card(
-                                margin: EdgeInsets.zero,
-                                color: colors.accentHarvestTint.withValues(
-                                  alpha: 0.65,
+                              const SizedBox(height: 10),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 10,
                                 ),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(14),
-                                  side: BorderSide(
-                                    color: colors.accentHarvest.withValues(
-                                      alpha: 0.25,
+                                decoration: BoxDecoration(
+                                  color: colors.accentHarvestTint.withValues(
+                                    alpha: 0.65,
+                                  ),
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: Column(
+                                  children: [
+                                    Text(
+                                      quantity == null
+                                          ? '၁ တင်း = ၁၅ ပိဿာ'
+                                          : weights(quantity),
+                                      textAlign: TextAlign.center,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodySmall
+                                          ?.copyWith(color: colors.textMain),
                                     ),
-                                  ),
-                                ),
-                                child: Padding(
-                                  padding: const EdgeInsets.all(12),
-                                  child: Column(
-                                    children: [
+                                    if (quantity != null && mmk != null) ...[
+                                      const SizedBox(height: 2),
                                       Text(
-                                        quantity == null
-                                            ? '၁ တင်း = ၁၅ ပိဿာ'
-                                            : weights(quantity),
-                                        textAlign: TextAlign.center,
+                                        '${t("Estimated total", "ခန့်မှန်း စုစုပေါင်း")}  ${(quantity * mmk / priceUnit.weight).round()} ကျပ်',
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .titleSmall
+                                            ?.copyWith(
+                                              color: colors.brandPrimary,
+                                            ),
                                       ),
-                                      if (quantity != null && mmk != null) ...[
-                                        const SizedBox(height: 2),
-                                        Text(
-                                          '${t("Estimated total", "ခန့်မှန်း စုစုပေါင်း")}  ${(quantity * mmk / priceUnit.weight).round()} ကျပ်',
-                                          style: Theme.of(context)
-                                              .textTheme
-                                              .titleMedium,
-                                        ),
-                                      ],
                                     ],
-                                  ),
+                                  ],
                                 ),
                               ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      _sectionTitle(
-                        context,
-                        t('Seller and pickup', 'ရောင်းသူနှင့် လာယူရမည့်နေရာ'),
-                        Icons.person_outline,
-                      ),
-                      Card(
-                        child: Padding(
-                          padding: const EdgeInsets.all(12),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
+                              const SizedBox(height: 16),
+                              _sectionTitle(
+                                context,
+                                t(
+                                  'Seller and pickup',
+                                  'ရောင်းသူနှင့် လာယူရမည့်နေရာ',
+                                ),
+                                Icons.person_outline,
+                              ),
                               TextField(
                                 controller: seller,
                                 maxLength: 80,
@@ -1413,10 +1403,10 @@ class _SellScreenState extends ConsumerState<SellScreen> {
                                   ),
                                 ),
                               ),
-                              const SizedBox(height: 8),
+                              const SizedBox(height: 10),
                               Material(
                                 color: colors.brandTint.withValues(alpha: 0.55),
-                                borderRadius: BorderRadius.circular(14),
+                                borderRadius: BorderRadius.circular(12),
                                 clipBehavior: Clip.antiAlias,
                                 child: Padding(
                                   padding: const EdgeInsets.all(10),
@@ -1424,14 +1414,30 @@ class _SellScreenState extends ConsumerState<SellScreen> {
                                     crossAxisAlignment:
                                         CrossAxisAlignment.start,
                                     children: [
-                                      Text(
-                                        t(
-                                          'Saved farm location',
-                                          'သိမ်းထားသော လယ်ယာတည်နေရာ',
-                                        ),
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .titleSmall,
+                                      Row(
+                                        children: [
+                                          Icon(
+                                            Icons.location_on_outlined,
+                                            size: 17,
+                                            color: colors.brandPrimary,
+                                          ),
+                                          const SizedBox(width: 6),
+                                          Expanded(
+                                            child: Text(
+                                              place ??
+                                                  t(
+                                                    'No location saved',
+                                                    'တည်နေရာ မသိမ်းရသေးပါ',
+                                                  ),
+                                              style: Theme.of(context)
+                                                  .textTheme
+                                                  .bodyMedium
+                                                  ?.copyWith(
+                                                    color: colors.textMain,
+                                                  ),
+                                            ),
+                                          ),
+                                        ],
                                       ),
                                       if (editing &&
                                           context.marketLocation(
@@ -1452,47 +1458,40 @@ class _SellScreenState extends ConsumerState<SellScreen> {
                                             () => useLatestLocation = v,
                                           ),
                                         ),
-                                      _Detail(
-                                        icon: Icons.location_on_outlined,
-                                        text:
-                                            place ??
-                                            t(
-                                              'No location saved',
-                                              'တည်နေရာ မသိမ်းရသေးပါ',
-                                            ),
-                                      ),
                                     ],
                                   ),
                                 ),
+                              ),
+                              const SizedBox(height: 10),
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Icon(
+                                    Icons.info_outline,
+                                    size: 16,
+                                    color: colors.textMuted,
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Expanded(
+                                    child: Text(
+                                      t(
+                                        'Everyone in the market can see your name, phone number, photo and the location shown above.',
+                                        'ဈေးကွက်အသုံးပြုသူအားလုံး သင့်အမည်၊ ဖုန်းနံပါတ်၊ ဓာတ်ပုံနှင့် အထက်ပါ တည်နေရာကို မြင်နိုင်ပါသည်။',
+                                      ),
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodySmall
+                                          ?.copyWith(color: colors.textMuted),
+                                    ),
+                                  ),
+                                ],
                               ),
                             ],
                           ),
                         ),
                       ),
-                      const SizedBox(height: 8),
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Icon(
-                            Icons.info_outline,
-                            size: 16,
-                            color: colors.textMuted,
-                          ),
-                          const SizedBox(width: 6),
-                          Expanded(
-                            child: Text(
-                              t(
-                                'Everyone in the market can see your name, phone number, photo and the location shown above.',
-                                'ဈေးကွက်အသုံးပြုသူအားလုံး သင့်အမည်၊ ဖုန်းနံပါတ်၊ ဓာတ်ပုံနှင့် အထက်ပါ တည်နေရာကို မြင်နိုင်ပါသည်။',
-                              ),
-                              style: Theme.of(context).textTheme.bodySmall
-                                  ?.copyWith(color: colors.textMuted),
-                            ),
-                          ),
-                        ],
-                      ),
                       if (error != null) ...[
-                        const SizedBox(height: 8),
+                        const SizedBox(height: 10),
                         Container(
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(

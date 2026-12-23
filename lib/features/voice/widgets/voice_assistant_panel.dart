@@ -83,7 +83,7 @@ class VoiceAssistantPanel extends StatelessWidget {
                 Text(
                   isBurmese ? 'AI အသံအကူအညီ' : 'AI Voice Assistant',
                   style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ],

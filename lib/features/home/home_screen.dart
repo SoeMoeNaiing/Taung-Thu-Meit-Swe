@@ -5,17 +5,21 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:taung_thu_meit_swe/l10n/app_localizations.dart';
 
+import '../../core/i18n/l10n_ext.dart';
 import '../../core/i18n/locale_controller.dart';
 import '../../core/services/auth/session_provider.dart';
 import '../../core/services/location/device_location_service.dart';
+import '../../core/services/location/location_resolver.dart';
 import '../../core/services/location/location_provider.dart';
 import '../../core/services/location/myanmar_locations.dart';
 import '../../core/services/recovery/recovery_code_provider.dart';
 import '../../core/services/sync/sync_provider.dart';
+import '../../core/services/weather/weather_advice_service.dart';
 import '../../core/services/weather/weather_provider.dart';
 import '../../core/theme/app_theme.dart';
 import '../market/market_screen.dart';
 import '../shops/shops_tab.dart';
+import '../shops/widgets/nearby_shops_strip.dart';
 import '../observations/observations_controller.dart';
 import '../observations/observations_screen.dart';
 import '../voice/voice_assistant_controller.dart';
@@ -62,9 +66,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
     if (!mounted) return;
     if (coords != null) {
+      final place = await ref
+          .read(locationResolverProvider)
+          .resolve(coords.lat, coords.lng);
+      if (!mounted) return;
       await ref
           .read(farmLocationControllerProvider.notifier)
-          .useGpsCoordinates(lat: coords.lat, lng: coords.lng);
+          .useGpsCoordinates(lat: coords.lat, lng: coords.lng, place: place);
       if (!mounted) return;
       setState(() {
         _gpsLoading = false;
@@ -107,29 +115,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     return l10n.weatherClear;
   }
 
-  String _weatherAdvisory(AppLocalizations l10n, int code) {
-    if (code >= 95) return l10n.weatherAdviceStorm;
-    if (code >= 51) return l10n.weatherAdviceRain;
-    if (code >= 2) return l10n.weatherAdviceCloudy;
-    return l10n.weatherAdviceClear;
-  }
-
   IconData _weatherIcon(int code) {
     if (code >= 95) return Icons.thunderstorm_outlined;
     if (code >= 51) return Icons.water_drop_outlined;
     if (code >= 2) return Icons.cloud_outlined;
     return Icons.wb_sunny_outlined;
-  }
-
-  String _activeLocationLabel(FarmLocation loc, bool isMyanmar) {
-    if (loc.isGps) {
-      return 'GPS (${loc.lat.toStringAsFixed(2)}, ${loc.lng.toStringAsFixed(2)})';
-    }
-    final region = regionById(loc.regionId);
-    final town = townById(region, loc.townId);
-    final regionName = isMyanmar ? region.nameMy : region.nameEn;
-    final townName = isMyanmar ? town.nameMy : town.nameEn;
-    return '$townName • $regionName';
   }
 
   Future<void> _handleRestore(AppLocalizations l10n) async {
@@ -206,43 +196,32 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 l10n.appTitle,
                 overflow: TextOverflow.ellipsis,
                 style: Theme.of(context).textTheme.titleMedium
-                    ?.copyWith(fontWeight: FontWeight.w700),
+                    ?.copyWith(fontWeight: FontWeight.w600),
               ),
             ),
           ],
         ),
         actions: [
           if (!isLockedToOnboarding &&
-              MediaQuery.sizeOf(context).width >= 400) ...[
+              pendingCount > 0 &&
+              MediaQuery.sizeOf(context).width >= 380) ...[
             Container(
               margin: const EdgeInsets.symmetric(vertical: 10),
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               decoration: BoxDecoration(
-                color: pendingCount == 0
-                    ? colors.brandTint
-                    : colors.accentHarvestTint,
+                color: colors.accentHarvestTint,
                 borderRadius: BorderRadius.circular(20),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(
-                    pendingCount == 0 ? Icons.cloud_done : Icons.cloud_off,
-                    size: 14,
-                    color: pendingCount == 0
-                        ? colors.brandPrimary
-                        : colors.accentHarvest,
-                  ),
+                  Icon(Icons.cloud_off, size: 14, color: colors.accentHarvest),
                   const SizedBox(width: 4),
                   Text(
-                    pendingCount == 0
-                        ? l10n.syncStatusSynced
-                        : l10n.syncStatusPending(pendingCount),
+                    l10n.syncStatusPending(pendingCount),
                     style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      color: pendingCount == 0
-                          ? colors.brandPrimary
-                          : colors.accentHarvest,
-                      fontWeight: FontWeight.w700,
+                      color: colors.accentHarvest,
+                      fontWeight: FontWeight.w500,
                     ),
                   ),
                 ],
@@ -266,7 +245,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               child: Text(
                 isMyanmar ? 'ဘာသာစကားပြောင်းရန်' : 'Switch language',
                 style: TextStyle(
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w600,
                   fontSize: 12.5,
                   color: colors.brandPrimary,
                 ),
@@ -523,7 +502,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         l10n.useGpsButton,
                         style: const TextStyle(
                           fontSize: 16,
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                     ),
@@ -550,12 +529,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   DropdownButtonFormField<String>(
                     key: const Key('region_dropdown'),
                     initialValue: currentRegion.id,
+                    isExpanded: true,
                     decoration: InputDecoration(labelText: l10n.regionLabel),
                     items: kMyanmarRegions
                         .map(
                           (r) => DropdownMenuItem<String>(
                             value: r.id,
-                            child: Text(isMyanmar ? r.nameMy : r.nameEn),
+                            child: Text(
+                              isMyanmar ? r.nameMy : r.nameEn,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
                         )
                         .toList(),
@@ -572,12 +556,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   DropdownButtonFormField<String>(
                     key: const Key('town_dropdown'),
                     initialValue: currentTown.id,
+                    isExpanded: true,
                     decoration: InputDecoration(labelText: l10n.townLabel),
                     items: currentRegion.towns
                         .map(
                           (t) => DropdownMenuItem<String>(
                             value: t.id,
-                            child: Text(isMyanmar ? t.nameMy : t.nameEn),
+                            child: Text(
+                              isMyanmar ? t.nameMy : t.nameEn,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
                         )
                         .toList(),
@@ -604,7 +593,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         l10n.saveLocationButton,
                         style: const TextStyle(
                           fontSize: 16,
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                     ),
@@ -626,46 +615,50 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     FarmLocationState locationState,
   ) {
     final weatherAsync = ref.watch(currentWeatherProvider);
+    final placeLabel = farmLocationLabel(
+      locationState.location,
+      isMyanmar: isMyanmar,
+    );
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
       children: [
-        MarketBanner(onTap: () => setState(() => _selectedIndex = 2)),
-        const SizedBox(height: 14),
         Card(
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Row(
                   children: [
                     Icon(
                       Icons.location_on,
-                      size: 16,
+                      size: 18,
                       color: colors.brandPrimary,
                     ),
                     const SizedBox(width: 4),
                     Expanded(
                       child: Text(
-                        _activeLocationLabel(locationState.location, isMyanmar),
+                        placeLabel,
                         key: const Key('active_location_label'),
-                        style: Theme.of(context).textTheme.labelMedium
-                            ?.copyWith(
-                              color: colors.brandPrimary,
-                              fontWeight: FontWeight.w700,
-                            ),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                          color: colors.brandPrimary,
+                          fontWeight: FontWeight.w500,
+                        ),
                       ),
                     ),
                     InkWell(
                       key: const Key('weather_change_location_link'),
+                      borderRadius: BorderRadius.circular(8),
                       onTap: () => ref
                           .read(farmLocationControllerProvider.notifier)
                           .reopenSetup(),
                       child: Padding(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 6,
-                          vertical: 2,
+                          vertical: 4,
                         ),
                         child: Text(
                           l10n.changeLocationButton,
@@ -678,84 +671,217 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 ),
                 const SizedBox(height: 10),
                 weatherAsync.when(
-                  data: (snap) => Row(
-                    children: [
-                      _iconBadge(
-                        icon: _weatherIcon(snap.weatherCode),
-                        foreground: colors.accentInfo,
-                        background: colors.accentInfoTint,
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                  data: (snap) {
+                    final tips = weatherTipsFor(snap);
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
                           children: [
-                            Text(
-                              '${snap.temperatureCelsius.toStringAsFixed(1)} °C',
-                              style: Theme.of(context).textTheme.titleLarge
-                                  ?.copyWith(color: colors.accentInfo),
+                            _iconBadge(
+                              icon: _weatherIcon(snap.weatherCode),
+                              foreground: colors.accentInfo,
+                              background: colors.accentInfoTint,
                             ),
-                            Text(
-                              _weatherLabel(l10n, snap.weatherCode),
-                              style: Theme.of(context).textTheme.bodySmall
-                                  ?.copyWith(color: colors.textMuted),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    '${snap.temperatureCelsius.toStringAsFixed(1)} °C',
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .titleLarge
+                                        ?.copyWith(color: colors.accentInfo),
+                                  ),
+                                  Text(
+                                    _weatherLabel(l10n, snap.weatherCode),
+                                    style: Theme.of(context).textTheme.bodySmall
+                                        ?.copyWith(color: colors.textMuted),
+                                  ),
+                                ],
+                              ),
                             ),
+                            if (snap.isFromCache)
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: colors.accentHarvestTint,
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Text(
+                                  l10n.weatherCachedBadge,
+                                  style: Theme.of(context).textTheme.labelSmall
+                                      ?.copyWith(color: colors.accentHarvest),
+                                ),
+                              ),
                           ],
                         ),
+                        if (tips.isNotEmpty) ...[
+                          const SizedBox(height: 10),
+                          for (var i = 0; i < tips.length; i++) ...[
+                            if (i > 0) const SizedBox(height: 6),
+                            _WeatherTipRow(
+                              icon: _tipIcon(tips[i].tone),
+                              color: _tipColor(context, tips[i].tone),
+                              text: isMyanmar ? tips[i].my : tips[i].en,
+                            ),
+                          ],
+                        ],
+                      ],
+                    );
+                  },
+                  loading: () => const SizedBox(
+                    height: 44,
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: SizedBox(
+                        width: 120,
+                        child: LinearProgressIndicator(minHeight: 3),
                       ),
-                      if (snap.isFromCache)
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: colors.accentHarvestTint,
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Text(
-                            l10n.weatherCachedBadge,
-                            style: Theme.of(context).textTheme.labelSmall
-                                ?.copyWith(
-                                  color: colors.accentHarvest,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                          ),
-                        ),
-                    ],
+                    ),
                   ),
-                  loading: () => const LinearProgressIndicator(),
                   error: (_, _) => Text(
                     l10n.weatherUnavailable,
-                    style: TextStyle(color: colors.textMuted),
+                    style: Theme.of(context).textTheme.bodySmall
+                        ?.copyWith(color: colors.textMuted),
                   ),
                 ),
-                if (weatherAsync.hasValue) ...[
-                  const SizedBox(height: 12),
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: colors.bgPage,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Text(
-                      _weatherAdvisory(l10n, weatherAsync.value!.weatherCode),
-                      style: Theme.of(context).textTheme.bodyMedium,
-                    ),
-                  ),
-                ],
+                const SizedBox(height: 12),
+                const Divider(height: 1),
+                const SizedBox(height: 12),
+                NearbyShopsStrip(
+                  onShopTap: (_) => setState(() => _selectedIndex = 1),
+                ),
+                const SizedBox(height: 12),
+                const Divider(height: 1),
+                const SizedBox(height: 12),
+                _buildQuickActions(context, colors),
               ],
             ),
           ),
         ),
         const SizedBox(height: 14),
+        _buildVoiceCard(context, l10n, colors, isMyanmar),
+      ],
+    );
+  }
 
-        // 2. Hero 1: AI Voice Talker (#166534 Deep Paddy Green)
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
+  IconData _tipIcon(WeatherTipTone tone) {
+    return switch (tone) {
+      WeatherTipTone.storm => Icons.thunderstorm_outlined,
+      WeatherTipTone.rain => Icons.umbrella_outlined,
+      WeatherTipTone.heat || WeatherTipTone.clear => Icons.wb_sunny_outlined,
+      WeatherTipTone.cloudy => Icons.cloud_outlined,
+      WeatherTipTone.watch => Icons.visibility_outlined,
+    };
+  }
+
+  Color _tipColor(BuildContext context, WeatherTipTone tone) {
+    final colors = context.appColors;
+    return switch (tone) {
+      WeatherTipTone.storm => Theme.of(context).colorScheme.error,
+      WeatherTipTone.rain ||
+      WeatherTipTone.cloudy ||
+      WeatherTipTone.watch => colors.accentInfo,
+      WeatherTipTone.heat => colors.accentHarvest,
+      WeatherTipTone.clear => colors.brandPrimary,
+    };
+  }
+
+  Widget _buildQuickActions(BuildContext context, AppColors colors) {
+    final actions = [
+      _QuickAction(
+        actionKey: const Key('disease_scan_button'),
+        icon: Icons.camera_alt_outlined,
+        label: context.tr('Scan crop', 'သီးနှံစစ်ဆေးရန်'),
+        foreground: colors.accentInfo,
+        background: colors.accentInfoTint,
+        onTap: () => context.pushNamed('disease'),
+      ),
+      _QuickAction(
+        actionKey: const Key('quick_buy_inputs_button'),
+        icon: Icons.shopping_basket_outlined,
+        label: context.tr('Buy inputs', 'အသုံးအဆောင်ဝယ်ရန်'),
+        foreground: colors.brandPrimary,
+        background: colors.brandTint,
+        onTap: () => setState(() => _selectedIndex = 1),
+      ),
+      _QuickAction(
+        actionKey: const Key('quick_sell_produce_button'),
+        icon: Icons.sell_outlined,
+        label: context.tr('Sell produce', 'သီးနှံရောင်းရန်'),
+        foreground: colors.accentHarvest,
+        background: colors.accentHarvestTint,
+        onTap: () => setState(() => _selectedIndex = 2),
+      ),
+      _QuickAction(
+        actionKey: const Key('quick_records_button'),
+        icon: Icons.inventory_2_outlined,
+        label: context.tr('Records', 'မှတ်တမ်းများ'),
+        foreground: colors.brandPrimary,
+        background: colors.brandTint,
+        onTap: () => setState(() => _selectedIndex = 3),
+      ),
+    ];
+
+    return Column(
+      children: [
+        Row(
+          children: [
+            Expanded(child: actions[0]),
+            const SizedBox(width: 8),
+            Expanded(child: actions[1]),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(child: actions[2]),
+            const SizedBox(width: 8),
+            Expanded(child: actions[3]),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildVoiceCard(
+    BuildContext context,
+    AppLocalizations l10n,
+    AppColors colors,
+    bool isMyanmar,
+  ) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Consumer(
+          builder: (context, ref, _) {
+            final voiceState = ref.watch(voiceAssistantControllerProvider);
+            final isInitializing =
+                voiceState.phase == VoiceAssistantPhase.initializing;
+            final isListening =
+                voiceState.phase == VoiceAssistantPhase.listening;
+            final isThinking = voiceState.phase == VoiceAssistantPhase.thinking;
+            final isSpeaking = voiceState.phase == VoiceAssistantPhase.speaking;
+            final isBusy =
+                isInitializing || isListening || isThinking || isSpeaking;
+            final turn = voiceState.currentTurn;
+            final statusText = isInitializing
+                ? (isMyanmar
+                      ? 'အသံအကူအညီ ပြင်ဆင်နေသည်…'
+                      : 'Preparing voice assistant…')
+                : isListening
+                ? l10n.voiceListeningLabel
+                : isSpeaking
+                ? l10n.voiceSpeakingLabel
+                : l10n.voicePromptHint;
+
+            return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Row(
@@ -774,304 +900,165 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             l10n.voiceTitle,
                             style: Theme.of(context).textTheme.titleMedium,
                           ),
-                          Consumer(
-                            builder: (context, ref, _) {
-                              final voiceState = ref.watch(
-                                voiceAssistantControllerProvider,
-                              );
-                              final isListening =
-                                  voiceState.phase ==
-                                  VoiceAssistantPhase.listening;
-                              return Text(
-                                isListening
-                                    ? l10n.voiceListeningLabel
-                                    : l10n.voicePromptHint,
-                                style: Theme.of(context).textTheme.bodySmall
-                                    ?.copyWith(color: colors.textMuted),
-                              );
-                            },
+                          Text(
+                            statusText,
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(color: colors.textMuted),
                           ),
                         ],
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 14),
-                Consumer(
-                  builder: (context, ref, _) {
-                    final voiceState = ref.watch(
-                      voiceAssistantControllerProvider,
-                    );
-                    final isInitializing =
-                        voiceState.phase == VoiceAssistantPhase.initializing;
-                    final isListening =
-                        voiceState.phase == VoiceAssistantPhase.listening;
-                    final isThinking =
-                        voiceState.phase == VoiceAssistantPhase.thinking;
-                    final isSpeaking =
-                        voiceState.phase == VoiceAssistantPhase.speaking;
-                    final isBusy =
-                        isInitializing ||
-                        isListening ||
-                        isThinking ||
-                        isSpeaking;
-                    final turn = voiceState.currentTurn;
-
-                    return Column(
-                      children: [
-                        if (isInitializing) ...[
-                          Container(
-                            padding: const EdgeInsets.all(16),
-                            decoration: BoxDecoration(
-                              color: colors.brandTint,
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(
-                                color: colors.brandPrimary.withValues(
-                                  alpha: 0.3,
-                                ),
-                              ),
-                            ),
-                            child: Column(
-                              children: [
-                                Row(
-                                  children: [
-                                    SizedBox(
-                                      width: 20,
-                                      height: 20,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                        color: colors.brandPrimary,
-                                      ),
-                                    ),
-                                    const SizedBox(width: 12),
-                                    Expanded(
-                                      child: Text(
-                                        voiceState.isDownloading
-                                            ? (isMyanmar
-                                                  ? 'ပထမအကြိမ် မော်ဒယ်ဒေါင်းလုဒ်လုပ်နေပါသည်။ ကွန်ရက်အမြန်နှုန်းပေါ်မူတည်၍ အချိန်ကြာနိုင်ပါသည်။'
-                                                  : 'First setup is downloading AI models. This may take a while depending on your network speed.')
-                                            : voiceState.initProgress < 0.3
-                                            ? l10n.voiceInitAsr
-                                            : voiceState.initProgress < 0.6
-                                            ? l10n.voiceInitLlm
-                                            : l10n.voiceInitTts,
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .bodyMedium
-                                            ?.copyWith(
-                                              color: colors.brandPrimary,
-                                              fontWeight: FontWeight.w600,
-                                            ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 8),
-                                LinearProgressIndicator(
-                                  value: voiceState.isDownloading
-                                      ? (voiceState.downloadTotalBytes > 0
-                                            ? (voiceState.downloadedBytes /
-                                                      voiceState
-                                                          .downloadTotalBytes)
-                                                  .clamp(0.0, 1.0)
-                                            : null)
-                                      : voiceState.initProgress,
-                                  backgroundColor: colors.brandPrimary
-                                      .withValues(alpha: 0.1),
-                                  valueColor: AlwaysStoppedAnimation(
-                                    colors.brandPrimary,
-                                  ),
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  voiceState.isDownloading
-                                      ? '${voiceState.downloadModel}: ${(voiceState.downloadedBytes / 1048576).toStringAsFixed(1)} MB'
-                                            '${voiceState.downloadTotalBytes > 0 ? ' / ${(voiceState.downloadTotalBytes / 1048576).toStringAsFixed(1)} MB (${(voiceState.downloadedBytes * 100 / voiceState.downloadTotalBytes).toStringAsFixed(1)}%)' : ' downloaded'}'
-                                      : '${(voiceState.initProgress * 100).round()}%',
-                                  style: Theme.of(context).textTheme.labelSmall
-                                      ?.copyWith(color: colors.textMuted),
-                                ),
-                              ],
-                            ),
+                if (isInitializing) ...[
+                  const SizedBox(height: 12),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(4),
+                    child: LinearProgressIndicator(
+                      minHeight: 4,
+                      value: voiceState.isDownloading
+                          ? (voiceState.downloadTotalBytes > 0
+                                ? (voiceState.downloadedBytes /
+                                          voiceState.downloadTotalBytes)
+                                      .clamp(0.0, 1.0)
+                                : null)
+                          : (voiceState.initProgress > 0
+                                ? voiceState.initProgress.clamp(0.0, 1.0)
+                                : null),
+                      backgroundColor: colors.brandTint,
+                      color: colors.brandPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    voiceState.isDownloading
+                        ? (isMyanmar
+                              ? 'ပထမအကြိမ် ပြင်ဆင်မှုမှာ ခဏကြာနိုင်ပါသည်။ အင်တာနက်ကို ဖွင့်ထားပါ။'
+                              : 'First-time setup may take a few minutes. Keep your connection on.')
+                        : voiceState.initProgress < 0.3
+                        ? l10n.voiceInitAsr
+                        : voiceState.initProgress < 0.6
+                        ? l10n.voiceInitLlm
+                        : l10n.voiceInitTts,
+                    style: Theme.of(context).textTheme.bodySmall
+                        ?.copyWith(color: colors.textMuted),
+                  ),
+                ],
+                const SizedBox(height: 12),
+                SizedBox(
+                  height: 58,
+                  child: FilledButton.icon(
+                    key: const Key('voice_talker_button'),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: isInitializing
+                          ? colors.brandPrimary.withValues(alpha: 0.5)
+                          : isListening
+                          ? colors.accentHarvest
+                          : isSpeaking
+                          ? Colors.teal
+                          : colors.brandPrimary,
+                    ),
+                    onPressed: isBusy && !isListening && !isSpeaking
+                        ? null
+                        : () => ref
+                              .read(voiceAssistantControllerProvider.notifier)
+                              .onMicButtonPressed(),
+                    icon: isThinking
+                        ? const ThinkingPath()
+                        : Icon(
+                            isInitializing
+                                ? Icons.hourglass_empty
+                                : isListening
+                                ? Icons.stop_circle
+                                : isSpeaking
+                                ? Icons.graphic_eq
+                                : Icons.mic,
+                            size: 24,
                           ),
-                          const SizedBox(height: 14),
-                        ],
-                        SizedBox(
-                          height: 62,
-                          child: FilledButton.icon(
-                            key: const Key('voice_talker_button'),
-                            style: FilledButton.styleFrom(
-                              backgroundColor: isInitializing
-                                  ? colors.brandPrimary.withValues(alpha: 0.5)
-                                  : isListening
-                                  ? colors.accentHarvest
-                                  : isSpeaking
-                                  ? Colors.teal
-                                  : colors.brandPrimary,
-                            ),
-                            onPressed: isBusy && !isListening && !isSpeaking
-                                ? null
+                    label: Text(
+                      isInitializing
+                          ? l10n.voiceInitializing
+                          : isListening
+                          ? l10n.voiceListeningLabel
+                          : isSpeaking
+                          ? l10n.voiceSpeakingLabel
+                          : l10n.voiceTitle,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ),
+                if (turn != null && turn.answer.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: colors.bgPage,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: colors.borderSubtle),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (turn.question.isNotEmpty)
+                          Text(
+                            turn.question,
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(color: colors.textMuted),
+                          ),
+                        if (turn.question.isNotEmpty) const SizedBox(height: 4),
+                        Text(
+                          turn.answer,
+                          style: Theme.of(context).textTheme.bodyMedium,
+                        ),
+                        const SizedBox(height: 8),
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: FilledButton.tonalIcon(
+                            onPressed: isSpeaking
+                                ? () => ref
+                                      .read(
+                                        voiceAssistantControllerProvider
+                                            .notifier,
+                                      )
+                                      .stopSpeaking()
                                 : () => ref
                                       .read(
                                         voiceAssistantControllerProvider
                                             .notifier,
                                       )
-                                      .onMicButtonPressed(),
-                            icon: isThinking
-                                ? const ThinkingPath()
-                                : Icon(
-                                    isInitializing
-                                        ? Icons.hourglass_empty
-                                        : isListening
-                                        ? Icons.stop_circle
-                                        : isSpeaking
-                                        ? Icons.graphic_eq
-                                        : Icons.mic,
-                                    size: 24,
-                                  ),
+                                      .speakCurrentAnswer(),
+                            icon: Icon(
+                              isSpeaking
+                                  ? Icons.stop_circle_outlined
+                                  : Icons.volume_up_rounded,
+                            ),
                             label: Text(
-                              isInitializing
-                                  ? l10n.voiceInitializing
-                                  : isListening
-                                  ? l10n.voiceListeningLabel
-                                  : isSpeaking
-                                  ? l10n.voiceSpeakingLabel
-                                  : l10n.voiceTitle,
-                              style: const TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w700,
-                              ),
+                              isSpeaking
+                                  ? l10n.voiceStopLabel
+                                  : l10n.voiceSpeakReplyLabel,
                             ),
                           ),
                         ),
-                        if (turn != null && turn.answer.isNotEmpty) ...[
-                          const SizedBox(height: 14),
-                          Container(
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              color: colors.bgPage,
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(color: colors.borderSubtle),
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                if (turn.question.isNotEmpty)
-                                  Text(
-                                    turn.question,
-                                    style: Theme.of(context).textTheme.bodySmall
-                                        ?.copyWith(
-                                          color: colors.textMuted,
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                  ),
-                                const SizedBox(height: 6),
-                                Text(
-                                  turn.answer,
-                                  style: Theme.of(context).textTheme.bodyMedium,
-                                ),
-                                const SizedBox(height: 10),
-                                Align(
-                                  alignment: Alignment.centerRight,
-                                  child: FilledButton.tonalIcon(
-                                    onPressed: isSpeaking
-                                        ? () => ref
-                                              .read(
-                                                voiceAssistantControllerProvider
-                                                    .notifier,
-                                              )
-                                              .stopSpeaking()
-                                        : () => ref
-                                              .read(
-                                                voiceAssistantControllerProvider
-                                                    .notifier,
-                                              )
-                                              .speakCurrentAnswer(),
-                                    icon: Icon(
-                                      isSpeaking
-                                          ? Icons.stop_circle_outlined
-                                          : Icons.volume_up_rounded,
-                                    ),
-                                    label: Text(
-                                      isSpeaking
-                                          ? l10n.voiceStopLabel
-                                          : l10n.voiceSpeakReplyLabel,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                        if (voiceState.errorText != null) ...[
-                          const SizedBox(height: 10),
-                          Text(
-                            voiceState.errorText!,
-                            style: Theme.of(context).textTheme.bodySmall
-                                ?.copyWith(color: colors.accentHarvest),
-                          ),
-                        ],
                       ],
-                    );
-                  },
-                ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 14),
-
-        // 3. Hero 2: AI Disease Scan + Medication & Shop Ordering
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    _iconBadge(
-                      icon: Icons.biotech_outlined,
-                      foreground: colors.accentInfo,
-                      background: colors.accentInfoTint,
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        l10n.diseaseTitle,
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                SizedBox(
-                  height: 58,
-                  child: OutlinedButton.icon(
-                    key: const Key('disease_scan_button'),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: colors.accentInfo,
-                      backgroundColor: colors.accentInfoTint.withValues(
-                        alpha: 0.35,
-                      ),
-                      side: BorderSide(color: colors.accentInfo, width: 1.5),
-                    ),
-                    onPressed: () => context.pushNamed('disease'),
-                    icon: const Icon(Icons.camera_alt_outlined, size: 22),
-                    label: Text(
-                      l10n.diseaseScanButton,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                      ),
                     ),
                   ),
-                ),
+                ],
+                if (voiceState.errorText != null) ...[
+                  const SizedBox(height: 10),
+                  Text(
+                    voiceState.errorText!,
+                    style: Theme.of(context).textTheme.bodySmall
+                        ?.copyWith(color: colors.accentHarvest),
+                  ),
+                ],
               ],
-            ),
-          ),
+            );
+          },
         ),
-      ],
+      ),
     );
   }
 
@@ -1137,7 +1124,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                             .titleLarge
                                             ?.copyWith(
                                               color: colors.brandPrimary,
-                                              fontWeight: FontWeight.w700,
+                                              fontWeight: FontWeight.w600,
                                               letterSpacing: 3,
                                             ),
                                       ),
@@ -1299,6 +1286,103 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         ),
       ],
       body: const ObservationsScreen(showAppBar: false),
+    );
+  }
+}
+
+class _WeatherTipRow extends StatelessWidget {
+  const _WeatherTipRow({
+    required this.icon,
+    required this.color,
+    required this.text,
+  });
+
+  final IconData icon;
+  final Color color;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: colors.bgPage,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 1),
+            child: Icon(icon, size: 16, color: color),
+          ),
+          const SizedBox(width: 7),
+          Expanded(
+            child: Text(
+              text,
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: colors.textMain, height: 1.35),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _QuickAction extends StatelessWidget {
+  const _QuickAction({
+    required this.actionKey,
+    required this.icon,
+    required this.label,
+    required this.foreground,
+    required this.background,
+    required this.onTap,
+  });
+
+  final Key actionKey;
+  final IconData icon;
+  final String label;
+  final Color foreground;
+  final Color background;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: background,
+      borderRadius: BorderRadius.circular(14),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        key: actionKey,
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 52),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            child: Row(
+              children: [
+                Icon(icon, size: 20, color: foreground),
+                const SizedBox(width: 7),
+                Expanded(
+                  child: Text(
+                    label,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                      color: foreground,
+                      fontWeight: FontWeight.w500,
+                      fontSize: 12.5,
+                      height: 1.25,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

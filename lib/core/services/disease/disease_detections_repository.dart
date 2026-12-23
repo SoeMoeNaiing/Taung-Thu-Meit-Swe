@@ -43,5 +43,5 @@ class DiseaseDetectionsRepository {
 
 final diseaseDetectionsRepositoryProvider =
     Provider<DiseaseDetectionsRepository>((ref) {
-  return DiseaseDetectionsRepository(ref.watch(appwriteTablesDbProvider));
-});
+      return DiseaseDetectionsRepository(ref.watch(appwriteTablesDbProvider));
+    });

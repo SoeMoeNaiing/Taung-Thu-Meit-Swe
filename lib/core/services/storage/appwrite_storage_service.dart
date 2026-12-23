@@ -24,9 +24,6 @@ final appwriteFileBytesProvider = FutureProvider.family<Uint8List, String>((
   }
   return ref
       .watch(appwriteStorageProvider)
-      .getFileView(
-        bucketId: AppwriteConfig.shopsBucketId,
-        fileId: fileId,
-      )
+      .getFileView(bucketId: AppwriteConfig.shopsBucketId, fileId: fileId)
       .timeout(const Duration(seconds: 20));
 });

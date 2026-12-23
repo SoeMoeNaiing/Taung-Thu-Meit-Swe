@@ -5,8 +5,9 @@ import 'disease_data_service.dart';
 /// Always fetches every shop + every product from the DB.
 /// Groups products under their shop via products.shopId → shops.$id.
 /// Does NOT filter by location, disease, availability, or anything else.
-final allShopGroupsProvider =
-    FutureProvider<List<(Shop, List<Product>)>>((ref) async {
+final allShopGroupsProvider = FutureProvider<List<(Shop, List<Product>)>>((
+  ref,
+) async {
   final data = ref.watch(diseaseDataServiceProvider);
 
   final results = await Future.wait([

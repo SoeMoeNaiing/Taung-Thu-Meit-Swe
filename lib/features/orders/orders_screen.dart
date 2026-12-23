@@ -184,7 +184,10 @@ class _OrdersBodyState extends ConsumerState<_OrdersBody> {
                                 onPressed: _goBrowse,
                                 icon: const Icon(Icons.storefront_outlined),
                                 label: Text(
-                                  context.tr('Browse shops', 'ဆိုင်များ ကြည့်ရန်'),
+                                  context.tr(
+                                    'Browse shops',
+                                    'ဆိုင်များ ကြည့်ရန်',
+                                  ),
                                 ),
                               ),
                             ],
@@ -261,10 +264,7 @@ class _OrdersHeader extends StatelessWidget {
               color: Colors.white.withValues(alpha: 0.14),
               borderRadius: BorderRadius.circular(13),
             ),
-            child: const Icon(
-              Icons.receipt_long_outlined,
-              color: Colors.white,
-            ),
+            child: const Icon(Icons.receipt_long_outlined, color: Colors.white),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -278,14 +278,13 @@ class _OrdersHeader extends StatelessWidget {
                   ),
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
                     color: Colors.white,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
                 Text(
                   context.tr('Order history', 'အော်ဒါမှတ်တမ်း'),
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Colors.white.withValues(alpha: 0.78),
-                  ),
+                  style: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(color: Colors.white.withValues(alpha: 0.78)),
                 ),
               ],
             ),
@@ -295,15 +294,14 @@ class _OrdersHeader extends StatelessWidget {
             children: [
               Text(
                 context.tr('Total', 'စုစုပေါင်း'),
-                style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: Colors.white.withValues(alpha: 0.78),
-                ),
+                style: Theme.of(context).textTheme.labelSmall
+                    ?.copyWith(color: Colors.white.withValues(alpha: 0.78)),
               ),
               Text(
                 formatMmk(totalMmk),
                 style: Theme.of(context).textTheme.titleSmall?.copyWith(
                   color: Colors.white,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
             ],
@@ -365,8 +363,7 @@ class _OrderCard extends StatelessWidget {
                         children: [
                           Expanded(
                             child: Text(
-                              product?.name ??
-                                  context.tr('Product', 'ပစ္စည်း'),
+                              product?.name ?? context.tr('Product', 'ပစ္စည်း'),
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: Theme.of(context).textTheme.titleSmall,
@@ -387,7 +384,7 @@ class _OrderCard extends StatelessWidget {
                               style: Theme.of(context).textTheme.labelSmall
                                   ?.copyWith(
                                     color: status.foreground,
-                                    fontWeight: FontWeight.w700,
+                                    fontWeight: FontWeight.w600,
                                   ),
                             ),
                           ),
@@ -435,7 +432,7 @@ class _OrderCard extends StatelessWidget {
                             style: Theme.of(context).textTheme.titleSmall
                                 ?.copyWith(
                                   color: colors.accentInfo,
-                                  fontWeight: FontWeight.w700,
+                                  fontWeight: FontWeight.w600,
                                 ),
                           ),
                         ],
@@ -445,17 +442,40 @@ class _OrderCard extends StatelessWidget {
                 ),
               ],
             ),
-            if (order.orderId.trim().isNotEmpty) ...[
-              const Divider(height: 20),
-              Text(
-                '${context.tr('Order ref', 'အော်ဒါ ကိုးကား')}: ${order.orderId}',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(
-                  context,
-                ).textTheme.labelSmall?.copyWith(color: colors.textMuted),
-              ),
-            ],
+            const Divider(height: 20),
+            Row(
+              children: [
+                Icon(Icons.phone_outlined, size: 14, color: colors.textMuted),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: Text(
+                    order.hasFarmerPhone
+                        ? order.farmerPhone!.trim()
+                        : context.tr(
+                            'Phone not recorded',
+                            'ဖုန်းနံပါတ် မမှတ်တမ်းတင်ရသေးပါ',
+                          ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.bodySmall
+                        ?.copyWith(color: colors.textMuted),
+                  ),
+                ),
+                if (order.orderId.trim().isNotEmpty) ...[
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      order.orderId.trim(),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.right,
+                      style: Theme.of(context).textTheme.labelSmall
+                          ?.copyWith(color: colors.textMuted),
+                    ),
+                  ),
+                ],
+              ],
+            ),
           ],
         ),
       ),

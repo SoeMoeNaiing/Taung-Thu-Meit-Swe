@@ -1,4 +1,5 @@
 import 'detection_outcome.dart';
+
 import 'dart:convert';
 
 class MedicationSuggestion {
@@ -23,11 +24,11 @@ class MedicationSuggestion {
       );
 
   Map<String, dynamic> toJson() => {
-        'name': name,
-        'activeIngredient': activeIngredient,
-        'dosage': dosage,
-        'note': note,
-      };
+    'name': name,
+    'activeIngredient': activeIngredient,
+    'dosage': dosage,
+    'note': note,
+  };
 }
 
 class DiseaseDetection {
@@ -76,9 +77,9 @@ class DiseaseDetection {
       prevention: (json['prevention'] as String?) ?? '',
       medications: medsRaw is List
           ? medsRaw
-              .whereType<Map<String, dynamic>>()
-              .map(MedicationSuggestion.fromJson)
-              .toList()
+                .whereType<Map<String, dynamic>>()
+                .map(MedicationSuggestion.fromJson)
+                .toList()
           : const [],
       model: model,
       rawResponse: rawResponse,
@@ -106,13 +107,15 @@ class DiseaseDetection {
       isHealthy: (data['isHealthy'] as bool?) ?? false,
       disease: (data['disease'] as String?) ?? '',
       confidence: ((data['confidence'] as num?) ?? 0).toDouble(),
-      symptoms: (data['symptoms'] as List?)?.whereType<String>().toList() ?? const [],
+      symptoms:
+          (data['symptoms'] as List?)?.whereType<String>().toList() ?? const [],
       treatment: (data['treatment'] as String?) ?? '',
       prevention: (data['prevention'] as String?) ?? '',
       medications: meds,
       model: (data['model'] as String?) ?? '',
       rawResponse: (data['rawResponse'] as String?) ?? '',
-      createdAt: DateTime.tryParse((data['createdAt'] as String?) ?? '') ??
+      createdAt:
+          DateTime.tryParse((data['createdAt'] as String?) ?? '') ??
           DateTime.now().toUtc(),
     );
   }
@@ -130,8 +133,7 @@ class DiseaseDetection {
       'confidence': confidence,
       'treatment': treatment,
       'prevention': prevention,
-      'medications':
-          jsonEncode(medications.map((m) => m.toJson()).toList()),
+      'medications': jsonEncode(medications.map((m) => m.toJson()).toList()),
       'rawResponse': rawResponse,
       'model': model,
       'createdAt': createdAt.toIso8601String(),

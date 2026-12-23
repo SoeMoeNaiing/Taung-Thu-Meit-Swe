@@ -103,7 +103,9 @@ class AppTheme {
   static ThemeData light({String languageCode = 'my'}) {
     const colors = AppColors.light;
     final isMyanmar = languageCode == 'my';
-    final lineHeight = isMyanmar ? 1.6 : 1.45;
+    final lineHeight = isMyanmar ? 1.5 : 1.4;
+    final fontFamily = isMyanmar ? 'NotoSansMyanmar' : 'NotoSans';
+    final fontFallback = isMyanmar ? ['NotoSans'] : ['NotoSansMyanmar'];
 
     final baseScheme =
         ColorScheme.fromSeed(
@@ -121,7 +123,8 @@ class AppTheme {
         );
 
     final baseTextTheme = ThemeData.light().textTheme.apply(
-      fontFamily: 'NotoSansMyanmar',
+      fontFamily: fontFamily,
+      fontFamilyFallback: fontFallback,
       bodyColor: colors.textMain,
       displayColor: colors.textMain,
     );
@@ -129,39 +132,42 @@ class AppTheme {
     final textTheme = baseTextTheme.copyWith(
       headlineSmall: baseTextTheme.headlineSmall?.copyWith(
         fontSize: 22,
-        fontWeight: FontWeight.w700,
+        fontWeight: FontWeight.w600,
         height: lineHeight,
       ),
       titleLarge: baseTextTheme.titleLarge?.copyWith(
         fontSize: 20,
-        fontWeight: FontWeight.w700,
+        fontWeight: FontWeight.w600,
         height: lineHeight,
       ),
       titleMedium: baseTextTheme.titleMedium?.copyWith(
-        fontSize: 17,
-        fontWeight: FontWeight.w700,
+        fontSize: 16.5,
+        fontWeight: FontWeight.w600,
         height: lineHeight,
       ),
       titleSmall: baseTextTheme.titleSmall?.copyWith(
         fontSize: 15,
-        fontWeight: FontWeight.w600,
+        fontWeight: FontWeight.w500,
         height: lineHeight,
       ),
       bodyLarge: baseTextTheme.bodyLarge?.copyWith(
         fontSize: 16,
+        fontWeight: FontWeight.w400,
         height: lineHeight,
       ),
       bodyMedium: baseTextTheme.bodyMedium?.copyWith(
         fontSize: 15,
+        fontWeight: FontWeight.w400,
         height: lineHeight,
       ),
       bodySmall: baseTextTheme.bodySmall?.copyWith(
         fontSize: 13,
+        fontWeight: FontWeight.w400,
         height: lineHeight,
       ),
       labelLarge: baseTextTheme.labelLarge?.copyWith(
-        fontSize: 15,
-        fontWeight: FontWeight.w600,
+        fontSize: 14.5,
+        fontWeight: FontWeight.w500,
         height: lineHeight,
       ),
     );
@@ -170,7 +176,8 @@ class AppTheme {
       useMaterial3: true,
       colorScheme: baseScheme,
       scaffoldBackgroundColor: colors.bgPage,
-      fontFamily: 'NotoSansMyanmar',
+      fontFamily: fontFamily,
+      fontFamilyFallback: fontFallback,
       textTheme: textTheme,
       extensions: const [colors],
       appBarTheme: AppBarTheme(
