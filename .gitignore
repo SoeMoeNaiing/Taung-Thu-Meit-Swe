@@ -47,3 +47,25 @@ app.*.map.json
 # Widget Preview related
 .widget_preview/
 config/dart_defines.json
+# --- Offline AI model weights (defensive: should never be committed) ---
+*.gguf
+*.gguf.part
+*.onnx
+*.lm
+*.tflite
+*.bin
+*.safetensors
+*.mlmodel
+nara-models/
+
+# llama.cpp / native build outputs
+**/llamadart_bin/
+**/libggml-*.so
+**/libllama*.so
+**/*.dill
+
+# Android / Linux desktop caches (belt-and-suspenders)
+android/.gradle/
+android/build/
+linux/flutter/ephemeral/
+linux/build/
