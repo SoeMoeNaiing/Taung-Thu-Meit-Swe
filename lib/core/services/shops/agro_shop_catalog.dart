@@ -4,7 +4,6 @@ import 'dart:math' as math;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../location/location_provider.dart';
 import '../location/myanmar_locations.dart';
 
 class MedicationProduct {
@@ -245,10 +244,9 @@ List<AgroShop> shopsForLocation(FarmLocation location) {
   return sorted;
 }
 
-final regionalShopsProvider = Provider<List<AgroShop>>((ref) {
-  final locState = ref.watch(farmLocationControllerProvider);
-  return shopsForLocation(locState.location);
-});
+final regionalShopsProvider = Provider<List<AgroShop>>(
+  (ref) => const <AgroShop>[],  // demo removed — real shops live on DiseaseScreen
+);
 
 class ShopOrdersController extends Notifier<List<ShopOrderRecord>> {
   static const _prefsKey = 'agro_shop_orders_v1';

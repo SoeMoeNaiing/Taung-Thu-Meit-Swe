@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -11,11 +12,17 @@ import '../../core/services/location/location_provider.dart';
 import '../../core/services/location/myanmar_locations.dart';
 import '../../core/services/recovery/recovery_code_provider.dart';
 import '../../core/services/shops/agro_shop_catalog.dart';
+import '../../core/services/disease/all_shops_provider.dart';
+import '../../core/services/disease/disease_data_service.dart';
+import '../../core/services/shops/shop_order_repository.dart';
 import '../../core/services/sync/sync_provider.dart';
 import '../../core/services/weather/weather_provider.dart';
 import '../../core/theme/app_theme.dart';
+import '../market/market_screen.dart';
 import '../observations/observations_controller.dart';
 import '../observations/observations_screen.dart';
+import '../voice/voice_assistant_controller.dart';
+import '../voice/widgets/thinking_path.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
@@ -33,16 +40,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   bool _gpsLoading = false;
   bool _gpsFallbackVisible = false;
 
-  // Voice talker spike state + latency stopwatch
-  final Stopwatch _voiceStopwatch = Stopwatch();
-  bool _isListening = false;
-  String? _lastQuestion;
-  String? _lastAnswer;
-  int? _lastLatencyMs;
-
   // AI disease scan state
-  bool _scanResultVisible = false;
-
   // Recovery & GPS state
   bool _locationGranted = false;
   final _restoreController = TextEditingController();
@@ -53,32 +51,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   void dispose() {
     _restoreController.dispose();
     super.dispose();
-  }
-
-  void _toggleVoiceTalker(AppLocalizations l10n) {
-    if (!_isListening) {
-      _voiceStopwatch
-        ..reset()
-        ..start();
-      setState(() {
-        _isListening = true;
-      });
-      return;
-    }
-
-    _voiceStopwatch.stop();
-    setState(() {
-      _isListening = false;
-      _lastQuestion = l10n.voiceSamplePrompt;
-      _lastAnswer = l10n.voiceSampleReply;
-      _lastLatencyMs = _voiceStopwatch.elapsedMilliseconds;
-    });
-  }
-
-  void _runDiseaseScan() {
-    setState(() {
-      _scanResultVisible = true;
-    });
   }
 
   Future<void> _useGpsOnFirstInstall() async {
@@ -134,16 +106,73 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   Future<void> _placeMedicationOrder({
     required AppLocalizations l10n,
     required bool isMyanmar,
-    required AgroShop shop,
-    required MedicationProduct medication,
+    required Shop shop,
+    required Product product,
   }) async {
+    final userId = ref.read(currentUserIdProvider).trim();
+    final location = ref.read(farmLocationControllerProvider).location;
+    final priceMmk = (product.price ?? 0).round();
+
+    var syncedToCloud = false;
+    if (userId.isNotEmpty) {
+      try {
+        await ref
+            .read(shopOrderRepositoryProvider)
+            .placeOrder(
+              userId: userId,
+              shop: shop,
+              product: product,
+              location: location,
+            );
+        syncedToCloud = true;
+      } catch (e) {
+        debugPrint('[HomeShops] Appwrite order error, saving local record: $e');
+        await _saveLocalFallbackOrder(shop, product, priceMmk);
+      }
+    } else {
+      await _saveLocalFallbackOrder(shop, product, priceMmk);
+    }
+
+    if (!mounted) return;
+    final message = syncedToCloud
+        ? '${l10n.myOrdersTitle}: ${shop.name}'
+        : l10n.shopOrderSuccess(shop.name);
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _saveLocalFallbackOrder(
+    Shop shop,
+    Product product,
+    int priceMmk,
+  ) async {
     await ref
         .read(shopOrdersControllerProvider.notifier)
-        .placeOrder(shop: shop, medication: medication);
-    if (!mounted) return;
-    final shopName = isMyanmar ? shop.nameMy : shop.nameEn;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(l10n.shopOrderSuccess(shopName))));
+        .placeOrder(
+          shop: AgroShop(
+            id: shop.id,
+            nameEn: shop.name,
+            nameMy: shop.name,
+            regionId: shop.city ?? '',
+            townId: shop.township ?? '',
+            addressEn: shop.displayAddress,
+            addressMy: shop.displayAddress,
+            phone: shop.phone ?? '',
+            lat: shop.lat ?? 0.0,
+            lng: shop.lng ?? 0.0,
+            medications: const [],
+          ),
+          medication: MedicationProduct(
+            id: product.id,
+            diseaseCode: product.category ?? '',
+            nameEn: product.name,
+            nameMy: product.name,
+            activeIngredient: product.unit ?? '',
+            dosageEn: product.description ?? '',
+            dosageMy: product.description ?? '',
+            priceMmk: priceMmk,
+          ),
+        );
   }
 
   String _weatherLabel(AppLocalizations l10n, int code) {
@@ -243,15 +272,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         titleSpacing: 16,
         title: Row(
           children: [
-            Container(
-              width: 34,
-              height: 34,
-              decoration: BoxDecoration(
-                color: colors.brandTint,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Icon(Icons.eco, color: colors.brandPrimary, size: 20),
-            ),
+            Image.asset('assets/farmer.png', width: 46, height: 46),
             const SizedBox(width: 10),
             Flexible(
               child: Text(
@@ -264,7 +285,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           ],
         ),
         actions: [
-          if (!isLockedToOnboarding) ...[
+          if (!isLockedToOnboarding &&
+              MediaQuery.sizeOf(context).width >= 400) ...[
             Container(
               margin: const EdgeInsets.symmetric(vertical: 10),
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -325,23 +347,119 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           ),
         ],
       ),
-      body: isLockedToOnboarding
-          ? _buildRequiredLocationGate(context, l10n, colors, isMyanmar)
-          : IndexedStack(
-              index: _selectedIndex,
-              children: [
-                _buildAssistantFrontScreen(
-                  context,
-                  l10n,
-                  colors,
-                  isMyanmar,
-                  locationState,
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          final useRail = constraints.maxWidth >= 760 && !isLockedToOnboarding;
+          final content = isLockedToOnboarding
+              ? _buildRequiredLocationGate(context, l10n, colors, isMyanmar)
+              : IndexedStack(
+                  index: _selectedIndex,
+                  children: [
+                    _buildAssistantFrontScreen(
+                      context,
+                      l10n,
+                      colors,
+                      isMyanmar,
+                      locationState,
+                    ),
+                    _buildShopsTab(
+                      context,
+                      l10n,
+                      colors,
+                      isMyanmar,
+                      locationState,
+                    ),
+                    if (_selectedIndex == 2)
+                      const MarketScreen()
+                    else
+                      const SizedBox.shrink(),
+                    if (_selectedIndex == 3)
+                      DefaultTabController(
+                        length: 2,
+                        child: Column(
+                          children: [
+                            TabBar(
+                              tabs: [
+                                Tab(
+                                  text: isMyanmar
+                                      ? 'ကျွန်ုပ်၏ပို့စ်များ'
+                                      : 'My posts',
+                                ),
+                                Tab(
+                                  text: isMyanmar
+                                      ? 'လယ်ယာမှတ်တမ်း'
+                                      : 'Farm records',
+                                ),
+                              ],
+                            ),
+                            Expanded(
+                              child: TabBarView(
+                                children: [
+                                  const MarketScreen(onlyMine: true),
+                                  _buildRecordsTab(
+                                    context,
+                                    l10n,
+                                    colors,
+                                    pendingCount,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      )
+                    else
+                      const SizedBox.shrink(),
+                  ],
+                );
+          if (!useRail) return content;
+          return Row(
+            children: [
+              NavigationRail(
+                selectedIndex: _selectedIndex,
+                onDestinationSelected: (index) =>
+                    setState(() => _selectedIndex = index),
+                labelType: NavigationRailLabelType.all,
+                backgroundColor: colors.bgSurface,
+                indicatorColor: colors.brandTint,
+                destinations: [
+                  NavigationRailDestination(
+                    icon: const Icon(Icons.mic_none),
+                    selectedIcon: const Icon(Icons.mic),
+                    label: Text(l10n.navAssistant),
+                  ),
+                  NavigationRailDestination(
+                    icon: const Icon(Icons.storefront_outlined),
+                    selectedIcon: const Icon(Icons.storefront),
+                    label: Text(l10n.navShops),
+                  ),
+                  NavigationRailDestination(
+                    icon: const Icon(Icons.shopping_basket_outlined),
+                    selectedIcon: const Icon(Icons.shopping_basket),
+                    label: Text(isMyanmar ? 'ဈေးကွက်' : 'Market'),
+                  ),
+                  NavigationRailDestination(
+                    icon: const Icon(Icons.inventory_2_outlined),
+                    selectedIcon: const Icon(Icons.inventory_2),
+                    label: Text(l10n.navRecords),
+                  ),
+                ],
+              ),
+              VerticalDivider(width: 1, color: colors.borderSubtle),
+              Expanded(
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 1100),
+                    child: content,
+                  ),
                 ),
-                _buildShopsTab(context, l10n, colors, isMyanmar, locationState),
-                _buildRecordsTab(context, l10n, colors, pendingCount),
-              ],
-            ),
-      bottomNavigationBar: isLockedToOnboarding
+              ),
+            ],
+          );
+        },
+      ),
+      bottomNavigationBar:
+          isLockedToOnboarding || MediaQuery.sizeOf(context).width >= 760
           ? null
           : Container(
               decoration: BoxDecoration(
@@ -371,6 +489,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       color: colors.brandPrimary,
                     ),
                     label: l10n.navShops,
+                  ),
+                  NavigationDestination(
+                    icon: const Icon(Icons.shopping_basket_outlined),
+                    selectedIcon: Icon(
+                      Icons.shopping_basket,
+                      color: colors.brandPrimary,
+                    ),
+                    label: isMyanmar ? 'ဈေးကွက်' : 'Market',
                   ),
                   NavigationDestination(
                     icon: const Icon(Icons.inventory_2_outlined),
@@ -407,6 +533,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  Image.asset('assets/farmer.png', height: 104),
+                  const SizedBox(height: 16),
                   Row(
                     children: [
                       _iconBadge(
@@ -557,14 +685,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     FarmLocationState locationState,
   ) {
     final weatherAsync = ref.watch(currentWeatherProvider);
-    final localShops = ref.watch(regionalShopsProvider);
-    final primaryShop = localShops.first;
-    final recommendedMed = kDefaultDiseaseMedications.first;
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
       children: [
-        // 1. Weather & Field Advisory Card (#0284C7 Sky Blue)
+        MarketBanner(onTap: () => setState(() => _selectedIndex = 2)),
+        const SizedBox(height: 14),
         Card(
           child: Padding(
             padding: const EdgeInsets.all(16),
@@ -707,12 +833,22 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             l10n.voiceTitle,
                             style: Theme.of(context).textTheme.titleMedium,
                           ),
-                          Text(
-                            _isListening
-                                ? l10n.voiceListeningLabel
-                                : l10n.voicePromptHint,
-                            style: Theme.of(context).textTheme.bodySmall
-                                ?.copyWith(color: colors.textMuted),
+                          Consumer(
+                            builder: (context, ref, _) {
+                              final voiceState = ref.watch(
+                                voiceAssistantControllerProvider,
+                              );
+                              final isListening =
+                                  voiceState.phase ==
+                                  VoiceAssistantPhase.listening;
+                              return Text(
+                                isListening
+                                    ? l10n.voiceListeningLabel
+                                    : l10n.voicePromptHint,
+                                style: Theme.of(context).textTheme.bodySmall
+                                    ?.copyWith(color: colors.textMuted),
+                              );
+                            },
                           ),
                         ],
                       ),
@@ -720,80 +856,224 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   ],
                 ),
                 const SizedBox(height: 14),
-                SizedBox(
-                  height: 62,
-                  child: FilledButton.icon(
-                    key: const Key('voice_talker_button'),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: _isListening
-                          ? colors.accentHarvest
-                          : colors.brandPrimary,
-                    ),
-                    onPressed: () => _toggleVoiceTalker(l10n),
-                    icon: Icon(
-                      _isListening ? Icons.stop_circle : Icons.mic,
-                      size: 24,
-                    ),
-                    label: Text(
-                      _isListening ? l10n.voiceListeningLabel : l10n.voiceTitle,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                ),
-                if (_lastAnswer != null) ...[
-                  const SizedBox(height: 14),
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: colors.bgPage,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: colors.borderSubtle),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                Consumer(
+                  builder: (context, ref, _) {
+                    final voiceState = ref.watch(
+                      voiceAssistantControllerProvider,
+                    );
+                    final isInitializing =
+                        voiceState.phase == VoiceAssistantPhase.initializing;
+                    final isListening =
+                        voiceState.phase == VoiceAssistantPhase.listening;
+                    final isThinking =
+                        voiceState.phase == VoiceAssistantPhase.thinking;
+                    final isSpeaking =
+                        voiceState.phase == VoiceAssistantPhase.speaking;
+                    final isBusy =
+                        isInitializing ||
+                        isListening ||
+                        isThinking ||
+                        isSpeaking;
+                    final turn = voiceState.currentTurn;
+
+                    return Column(
                       children: [
-                        if (_lastQuestion != null)
-                          Text(
-                            _lastQuestion!,
-                            style: Theme.of(context).textTheme.bodySmall
-                                ?.copyWith(
-                                  color: colors.textMuted,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                          ),
-                        const SizedBox(height: 6),
-                        Text(
-                          _lastAnswer!,
-                          style: Theme.of(context).textTheme.bodyMedium,
-                        ),
-                        if (_lastLatencyMs != null) ...[
-                          const SizedBox(height: 8),
+                        if (isInitializing) ...[
                           Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 3,
-                            ),
+                            padding: const EdgeInsets.all(16),
                             decoration: BoxDecoration(
-                              color: colors.accentInfoTint,
-                              borderRadius: BorderRadius.circular(8),
+                              color: colors.brandTint,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: colors.brandPrimary.withValues(
+                                  alpha: 0.3,
+                                ),
+                              ),
                             ),
-                            child: Text(
-                              l10n.voiceLatencyLabel(_lastLatencyMs!),
-                              style: Theme.of(context).textTheme.labelSmall
-                                  ?.copyWith(
-                                    color: colors.accentInfo,
-                                    fontWeight: FontWeight.w600,
+                            child: Column(
+                              children: [
+                                Row(
+                                  children: [
+                                    SizedBox(
+                                      width: 20,
+                                      height: 20,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: colors.brandPrimary,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: Text(
+                                        voiceState.isDownloading
+                                            ? (isMyanmar
+                                                  ? 'ပထမအကြိမ် မော်ဒယ်ဒေါင်းလုဒ်လုပ်နေပါသည်။ ကွန်ရက်အမြန်နှုန်းပေါ်မူတည်၍ အချိန်ကြာနိုင်ပါသည်။'
+                                                  : 'First setup is downloading AI models. This may take a while depending on your network speed.')
+                                            : voiceState.initProgress < 0.3
+                                            ? l10n.voiceInitAsr
+                                            : voiceState.initProgress < 0.6
+                                            ? l10n.voiceInitLlm
+                                            : l10n.voiceInitTts,
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .bodyMedium
+                                            ?.copyWith(
+                                              color: colors.brandPrimary,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 8),
+                                LinearProgressIndicator(
+                                  value: voiceState.isDownloading
+                                      ? (voiceState.downloadTotalBytes > 0
+                                            ? (voiceState.downloadedBytes /
+                                                      voiceState
+                                                          .downloadTotalBytes)
+                                                  .clamp(0.0, 1.0)
+                                            : null)
+                                      : voiceState.initProgress,
+                                  backgroundColor: colors.brandPrimary
+                                      .withValues(alpha: 0.1),
+                                  valueColor: AlwaysStoppedAnimation(
+                                    colors.brandPrimary,
                                   ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  voiceState.isDownloading
+                                      ? '${voiceState.downloadModel}: ${(voiceState.downloadedBytes / 1048576).toStringAsFixed(1)} MB'
+                                            '${voiceState.downloadTotalBytes > 0 ? ' / ${(voiceState.downloadTotalBytes / 1048576).toStringAsFixed(1)} MB (${(voiceState.downloadedBytes * 100 / voiceState.downloadTotalBytes).toStringAsFixed(1)}%)' : ' downloaded'}'
+                                      : '${(voiceState.initProgress * 100).round()}%',
+                                  style: Theme.of(context).textTheme.labelSmall
+                                      ?.copyWith(color: colors.textMuted),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                        ],
+                        SizedBox(
+                          height: 62,
+                          child: FilledButton.icon(
+                            key: const Key('voice_talker_button'),
+                            style: FilledButton.styleFrom(
+                              backgroundColor: isInitializing
+                                  ? colors.brandPrimary.withValues(alpha: 0.5)
+                                  : isListening
+                                  ? colors.accentHarvest
+                                  : isSpeaking
+                                  ? Colors.teal
+                                  : colors.brandPrimary,
+                            ),
+                            onPressed: isBusy && !isListening && !isSpeaking
+                                ? null
+                                : () => ref
+                                      .read(
+                                        voiceAssistantControllerProvider
+                                            .notifier,
+                                      )
+                                      .onMicButtonPressed(),
+                            icon: isThinking
+                                ? const ThinkingPath()
+                                : Icon(
+                                    isInitializing
+                                        ? Icons.hourglass_empty
+                                        : isListening
+                                        ? Icons.stop_circle
+                                        : isSpeaking
+                                        ? Icons.graphic_eq
+                                        : Icons.mic,
+                                    size: 24,
+                                  ),
+                            label: Text(
+                              isInitializing
+                                  ? l10n.voiceInitializing
+                                  : isListening
+                                  ? l10n.voiceListeningLabel
+                                  : isSpeaking
+                                  ? l10n.voiceSpeakingLabel
+                                  : l10n.voiceTitle,
+                              style: const TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ),
+                        if (turn != null && turn.answer.isNotEmpty) ...[
+                          const SizedBox(height: 14),
+                          Container(
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: colors.bgPage,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(color: colors.borderSubtle),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                if (turn.question.isNotEmpty)
+                                  Text(
+                                    turn.question,
+                                    style: Theme.of(context).textTheme.bodySmall
+                                        ?.copyWith(
+                                          color: colors.textMuted,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                  ),
+                                const SizedBox(height: 6),
+                                Text(
+                                  turn.answer,
+                                  style: Theme.of(context).textTheme.bodyMedium,
+                                ),
+                                const SizedBox(height: 10),
+                                Align(
+                                  alignment: Alignment.centerRight,
+                                  child: FilledButton.tonalIcon(
+                                    onPressed: isSpeaking
+                                        ? () => ref
+                                              .read(
+                                                voiceAssistantControllerProvider
+                                                    .notifier,
+                                              )
+                                              .stopSpeaking()
+                                        : () => ref
+                                              .read(
+                                                voiceAssistantControllerProvider
+                                                    .notifier,
+                                              )
+                                              .speakCurrentAnswer(),
+                                    icon: Icon(
+                                      isSpeaking
+                                          ? Icons.stop_circle_outlined
+                                          : Icons.volume_up_rounded,
+                                    ),
+                                    label: Text(
+                                      isSpeaking
+                                          ? l10n.voiceStopLabel
+                                          : l10n.voiceSpeakReplyLabel,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ],
+                        if (voiceState.errorText != null) ...[
+                          const SizedBox(height: 10),
+                          Text(
+                            voiceState.errorText!,
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(color: colors.accentHarvest),
+                          ),
+                        ],
                       ],
-                    ),
-                  ),
-                ],
+                    );
+                  },
+                ),
               ],
             ),
           ),
@@ -835,7 +1115,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       ),
                       side: BorderSide(color: colors.accentInfo, width: 1.5),
                     ),
-                    onPressed: _runDiseaseScan,
+                    onPressed: () => context.pushNamed('disease'),
                     icon: const Icon(Icons.camera_alt_outlined, size: 22),
                     label: Text(
                       l10n.diseaseScanButton,
@@ -846,152 +1126,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     ),
                   ),
                 ),
-                if (_scanResultVisible) ...[
-                  const SizedBox(height: 14),
-                  Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: colors.accentHarvestTint,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Icon(
-                              Icons.warning_amber_rounded,
-                              color: colors.accentHarvest,
-                              size: 20,
-                            ),
-                            const SizedBox(width: 6),
-                            Expanded(
-                              child: Text(
-                                l10n.diseaseSampleCondition,
-                                style: Theme.of(context).textTheme.titleSmall
-                                    ?.copyWith(
-                                      color: colors.accentHarvest,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          l10n.diseaseSampleConfidence,
-                          style: Theme.of(context).textTheme.labelMedium
-                              ?.copyWith(color: colors.textMuted),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          l10n.diseaseSampleAction,
-                          style: Theme.of(context).textTheme.bodyMedium,
-                        ),
-                        const SizedBox(height: 12),
-
-                        // Recommended Medication & Local Shop Box
-                        Container(
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: colors.bgSurface,
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: colors.borderSubtle),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                l10n.recommendedMedicationsTitle,
-                                style: Theme.of(context).textTheme.labelLarge
-                                    ?.copyWith(color: colors.brandPrimary),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                isMyanmar
-                                    ? recommendedMed.nameMy
-                                    : recommendedMed.nameEn,
-                                style: Theme.of(context).textTheme.titleSmall,
-                              ),
-                              Text(
-                                isMyanmar
-                                    ? recommendedMed.dosageMy
-                                    : recommendedMed.dosageEn,
-                                style: Theme.of(context).textTheme.bodySmall
-                                    ?.copyWith(color: colors.textMuted),
-                              ),
-                              const SizedBox(height: 8),
-                              Row(
-                                children: [
-                                  Icon(
-                                    Icons.storefront,
-                                    size: 16,
-                                    color: colors.accentInfo,
-                                  ),
-                                  const SizedBox(width: 6),
-                                  Expanded(
-                                    child: Text(
-                                      '${isMyanmar ? primaryShop.nameMy : primaryShop.nameEn} (${recommendedMed.priceMmk} MMK)',
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .bodySmall
-                                          ?.copyWith(
-                                            fontWeight: FontWeight.w700,
-                                          ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 10),
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: FilledButton.icon(
-                                      key: const Key(
-                                        'scan_order_from_shop_btn',
-                                      ),
-                                      onPressed: () => _placeMedicationOrder(
-                                        l10n: l10n,
-                                        isMyanmar: isMyanmar,
-                                        shop: primaryShop,
-                                        medication: recommendedMed,
-                                      ),
-                                      icon: const Icon(
-                                        Icons.shopping_bag_outlined,
-                                        size: 18,
-                                      ),
-                                      label: Text(l10n.orderFromShopButton),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  OutlinedButton(
-                                    key: const Key('scan_view_all_shops_btn'),
-                                    onPressed: () =>
-                                        setState(() => _selectedIndex = 1),
-                                    child: Text(l10n.navShops),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        SizedBox(
-                          width: double.infinity,
-                          child: OutlinedButton.icon(
-                            onPressed: () {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(content: Text(l10n.scanSavedMessage)),
-                              );
-                            },
-                            icon: const Icon(Icons.bookmark_add_outlined),
-                            label: Text(l10n.saveScanToRecords),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
               ],
             ),
           ),
@@ -1007,7 +1141,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     bool isMyanmar,
     FarmLocationState locationState,
   ) {
-    final shops = ref.watch(regionalShopsProvider);
+    final shopGroupsAsync = ref.watch(allShopGroupsProvider);
     final orders = ref.watch(shopOrdersControllerProvider);
     final locationLabel = _activeLocationLabel(
       locationState.location,
@@ -1048,149 +1182,358 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   onPressed: () => ref
                       .read(farmLocationControllerProvider.notifier)
                       .reopenSetup(),
-                  child: Text(l10n.changeLocationButton),
+                  child: Text(
+                    l10n.changeLocationButton,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
               ],
             ),
           ),
         ),
         const SizedBox(height: 12),
-        for (final shop in shops) ...[
-          Card(
-            key: Key('shop_card_${shop.id}'),
+        Card(
+          child: ListTile(
+            onTap: () => context.push('/orders'),
+            leading: _iconBadge(
+              icon: Icons.receipt_long_outlined,
+              foreground: colors.accentHarvest,
+              background: colors.accentHarvestTint,
+            ),
+            title: Text(
+              l10n.myOrdersTitle,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
+            subtitle: orders.isNotEmpty
+                ? Text(
+                    '${orders.length} ${l10n.badgeOffline}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  )
+                : null,
+            trailing: const Icon(Icons.chevron_right),
+          ),
+        ),
+        const SizedBox(height: 12),
+        shopGroupsAsync.when(
+          loading: () => const Padding(
+            padding: EdgeInsets.symmetric(vertical: 32),
+            child: Center(child: CircularProgressIndicator()),
+          ),
+          error: (err, _) => Card(
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          isMyanmar ? shop.nameMy : shop.nameEn,
-                          style: Theme.of(context).textTheme.titleMedium,
-                        ),
-                      ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: colors.brandTint,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Text(
-                          l10n.shopInStockBadge,
-                          style: Theme.of(context).textTheme.labelSmall
-                              ?.copyWith(
-                                color: colors.brandPrimary,
-                                fontWeight: FontWeight.w700,
-                              ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 4),
                   Text(
-                    '${isMyanmar ? shop.addressMy : shop.addressEn} • ${shop.phone}',
-                    style: Theme.of(context).textTheme.bodySmall
-                        ?.copyWith(color: colors.textMuted),
+                    '$err',
+                    style: Theme.of(context).textTheme.bodyMedium
+                        ?.copyWith(color: Theme.of(context).colorScheme.error),
                   ),
-                  const SizedBox(height: 12),
-                  for (final med in shop.medications) ...[
-                    Container(
-                      margin: const EdgeInsets.only(bottom: 10),
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: colors.bgPage,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: colors.borderSubtle),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  isMyanmar ? med.nameMy : med.nameEn,
-                                  style: Theme.of(context).textTheme.titleSmall,
-                                ),
-                              ),
-                              Text(
-                                '${med.priceMmk} MMK',
-                                style: Theme.of(context).textTheme.labelLarge
-                                    ?.copyWith(color: colors.accentInfo),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            isMyanmar ? med.dosageMy : med.dosageEn,
-                            style: Theme.of(context).textTheme.bodySmall
-                                ?.copyWith(color: colors.textMuted),
-                          ),
-                          const SizedBox(height: 10),
-                          SizedBox(
-                            width: double.infinity,
-                            child: FilledButton.icon(
-                              onPressed: () => _placeMedicationOrder(
-                                l10n: l10n,
-                                isMyanmar: isMyanmar,
-                                shop: shop,
-                                medication: med,
-                              ),
-                              icon: const Icon(
-                                Icons.shopping_cart_checkout,
-                                size: 18,
-                              ),
-                              label: Text(l10n.orderFromShopButton),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
+                  const SizedBox(height: 10),
+                  FilledButton.tonal(
+                    onPressed: () => ref.invalidate(allShopGroupsProvider),
+                    child: const Text('Retry'),
+                  ),
                 ],
               ),
             ),
           ),
-          const SizedBox(height: 12),
-        ],
+          data: (groups) {
+            if (groups.isEmpty) {
+              return Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Text(
+                    l10n.noShopsInArea,
+                    style: Theme.of(context).textTheme.bodyMedium
+                        ?.copyWith(color: colors.textMuted),
+                  ),
+                ),
+              );
+            }
+            return Column(
+              children: [
+                for (final entry in groups) ...[
+                  _buildLiveShopCard(
+                    context: context,
+                    l10n: l10n,
+                    colors: colors,
+                    isMyanmar: isMyanmar,
+                    shop: entry.$1,
+                    products: entry.$2,
+                  ),
+                  const SizedBox(height: 12),
+                ],
+              ],
+            );
+          },
+        ),
         if (orders.isNotEmpty) ...[
           const SizedBox(height: 6),
-          Text(
-            l10n.myOrdersTitle,
-            style: Theme.of(context).textTheme.titleMedium,
+          Card(
+            clipBehavior: Clip.antiAlias,
+            child: ExpansionTile(
+              initiallyExpanded: false,
+              leading: _iconBadge(
+                icon: Icons.receipt_long,
+                foreground: colors.accentHarvest,
+                background: colors.accentHarvestTint,
+              ),
+              title: Text(
+                '${l10n.myOrdersTitle} (${orders.length})',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextButton(
+                    onPressed: () => context.push('/orders'),
+                    child: const Text('All'),
+                  ),
+                  const Icon(Icons.expand_more),
+                ],
+              ),
+              children: [
+                for (final order in orders)
+                  ListTile(
+                    dense: true,
+                    title: Text(
+                      isMyanmar
+                          ? order.medicationNameMy
+                          : order.medicationNameEn,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    subtitle: Text(
+                      '${isMyanmar ? order.shopNameMy : order.shopNameEn} • ${order.priceMmk} MMK',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    trailing: Text(
+                      l10n.badgeOffline,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: colors.accentHarvest,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
           ),
-          const SizedBox(height: 8),
-          for (final order in orders)
-            Card(
-              margin: const EdgeInsets.only(bottom: 8),
-              child: ListTile(
-                leading: _iconBadge(
-                  icon: Icons.receipt_long,
-                  foreground: colors.accentHarvest,
-                  background: colors.accentHarvestTint,
-                ),
-                title: Text(
-                  isMyanmar ? order.medicationNameMy : order.medicationNameEn,
-                ),
-                subtitle: Text(
-                  '${isMyanmar ? order.shopNameMy : order.shopNameEn} • ${order.priceMmk} MMK',
-                ),
-                trailing: Text(
-                  l10n.badgeOffline,
-                  style: TextStyle(
-                    color: colors.accentHarvest,
-                    fontWeight: FontWeight.w700,
+        ],
+      ],
+    );
+  }
+
+  Widget _buildProductPhoto({
+    required AppColors colors,
+    required String? photoUrl,
+  }) {
+    if (photoUrl == null || photoUrl.isEmpty) {
+      return _iconBadge(
+        icon: Icons.inventory_2_outlined,
+        foreground: colors.brandPrimary,
+        background: colors.brandTint,
+      );
+    }
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(10),
+      child: SizedBox(
+        width: 48,
+        height: 48,
+        child: Image.network(
+          photoUrl,
+          fit: BoxFit.cover,
+          errorBuilder: (context, error, stackTrace) {
+            // Silently fallback - 404s are expected when photo files don't exist in storage
+            // debugPrint('[ProductPhoto error] $error');
+            return Container(
+              color: colors.brandTint,
+              alignment: Alignment.center,
+              child: Icon(
+                Icons.inventory_2_outlined,
+                size: 22,
+                color: colors.brandPrimary,
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _buildLiveShopCard({
+    required BuildContext context,
+    required AppLocalizations l10n,
+    required AppColors colors,
+    required bool isMyanmar,
+    required Shop shop,
+    required List<Product> products,
+  }) {
+    final addressLine = shop.displayAddress;
+    final phoneLine = shop.phone ?? '';
+    final contactText = [
+      addressLine,
+      phoneLine,
+    ].where((s) => s.trim().isNotEmpty).join(' • ');
+
+    return Card(
+      key: Key('shop_card_${shop.id}'),
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (shop.photoUrl != null && shop.photoUrl!.isNotEmpty) ...[
+              ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: SizedBox(
+                  height: 150,
+                  width: double.infinity,
+                  child: Image.network(
+                    shop.photoUrl!,
+                    fit: BoxFit.cover,
+                    errorBuilder: (context, error, stackTrace) {
+                      debugPrint('[ShopPhoto error ${shop.id}] $error');
+                      return Container(
+                        color: colors.brandTint,
+                        alignment: Alignment.center,
+                        child: Icon(
+                          Icons.storefront_outlined,
+                          size: 36,
+                          color: colors.brandPrimary,
+                        ),
+                      );
+                    },
                   ),
                 ),
               ),
+              const SizedBox(height: 12),
+            ],
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    shop.name,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: colors.brandTint,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    l10n.shopInStockBadge,
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      color: colors.brandPrimary,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
             ),
-        ],
-      ],
+            if (contactText.isNotEmpty) ...[
+              const SizedBox(height: 4),
+              Text(
+                contactText,
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: colors.textMuted),
+              ),
+            ],
+            const SizedBox(height: 12),
+            if (products.isEmpty)
+              Text(
+                '-',
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: colors.textMuted),
+              )
+            else
+              for (final product in products)
+                Container(
+                  margin: const EdgeInsets.only(bottom: 10),
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: colors.bgPage,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: colors.borderSubtle),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _buildProductPhoto(
+                            colors: colors,
+                            photoUrl: product.photoUrl,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              product.name,
+                              style: Theme.of(context).textTheme.titleSmall,
+                            ),
+                          ),
+                          Text(
+                            '${(product.price ?? 0).round()} MMK',
+                            style: Theme.of(context).textTheme.labelLarge
+                                ?.copyWith(color: colors.accentInfo),
+                          ),
+                        ],
+                      ),
+                      if ((product.description ?? '').isNotEmpty ||
+                          (product.unit ?? '').isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          [
+                            if ((product.description ?? '').isNotEmpty)
+                              product.description!,
+                            if ((product.unit ?? '').isNotEmpty) product.unit!,
+                          ].join(' • '),
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(color: colors.textMuted),
+                        ),
+                      ],
+                      const SizedBox(height: 10),
+                      SizedBox(
+                        width: double.infinity,
+                        child: FilledButton.icon(
+                          onPressed: product.available
+                              ? () => _placeMedicationOrder(
+                                  l10n: l10n,
+                                  isMyanmar: isMyanmar,
+                                  shop: shop,
+                                  product: product,
+                                )
+                              : null,
+                          icon: const Icon(
+                            Icons.shopping_cart_checkout,
+                            size: 18,
+                          ),
+                          label: Text(l10n.orderFromShopButton),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -1203,217 +1546,221 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final codeAsync = ref.watch(currentRecoveryCodeProvider);
     final syncState = ref.watch(syncActionControllerProvider);
 
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-          child: Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+    return NestedScrollView(
+      headerSliverBuilder: (context, innerBoxIsScrolled) => [
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+            child: Card(
+              child: ExpansionTile(
+                leading: const Icon(Icons.settings_outlined),
+                title: Text(
+                  Localizations.localeOf(context).languageCode == 'my'
+                      ? 'အကောင့်၊ တည်နေရာနှင့် ချိတ်ဆက်မှု'
+                      : 'Account, location and sync',
+                ),
                 children: [
-                  codeAsync.when(
-                    data: (code) => Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 10,
-                      ),
-                      decoration: BoxDecoration(
-                        color: colors.brandTint,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
+                  Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        codeAsync.when(
+                          data: (code) => Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 10,
+                            ),
+                            decoration: BoxDecoration(
+                              color: colors.brandTint,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Row(
                               children: [
-                                Text(
-                                  l10n.recoveryCodeLabel,
-                                  style: Theme.of(context).textTheme.labelMedium
-                                      ?.copyWith(color: colors.brandPrimary),
-                                ),
-                                Text(
-                                  code,
-                                  key: const Key('recovery_code_value'),
-                                  style: Theme.of(context).textTheme.titleLarge
-                                      ?.copyWith(
-                                        color: colors.brandPrimary,
-                                        fontWeight: FontWeight.w700,
-                                        letterSpacing: 3,
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        l10n.recoveryCodeLabel,
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .labelMedium
+                                            ?.copyWith(
+                                              color: colors.brandPrimary,
+                                            ),
                                       ),
+                                      Text(
+                                        code,
+                                        key: const Key('recovery_code_value'),
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .titleLarge
+                                            ?.copyWith(
+                                              color: colors.brandPrimary,
+                                              fontWeight: FontWeight.w700,
+                                              letterSpacing: 3,
+                                            ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                FilledButton.tonalIcon(
+                                  onPressed: () async {
+                                    await Clipboard.setData(
+                                      ClipboardData(text: code),
+                                    );
+                                    if (!context.mounted) return;
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        content: Text(l10n.codeCopiedMessage),
+                                      ),
+                                    );
+                                  },
+                                  icon: const Icon(Icons.copy, size: 16),
+                                  label: Text(l10n.copyCodeButton),
                                 ),
                               ],
                             ),
                           ),
-                          FilledButton.tonalIcon(
-                            onPressed: () async {
-                              await Clipboard.setData(
-                                ClipboardData(text: code),
-                              );
-                              if (!context.mounted) return;
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(content: Text(l10n.codeCopiedMessage)),
-                              );
-                            },
-                            icon: const Icon(Icons.copy, size: 16),
-                            label: Text(l10n.copyCodeButton),
+                          loading: () => const LinearProgressIndicator(),
+                          error: (_, _) => const SizedBox.shrink(),
+                        ),
+                        const SizedBox(height: 12),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: TextField(
+                                key: const Key('restore_code_input'),
+                                controller: _restoreController,
+                                textCapitalization:
+                                    TextCapitalization.characters,
+                                maxLength: 6,
+                                decoration: InputDecoration(
+                                  labelText: l10n.restoreCodeHint,
+                                  counterText: '',
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            SizedBox(
+                              height: 52,
+                              child: FilledButton(
+                                key: const Key('restore_code_button'),
+                                onPressed: () => _handleRestore(l10n),
+                                child: Text(l10n.restoreCodeButton),
+                              ),
+                            ),
+                          ],
+                        ),
+                        if (_restoreFeedback != null) ...[
+                          const SizedBox(height: 6),
+                          Text(
+                            _restoreFeedback!,
+                            style: TextStyle(
+                              color: _restoreSuccess
+                                  ? colors.brandPrimary
+                                  : colors.accentHarvest,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ],
-                      ),
+                        const SizedBox(height: 12),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: OutlinedButton.icon(
+                                key: const Key('sync_now_button'),
+                                onPressed: syncState.isLoading
+                                    ? null
+                                    : () async {
+                                        final synced = await ref
+                                            .read(
+                                              syncActionControllerProvider
+                                                  .notifier,
+                                            )
+                                            .syncNow();
+                                        if (!context.mounted) return;
+                                        ScaffoldMessenger.of(
+                                          context,
+                                        ).showSnackBar(
+                                          SnackBar(
+                                            content: Text(
+                                              ref
+                                                      .read(
+                                                        syncActionControllerProvider,
+                                                      )
+                                                      .hasError
+                                                  ? l10n.syncFailedMessage
+                                                  : l10n.syncCompletedMessage(
+                                                      synced,
+                                                    ),
+                                            ),
+                                          ),
+                                        );
+                                      },
+                                icon: const Icon(Icons.sync, size: 18),
+                                label: Text(l10n.syncNowButton),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            OutlinedButton.icon(
+                              onPressed: _requestLocationPermission,
+                              icon: Icon(
+                                _locationGranted
+                                    ? Icons.gps_fixed
+                                    : Icons.my_location,
+                                size: 18,
+                                color: _locationGranted
+                                    ? colors.brandPrimary
+                                    : colors.accentInfo,
+                              ),
+                              label: Text(l10n.checkLocationPermission),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                _locationGranted
+                                    ? l10n.locationGrantedLabel
+                                    : l10n.locationNeededLabel,
+                                style: Theme.of(context).textTheme.bodySmall
+                                    ?.copyWith(color: colors.textMuted),
+                              ),
+                            ),
+                            TextButton.icon(
+                              key: const Key('change_location_button'),
+                              onPressed: () async {
+                                await ref
+                                    .read(
+                                      farmLocationControllerProvider.notifier,
+                                    )
+                                    .reopenSetup();
+                                if (!mounted) return;
+                                setState(() => _selectedIndex = 0);
+                              },
+                              icon: const Icon(
+                                Icons.edit_location_alt,
+                                size: 18,
+                              ),
+                              label: Text(l10n.changeLocationButton),
+                            ),
+                          ],
+                        ),
+                      ],
                     ),
-                    loading: () => const LinearProgressIndicator(),
-                    error: (_, _) => const SizedBox.shrink(),
-                  ),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          key: const Key('restore_code_input'),
-                          controller: _restoreController,
-                          textCapitalization: TextCapitalization.characters,
-                          maxLength: 6,
-                          decoration: InputDecoration(
-                            labelText: l10n.restoreCodeHint,
-                            counterText: '',
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      SizedBox(
-                        height: 52,
-                        child: FilledButton(
-                          key: const Key('restore_code_button'),
-                          onPressed: () => _handleRestore(l10n),
-                          child: Text(l10n.restoreCodeButton),
-                        ),
-                      ),
-                    ],
-                  ),
-                  if (_restoreFeedback != null) ...[
-                    const SizedBox(height: 6),
-                    Text(
-                      _restoreFeedback!,
-                      style: TextStyle(
-                        color: _restoreSuccess
-                            ? colors.brandPrimary
-                            : colors.accentHarvest,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          key: const Key('sync_now_button'),
-                          onPressed: syncState.isLoading
-                              ? null
-                              : () async {
-                                  final synced = await ref
-                                      .read(
-                                        syncActionControllerProvider.notifier,
-                                      )
-                                      .syncNow();
-                                  if (!context.mounted) return;
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text(
-                                        ref
-                                                .read(
-                                                  syncActionControllerProvider,
-                                                )
-                                                .hasError
-                                            ? l10n.syncFailedMessage
-                                            : l10n.syncCompletedMessage(synced),
-                                      ),
-                                    ),
-                                  );
-                                },
-                          icon: const Icon(Icons.sync, size: 18),
-                          label: Text(l10n.syncNowButton),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      OutlinedButton.icon(
-                        onPressed: _requestLocationPermission,
-                        icon: Icon(
-                          _locationGranted
-                              ? Icons.gps_fixed
-                              : Icons.my_location,
-                          size: 18,
-                          color: _locationGranted
-                              ? colors.brandPrimary
-                              : colors.accentInfo,
-                        ),
-                        label: Text(l10n.checkLocationPermission),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  OutlinedButton.icon(
-                    key: const Key('add_sample_observation_button'),
-                    onPressed: () async {
-                      final controller = ref.read(
-                        observationsControllerProvider.notifier,
-                      );
-                      final loc = ref
-                          .read(farmLocationControllerProvider)
-                          .location;
-                      final ts = DateTime.now().toIso8601String();
-                      await controller.saveObservation(
-                        title: 'Sample',
-                        body: 'Created at $ts',
-                        cropType: 'rice',
-                        lat: loc.lat,
-                        lng: loc.lng,
-                      );
-                      if (!mounted) return;
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Sample observation added'),
-                        ),
-                      );
-                    },
-                    icon: const Icon(Icons.add_circle_outline, size: 18),
-                    label: const Text('Add sample observation'),
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          _locationGranted
-                              ? l10n.locationGrantedLabel
-                              : l10n.locationNeededLabel,
-                          style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(color: colors.textMuted),
-                        ),
-                      ),
-                      TextButton.icon(
-                        key: const Key('change_location_button'),
-                        onPressed: () async {
-                          await ref
-                              .read(farmLocationControllerProvider.notifier)
-                              .reopenSetup();
-                          if (!mounted) return;
-                          setState(() => _selectedIndex = 0);
-                        },
-                        icon: const Icon(Icons.edit_location_alt, size: 18),
-                        label: Text(l10n.changeLocationButton),
-                      ),
-                    ],
                   ),
                 ],
               ),
             ),
           ),
         ),
-        const Expanded(child: ObservationsScreen(showAppBar: false)),
       ],
+      body: const ObservationsScreen(showAppBar: false),
     );
   }
 }

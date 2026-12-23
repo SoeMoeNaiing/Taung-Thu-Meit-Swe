@@ -83,6 +83,27 @@ class AppLocalizationsEn extends AppLocalizations {
   String get voiceListeningLabel => 'Listening... tap again to stop';
 
   @override
+  String get voiceSpeakingLabel => 'AI Speaking...';
+
+  @override
+  String get voiceStopLabel => 'Stop';
+
+  @override
+  String get voiceSpeakReplyLabel => 'Speak Reply';
+
+  @override
+  String get voiceInitializing => 'Initializing AI models...';
+
+  @override
+  String get voiceInitAsr => 'Loading speech recognition (Narasar)...';
+
+  @override
+  String get voiceInitLlm => 'Loading Gemma 3 4B...';
+
+  @override
+  String get voiceInitTts => 'Loading voice synthesis (Nara Mini - shoon)...';
+
+  @override
   String get voiceSamplePrompt => 'Why are my paddy leaves turning yellow?';
 
   @override

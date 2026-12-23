@@ -20,6 +20,7 @@ class TaungThuMeitSweApp extends ConsumerWidget {
     final router = ref.watch(appRouterProvider);
 
     return MaterialApp.router(
+      debugShowCheckedModeBanner: false,
       onGenerateTitle: (context) => AppLocalizations.of(context)!.appTitle,
       locale: locale,
       supportedLocales: AppLocalizations.supportedLocales,

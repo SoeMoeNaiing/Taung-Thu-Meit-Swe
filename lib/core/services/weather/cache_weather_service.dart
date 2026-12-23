@@ -1,51 +1,48 @@
-import 'dart:convert';
-
 import '../../models/weather_snapshot.dart';
+import '../location/myanmar_locations.dart';
 import 'weather_service.dart';
-
-typedef ReadCachedString = Future<String?> Function(String key);
-typedef WriteCachedString = Future<void> Function(String key, String value);
 
 class CacheWeatherService implements WeatherService {
   CacheWeatherService({
-    required this._delegate,
-    required this._readString,
-    required this._writeString,
-    DateTime Function()? clock,
-  }) : _clock = clock ?? DateTime.now;
+    required this.inner,
+    required this.readCache,
+    required this.writeCache,
+  });
 
-  final WeatherService _delegate;
-  final ReadCachedString _readString;
-  final WriteCachedString _writeString;
-  final DateTime Function() _clock;
+  final WeatherService inner;
+  final Future<String?> Function() readCache;
+  final Future<void> Function(String) writeCache;
 
-  String _cacheKey(double lat, double lng) =>
-      'weather_snapshot_v2_${lat.toStringAsFixed(2)}_${lng.toStringAsFixed(2)}';
+  static const int _cacheMinutes = 30;
 
   @override
-  Future<WeatherSnapshot> forLocation(double lat, double lng) async {
-    final key = _cacheKey(lat, lng);
+  Future<WeatherSnapshot> forLocation(FarmLocation location) async {
+    String? raw;
     try {
-      final fresh = await _delegate.forLocation(lat, lng);
-      await _writeString(
-        key,
-        jsonEncode({
-          'temp': fresh.temperatureCelsius,
-          'code': fresh.weatherCode,
-          'fetchedAt': _clock().toIso8601String(),
-        }),
-      );
-      return fresh;
+      raw = await readCache();
     } catch (_) {
-      final cachedRaw = await _readString(key);
-      if (cachedRaw == null || cachedRaw.isEmpty) rethrow;
-      final map = jsonDecode(cachedRaw) as Map<String, dynamic>;
-      return WeatherSnapshot(
-        temperatureCelsius: (map['temp'] as num).toDouble(),
-        weatherCode: (map['code'] as num).toInt(),
-        fetchedAt: DateTime.parse(map['fetchedAt'] as String),
-        isFromCache: true,
-      );
+      raw = null;
+    }
+
+    WeatherSnapshot? cached;
+    if (raw != null && raw.isNotEmpty) {
+      cached = WeatherSnapshot.tryDecode(raw, isFromCache: true);
+    }
+
+    final fresh = cached != null &&
+        DateTime.now().toUtc().difference(cached.fetchedAt).inMinutes <
+            _cacheMinutes;
+    if (fresh) return cached;
+
+    try {
+      final result = await inner.forLocation(location);
+      try {
+        await writeCache(result.encode());
+      } catch (_) {}
+      return result;
+    } catch (e) {
+      if (cached != null) return cached;
+      rethrow;
     }
   }
 }

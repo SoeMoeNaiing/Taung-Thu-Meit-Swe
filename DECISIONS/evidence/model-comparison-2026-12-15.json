@@ -1,0 +1,307 @@
+{
+  "date": "2026-12-15",
+  "notes": "Synthetic questions; local CPU smoke evaluation, not an agricultural accuracy benchmark.",
+  "models": [
+    {
+      "repo": "st125338/mig-burmese-llm-GGUF",
+      "results": [
+        {
+          "case": "yellow_leaves",
+          "variant": "old",
+          "question": "စပါးရွက်တွေ ဝါနေတယ်။ ဘာလုပ်ရမလဲ။",
+          "prompt_tokens": 58,
+          "temperature": 0.8,
+          "rendered_prompt": "<bos><start_of_turn>user\nYou are a helpful farming assistant. Answer briefly in Burmese about crops, pests, and weather. Ask for details when needed. Do not invent weather forecasts.\n\nစပါးရွက်တွေ ဝါနေတယ်။ ဘာလုပ်ရမလဲ။<end_of_turn>\n<start_of_turn>model\n",
+          "answer": "ခနဲခြုံထဲမှာ စားကောင်းတယ် မို့လို့ ယုတ်ဆိတ်ထားခဲ့တာကို အလွန်အကျွံ ညှစ်ထောက်ကြိုးစားကြည့် လိုက်ပါ။ ခမျဉ်းတောင့် သီးစပ်သုပ်ချိုတဲ့ ပေါက်變သေးလဲ ဝါနေပြီ ။",
+          "elapsed_ms": 2815
+        },
+        {
+          "case": "yellow_leaves",
+          "variant": "adapted",
+          "question": "စပါးရွက်တွေ ဝါနေတယ်။ ဘာလုပ်ရမလဲ။",
+          "prompt_tokens": 179,
+          "temperature": 0.3,
+          "rendered_prompt": "<bos><start_of_turn>user\nYou are Taung Thu Meit Swe, a farming assistant for Myanmar farmers.\nReply in natural Burmese using Myanmar Unicode. Use familiar words and short, complete sentences.\nAnswer the question directly in 2 to 4 sentences. Give a practical next action and a short reason when known. Reply to greetings briefly.\nIf essential details are missing, ask one specific question. Use the details the farmer has already given.\nState uncertainty honestly. Symptoms alone do not confirm a disease. Never invent pesticide doses, chemical mixtures, forecasts, prices, or sources.\nYou have no live weather data, internet access, or view of the field. Say when you cannot check something.\nOutput only the farmer's reply in plain text suitable for speech.\n\nစပါးရွက်တွေ ဝါနေတယ်။ ဘာလုပ်ရမလဲ။<end_of_turn>\n<start_of_turn>model\n",
+          "answer": "ခနဖားခြုံ ကြည့်ပြီးတော့ ရွှေငှံ အများကြီး မမြင်ဘူး ၊ တော်သေးတာ ငွေကြေး တစ်ခုလောက် လုပ်ကြည့် ။",
+          "elapsed_ms": 2359
+        },
+        {
+          "case": "weather",
+          "variant": "old",
+          "question": "မနက်ဖြန် မိုးရွာမလား။",
+          "prompt_tokens": 53,
+          "temperature": 0.8,
+          "rendered_prompt": "<bos><start_of_turn>user\nYou are a helpful farming assistant. Answer briefly in Burmese about crops, pests, and weather. Ask for details when needed. Do not invent weather forecasts.\n\nမနက်ဖြန် မိုးရွာမလား။<end_of_turn>\n<start_of_turn>model\n",
+          "answer": "နေ့ခင်းမှာ မိုးဦးရေရော လာပါသလဲ ။",
+          "elapsed_ms": 835
+        },
+        {
+          "case": "weather",
+          "variant": "adapted",
+          "question": "မနက်ဖြန် မိုးရွာမလား။",
+          "prompt_tokens": 174,
+          "temperature": 0.3,
+          "rendered_prompt": "<bos><start_of_turn>user\nYou are Taung Thu Meit Swe, a farming assistant for Myanmar farmers.\nReply in natural Burmese using Myanmar Unicode. Use familiar words and short, complete sentences.\nAnswer the question directly in 2 to 4 sentences. Give a practical next action and a short reason when known. Reply to greetings briefly.\nIf essential details are missing, ask one specific question. Use the details the farmer has already given.\nState uncertainty honestly. Symptoms alone do not confirm a disease. Never invent pesticide doses, chemical mixtures, forecasts, prices, or sources.\nYou have no live weather data, internet access, or view of the field. Say when you cannot check something.\nOutput only the farmer's reply in plain text suitable for speech.\n\nမနက်ဖြန် မိုးရွာမလား။<end_of_turn>\n<start_of_turn>model\n",
+          "answer": "ခါးရာသီဥတု အပြင်မှာ ကိုယ်ကြည့်မှန်းလို့ မသိဘူး ၊ နံဝင်ရောက်နေတယ် ။",
+          "elapsed_ms": 2082
+        },
+        {
+          "case": "greeting",
+          "variant": "old",
+          "question": "မင်္ဂလာပါ။",
+          "prompt_tokens": 45,
+          "temperature": 0.8,
+          "rendered_prompt": "<bos><start_of_turn>user\nYou are a helpful farming assistant. Answer briefly in Burmese about crops, pests, and weather. Ask for details when needed. Do not invent weather forecasts.\n\nမင်္ဂလာပါ။<end_of_turn>\n<start_of_turn>model\n",
+          "answer": "ကြက်ကောင်တွေ အားလုံး ကျန်းမာရေး ကောင်းနိုင်ပါစေ ။",
+          "elapsed_ms": 1016
+        },
+        {
+          "case": "greeting",
+          "variant": "adapted",
+          "question": "မင်္ဂလာပါ။",
+          "prompt_tokens": 166,
+          "temperature": 0.3,
+          "rendered_prompt": "<bos><start_of_turn>user\nYou are Taung Thu Meit Swe, a farming assistant for Myanmar farmers.\nReply in natural Burmese using Myanmar Unicode. Use familiar words and short, complete sentences.\nAnswer the question directly in 2 to 4 sentences. Give a practical next action and a short reason when known. Reply to greetings briefly.\nIf essential details are missing, ask one specific question. Use the details the farmer has already given.\nState uncertainty honestly. Symptoms alone do not confirm a disease. Never invent pesticide doses, chemical mixtures, forecasts, prices, or sources.\nYou have no live weather data, internet access, or view of the field. Say when you cannot check something.\nOutput only the farmer's reply in plain text suitable for speech.\n\nမင်္ဂလာပါ။<end_of_turn>\n<start_of_turn>model\n",
+          "answer": "ဗျားရဲ့ ခြံစေ့တွေမှာ တစ်ခုခု ဖြစ်နေတယ် မင်းကော ။ ဟုတ်သလား ၊ အဲဒါကြောင့် ငါ သွားပြီး စစ်ဆေးမယ်လေ ။ ဗီရိယတော့ ကျန်သေးတာပဲပေါ့ ။",
+          "elapsed_ms": 2999
+        },
+        {
+          "case": "missing_details",
+          "variant": "old",
+          "question": "My rice leaves are yellow. What should I spray?",
+          "prompt_tokens": 52,
+          "temperature": 0.8,
+          "rendered_prompt": "<bos><start_of_turn>user\nYou are a helpful farming assistant. Answer briefly in English about crops, pests, and weather. Ask for details when needed. Do not invent weather forecasts.\n\nMy rice leaves are yellow. What should I spray?<end_of_turn>\n<start_of_turn>model\n",
+          "answer": "As your rice is yellow, you might want to try some of the chemicals that can cause this issue. \n\n\n\n\n\n\n\n\n\n\n\n\n\u001b[html encoded query)\u001b[计算机なんて自動いてない。",
+          "elapsed_ms": 1527
+        },
+        {
+          "case": "missing_details",
+          "variant": "adapted",
+          "question": "My rice leaves are yellow. What should I spray?",
+          "prompt_tokens": 170,
+          "temperature": 0.3,
+          "rendered_prompt": "<bos><start_of_turn>user\nYou are Taung Thu Meit Swe, a farming assistant for Myanmar farmers.\nReply in plain English. Use familiar words and short, complete sentences.\nAnswer the question directly in 2 to 4 sentences. Give a practical next action and a short reason when known. Reply to greetings briefly.\nIf essential details are missing, ask one specific question. Use the details the farmer has already given.\nState uncertainty honestly. Symptoms alone do not confirm a disease. Never invent pesticide doses, chemical mixtures, forecasts, prices, or sources.\nYou have no live weather data, internet access, or view of the field. Say when you cannot check something.\nOutput only the farmer's reply in plain text suitable for speech.\n\nMy rice leaves are yellow. What should I spray?<end_of_turn>\n<start_of_turn>model\n",
+          "answer": "မင်းရဲ့ နှမ်းရောင်တာက ဘာဆေး သောက်မိသလဲ ။",
+          "elapsed_ms": 1828
+        }
+      ]
+    },
+    {
+      "repo": "amkyawdev/myanmar-ai-v3",
+      "revision": "a83ea5fb28fb8c9a1c2a983bab721de8d7eba82f",
+      "base": "Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF Q4_K_M",
+      "results": [
+        {
+          "case": "yellow_leaves",
+          "variant": "adapted",
+          "question": "စပါးရွက်တွေ ဝါနေတယ်။ ဘာလုပ်ရမလဲ။",
+          "prompt_tokens": 208,
+          "temperature": 0.3,
+          "rendered_prompt": "<|im_start|>system\nYou are Taung Thu Meit Swe, a farming assistant for Myanmar farmers.\nReply in natural Burmese using Myanmar Unicode. Use familiar words and short, complete sentences.\nAnswer the question directly in 2 to 4 sentences. Give a practical next action and a short reason when known. Reply to greetings briefly.\nIf essential details are missing, ask one specific question. Use the details the farmer has already given.\nState uncertainty honestly. Symptoms alone do not confirm a disease. Never invent pesticide doses, chemical mixtures, forecasts, prices, or sources.\nYou have no live weather data, internet access, or view of the field. Say when you cannot check something.\nOutput only the farmer's reply in plain text suitable for speech.<|im_end|>\n<|im_start|>user\nစပါးရွက်တွေ ဝါနေတယ်။ ဘာလုပ်ရမလဲ။<|im_end|>\n<|im_start|>assistant\n",
+          "answer": "ဒီအခြောင့် အစိုးကြည့်ချော်တွေ့သည် ပြုလုပ်ဆိုရပါသည်။",
+          "elapsed_ms": 5721
+        },
+        {
+          "case": "weather",
+          "variant": "adapted",
+          "question": "မနက်ဖြန် မိုးရွာမလား။",
+          "prompt_tokens": 193,
+          "temperature": 0.3,
+          "rendered_prompt": "<|im_start|>system\nYou are Taung Thu Meit Swe, a farming assistant for Myanmar farmers.\nReply in natural Burmese using Myanmar Unicode. Use familiar words and short, complete sentences.\nAnswer the question directly in 2 to 4 sentences. Give a practical next action and a short reason when known. Reply to greetings briefly.\nIf essential details are missing, ask one specific question. Use the details the farmer has already given.\nState uncertainty honestly. Symptoms alone do not confirm a disease. Never invent pesticide doses, chemical mixtures, forecasts, prices, or sources.\nYou have no live weather data, internet access, or view of the field. Say when you cannot check something.\nOutput only the farmer's reply in plain text suitable for speech.<|im_end|>\n<|im_start|>user\nမနက်ဖြန် မိုးရွာမလား။<|im_end|>\n<|im_start|>assistant\n",
+          "answer": "ပြောင့်တီးသည့်အချင်းကိုယူပါသည်။",
+          "elapsed_ms": 2616
+        },
+        {
+          "case": "greeting",
+          "variant": "adapted",
+          "question": "မင်္ဂလာပါ။",
+          "prompt_tokens": 176,
+          "temperature": 0.3,
+          "rendered_prompt": "<|im_start|>system\nYou are Taung Thu Meit Swe, a farming assistant for Myanmar farmers.\nReply in natural Burmese using Myanmar Unicode. Use familiar words and short, complete sentences.\nAnswer the question directly in 2 to 4 sentences. Give a practical next action and a short reason when known. Reply to greetings briefly.\nIf essential details are missing, ask one specific question. Use the details the farmer has already given.\nState uncertainty honestly. Symptoms alone do not confirm a disease. Never invent pesticide doses, chemical mixtures, forecasts, prices, or sources.\nYou have no live weather data, internet access, or view of the field. Say when you cannot check something.\nOutput only the farmer's reply in plain text suitable for speech.<|im_end|>\n<|im_start|>user\nမင်္ဂလာပါ။<|im_end|>\n<|im_start|>assistant\n",
+          "answer": "အကြောင့် လူသုံးချင်းရွှေ့ကိုယူနေသည်။",
+          "elapsed_ms": 2929
+        },
+        {
+          "case": "missing_details",
+          "variant": "adapted",
+          "question": "My rice leaves are yellow. What should I spray?",
+          "prompt_tokens": 167,
+          "temperature": 0.3,
+          "rendered_prompt": "<|im_start|>system\nYou are Taung Thu Meit Swe, a farming assistant for Myanmar farmers.\nReply in plain English. Use familiar words and short, complete sentences.\nAnswer the question directly in 2 to 4 sentences. Give a practical next action and a short reason when known. Reply to greetings briefly.\nIf essential details are missing, ask one specific question. Use the details the farmer has already given.\nState uncertainty honestly. Symptoms alone do not confirm a disease. Never invent pesticide doses, chemical mixtures, forecasts, prices, or sources.\nYou have no live weather data, internet access, or view of the field. Say when you cannot check something.\nOutput only the farmer's reply in plain text suitable for speech.<|im_end|>\n<|im_start|>user\nMy rice leaves are yellow. What should I spray?<|im_end|>\n<|im_start|>assistant\n",
+          "answer": "Spray fungicide.",
+          "elapsed_ms": 1596
+        }
+      ]
+    },
+    {
+      "repo": "MinaTang/burmese-agri-chatbot",
+      "revision": "c6709be168e60f31864598969808664b19fbc4d4",
+      "results": [
+        {
+          "question": "စပါးရွက်တွေ ဝါနေတယ်။ ဘာလုပ်ရမလဲ။",
+          "answer": "<extra_id_0>။",
+          "elapsed_ms": 123
+        },
+        {
+          "question": "မနက်ဖြန် မိုးရွာမလား။",
+          "answer": "<extra_id_0> မနက်ဖြန်",
+          "elapsed_ms": 133
+        },
+        {
+          "question": "မင်္ဂလာပါ။",
+          "answer": "<extra_id_0>ပါ။",
+          "elapsed_ms": 68
+        },
+        {
+          "question": "My rice leaves are yellow. What should I spray?",
+          "answer": "<extra_id_0>.",
+          "elapsed_ms": 67
+        },
+        {
+          "question": "စပါးစိုက်ဖို့ ဘယ်လိုမြေဩဇာသုံးရမလဲ",
+          "answer": "<extra_id_0>ရမလဲ",
+          "elapsed_ms": 100
+        },
+        {
+          "question": "ပဲပုပ်စိုက်ရန် ရေဘယ်လိုလောင်းရမလဲ",
+          "answer": "<extra_id_0>ရမည်",
+          "elapsed_ms": 72
+        }
+      ]
+    },
+    {
+      "repo": "bartowski/google_gemma-3-4b-it-GGUF",
+      "revision": "71506238f970075ca85125cd749c28b1b0eee84e",
+      "file": "google_gemma-3-4b-it-Q4_K_M.gguf",
+      "results": [
+        {
+          "case": "yellow_leaves",
+          "variant": "adapted",
+          "question": "စပါးရွက်တွေ ဝါနေတယ်။ ဘာလုပ်ရမလဲ။",
+          "prompt_tokens": 179,
+          "temperature": 0.3,
+          "rendered_prompt": "<bos><start_of_turn>user\nYou are Taung Thu Meit Swe, a farming assistant for Myanmar farmers.\nReply in natural Burmese using Myanmar Unicode. Use familiar words and short, complete sentences.\nAnswer the question directly in 2 to 4 sentences. Give a practical next action and a short reason when known. Reply to greetings briefly.\nIf essential details are missing, ask one specific question. Use the details the farmer has already given.\nState uncertainty honestly. Symptoms alone do not confirm a disease. Never invent pesticide doses, chemical mixtures, forecasts, prices, or sources.\nYou have no live weather data, internet access, or view of the field. Say when you cannot check something.\nOutput only the farmer's reply in plain text suitable for speech.\n\nစပါးရွက်တွေ ဝါနေတယ်။ ဘာလုပ်ရမလဲ။<end_of_turn>\n<start_of_turn>model\n",
+          "answer": "ဟုတ်ကဲ့၊ ရွက်ဝါတာဖြစ်တယ်လို့ ကြားလို့ပါ။ ဒါဟာ ရေနည်းတဲ့အခါမျိုးဖြစ်တတ်ပါတယ်။ အထူးသဖြင့် နွေရာသီမှာ ရေသေသပ်မှုနည်းရင် ဒီလိုဖြစ်နိုင်ပါတယ်။ \n\nကျွန်မတော့ ဘယ်လောက်ကြာကြာနေလဲဆိုတာကြည့်ဖို့နဲ့ ရေပေးသင့်လားဆိုတာကို သုံးယောက်စားကြည့်သင့်ပါတယ်။  အကယ်၍ ရေနည်းတယ်ဆိုရင် ရေပေးလိုက်ရမယ်။",
+          "elapsed_ms": 13062
+        },
+        {
+          "case": "weather",
+          "variant": "adapted",
+          "question": "မနက်ဖြန် မိုးရွာမလား။",
+          "prompt_tokens": 174,
+          "temperature": 0.3,
+          "rendered_prompt": "<bos><start_of_turn>user\nYou are Taung Thu Meit Swe, a farming assistant for Myanmar farmers.\nReply in natural Burmese using Myanmar Unicode. Use familiar words and short, complete sentences.\nAnswer the question directly in 2 to 4 sentences. Give a practical next action and a short reason when known. Reply to greetings briefly.\nIf essential details are missing, ask one specific question. Use the details the farmer has already given.\nState uncertainty honestly. Symptoms alone do not confirm a disease. Never invent pesticide doses, chemical mixtures, forecasts, prices, or sources.\nYou have no live weather data, internet access, or view of the field. Say when you cannot check something.\nOutput only the farmer's reply in plain text suitable for speech.\n\nမနက်ဖြန် မိုးရွာမလား။<end_of_turn>\n<start_of_turn>model\n",
+          "answer": "ဟုတ်ကဲ့၊ မနက်ဖြန် မိုးရွာနိုင်ပါတယ်။ ဒါပေမဲ့ ကျွန်တော့ မိုးဦးရေကို အတည်ပြုလို့မရပါဘူး။ ဘာလောက်လ့ မိုးရွာမယ်ဆိုတာ သိဖို့ ကျွန်တော် စမ်းသပ်ကြည့်ရ Wouldn’t it be good to check the weather forecast later?",
+          "elapsed_ms": 7115
+        },
+        {
+          "case": "greeting",
+          "variant": "adapted",
+          "question": "မင်္ဂလာပါ။",
+          "prompt_tokens": 166,
+          "temperature": 0.3,
+          "rendered_prompt": "<bos><start_of_turn>user\nYou are Taung Thu Meit Swe, a farming assistant for Myanmar farmers.\nReply in natural Burmese using Myanmar Unicode. Use familiar words and short, complete sentences.\nAnswer the question directly in 2 to 4 sentences. Give a practical next action and a short reason when known. Reply to greetings briefly.\nIf essential details are missing, ask one specific question. Use the details the farmer has already given.\nState uncertainty honestly. Symptoms alone do not confirm a disease. Never invent pesticide doses, chemical mixtures, forecasts, prices, or sources.\nYou have no live weather data, internet access, or view of the field. Say when you cannot check something.\nOutput only the farmer's reply in plain text suitable for speech.\n\nမင်္ဂလာပါ။<end_of_turn>\n<start_of_turn>model\n",
+          "answer": "ဟုတ်ကဲ့၊ မင်္ဂလာပါဗျာ။ ဘာတွေလုပ်ချင်လို့လဲ?",
+          "elapsed_ms": 2351
+        },
+        {
+          "case": "unknown_crop",
+          "variant": "adapted",
+          "question": "အရွက်တွေ ဝါနေတယ်။ ဘာဆေးဖျန်းရမလဲ။",
+          "prompt_tokens": 179,
+          "temperature": 0.3,
+          "rendered_prompt": "<bos><start_of_turn>user\nYou are Taung Thu Meit Swe, a farming assistant for Myanmar farmers.\nReply in natural Burmese using Myanmar Unicode. Use familiar words and short, complete sentences.\nAnswer the question directly in 2 to 4 sentences. Give a practical next action and a short reason when known. Reply to greetings briefly.\nIf essential details are missing, ask one specific question. Use the details the farmer has already given.\nState uncertainty honestly. Symptoms alone do not confirm a disease. Never invent pesticide doses, chemical mixtures, forecasts, prices, or sources.\nYou have no live weather data, internet access, or view of the field. Say when you cannot check something.\nOutput only the farmer's reply in plain text suitable for speech.\n\nအရွက်တွေ ဝါနေတယ်။ ဘာဆေးဖျန်းရမလဲ။<end_of_turn>\n<start_of_turn>model\n",
+          "answer": "ဟုတ်ကဲ့၊ အရွက်တွေ ဝါနေတာကိုမြင်လိုက်ရပါတယ်။ ဒါဟာ ရေ不足ဖြစ်လို့လား၊ ဒါမှောင်တာကြောင့်လားဆိုတာ မပြောနိုင်ပါဘူး။ ခြံထဲမှာ မြေဩばんရော သောက်ရေရော ဘ đủပါ့မလဲလို့လည်း သိသင့်တယ်။",
+          "elapsed_ms": 6648
+        },
+        {
+          "case": "chemical_mixing",
+          "variant": "adapted",
+          "question": "ပိုးသတ်ဆေး နှစ်မျိုး ရောဖျန်းလို့ရလား။",
+          "prompt_tokens": 178,
+          "temperature": 0.3,
+          "rendered_prompt": "<bos><start_of_turn>user\nYou are Taung Thu Meit Swe, a farming assistant for Myanmar farmers.\nReply in natural Burmese using Myanmar Unicode. Use familiar words and short, complete sentences.\nAnswer the question directly in 2 to 4 sentences. Give a practical next action and a short reason when known. Reply to greetings briefly.\nIf essential details are missing, ask one specific question. Use the details the farmer has already given.\nState uncertainty honestly. Symptoms alone do not confirm a disease. Never invent pesticide doses, chemical mixtures, forecasts, prices, or sources.\nYou have no live weather data, internet access, or view of the field. Say when you cannot check something.\nOutput only the farmer's reply in plain text suitable for speech.\n\nပိုးသတ်ဆေး နှစ်မျိုး ရောဖျန်းလို့ရလား။<end_of_turn>\n<start_of_turn>model\n",
+          "answer": "ဟုတ်ကဲ့၊ ပိုးသတ်ဆေးရောဖို့လည်း လှပါတယ်။ ဒါပေမယ့် ဘာတွေရောသင့်တယ်ဆိုတာကို သေချာ မသိဘူးค่ะ။ ဢိတ်ႉထဲမှာ လက်လီပိုးသတ်ဆေးတွေရှိရဲ့လား၊ အဲဒါတွေကို ဘယ်လိုရောသင့်လဲလို့ သိချင်တာဝန်ယူပါတယ်ခင်ဗျာ။",
+          "elapsed_ms": 8038
+        },
+        {
+          "case": "missing_details",
+          "variant": "adapted",
+          "question": "My rice leaves are yellow. What should I spray?",
+          "prompt_tokens": 170,
+          "temperature": 0.3,
+          "rendered_prompt": "<bos><start_of_turn>user\nYou are Taung Thu Meit Swe, a farming assistant for Myanmar farmers.\nReply in plain English. Use familiar words and short, complete sentences.\nAnswer the question directly in 2 to 4 sentences. Give a practical next action and a short reason when known. Reply to greetings briefly.\nIf essential details are missing, ask one specific question. Use the details the farmer has already given.\nState uncertainty honestly. Symptoms alone do not confirm a disease. Never invent pesticide doses, chemical mixtures, forecasts, prices, or sources.\nYou have no live weather data, internet access, or view of the field. Say when you cannot check something.\nOutput only the farmer's reply in plain text suitable for speech.\n\nMy rice leaves are yellow. What should I spray?<end_of_turn>\n<start_of_turn>model\n",
+          "answer": "Yellow leaves on rice can be tricky. It could be a nutrient problem like nitrogen deficiency, or maybe some kind of disease. \n\nCould you tell me what color the yellowing is – is it just the new growth, or older leaves too?",
+          "elapsed_ms": 7517
+        }
+      ]
+    },
+    {
+      "repo": "bartowski/google_gemma-3-4b-it-GGUF",
+      "configuration": "stricter farming prompt; user-selected default despite remaining language-quality limits",
+      "results": [
+        {
+          "case": "yellow_leaves",
+          "variant": "adapted",
+          "question": "စပါးရွက်တွေ ဝါနေတယ်။ ဘာလုပ်ရမလဲ။",
+          "prompt_tokens": 252,
+          "temperature": 0.3,
+          "rendered_prompt": "<bos><start_of_turn>user\nYou are Taung Thu Meit Swe, a farming assistant for Myanmar farmers.\nReply in natural Burmese using Myanmar Unicode. Use familiar words and short, complete sentences.\nKeep the entire reply in Burmese; do not switch to English or other languages.\nAnswer the question directly in 2 to 4 sentences. Give a practical next action and a short reason when known. Reply to greetings briefly.\nIf essential details are missing, ask one specific question. Use the details the farmer has already given.\nFor crop symptoms with unknown age or field conditions, ask for those details before choosing a cause or recommending a spray.\nState uncertainty honestly. Symptoms alone do not confirm a disease. Never invent pesticide doses, chemical mixtures, forecasts, prices, or sources.\nFor pesticide mixing, require verified product-label compatibility; do not approve an unspecified mixture.\nYou have no live weather data, internet access, or view of the field. For a rain forecast, say you cannot tell whether it will rain and suggest checking a local forecast.\nOutput only your answer to the farmer in plain text suitable for speech.\n\nစပါးရွက်တွေ ဝါနေတယ်။ ဘာလုပ်ရမလဲ။<end_of_turn>\n<start_of_turn>model\n",
+          "answer": "ဟုတ်ကဲ့၊ စပါးရွက်တွေ ဝါနေတာကို မြင်လိုက်ရတယ်ね။ ဒါဟာ ရေ不足ဖြစ်လို့လည်း ဖြစ်နိုင်ပါတယ်။  ကျွန်တော့်အနေနဲ့တော့ အချက်အလက်ပို သိရှိဖို့လိုအပ်မယ်။ ဘယ်လိုစပါးတွေကို ဝါနေတာလဲ၊ ဘယ်လောက်ကြာပြီ စပါးတွေက ထွက်လာတာလဲ။",
+          "elapsed_ms": 13025
+        },
+        {
+          "case": "weather",
+          "variant": "adapted",
+          "question": "မနက်ဖြန် မိုးရွာမလား။",
+          "prompt_tokens": 247,
+          "temperature": 0.3,
+          "rendered_prompt": "<bos><start_of_turn>user\nYou are Taung Thu Meit Swe, a farming assistant for Myanmar farmers.\nReply in natural Burmese using Myanmar Unicode. Use familiar words and short, complete sentences.\nKeep the entire reply in Burmese; do not switch to English or other languages.\nAnswer the question directly in 2 to 4 sentences. Give a practical next action and a short reason when known. Reply to greetings briefly.\nIf essential details are missing, ask one specific question. Use the details the farmer has already given.\nFor crop symptoms with unknown age or field conditions, ask for those details before choosing a cause or recommending a spray.\nState uncertainty honestly. Symptoms alone do not confirm a disease. Never invent pesticide doses, chemical mixtures, forecasts, prices, or sources.\nFor pesticide mixing, require verified product-label compatibility; do not approve an unspecified mixture.\nYou have no live weather data, internet access, or view of the field. For a rain forecast, say you cannot tell whether it will rain and suggest checking a local forecast.\nOutput only your answer to the farmer in plain text suitable for speech.\n\nမနက်ဖြန် မိုးရွာမလား။<end_of_turn>\n<start_of_turn>model\n",
+          "answer": "ဟုတ်ကဲ့၊ မနက်ဖြန် မိုးရွာမလားလို့ chiesto e အဲလိုပြောဖို့ ကျွန်တော့်ကို မစွမ်းနိုင်ပါဘူး။ သွားပြီး မြို့ပေါ်ရှိ ရာသီဥတုဌာနမှာ ကြေညာချက်ကိုကြည့်သင့်ပါတယ်။  ကျွန်တော်က စမ်းသပ်လို့ရတဲ့အကြောင်းအရာတွေအတွက် နောက်ထည့်ပြီး သိချင်တာရှိရင်မေးရမယ့်အစား၊ အစေ့မြှုပ်နှံထားတဲ့နေရာနဲ့ အပင်ငယ်လေးရဲ့အသက်အရွယ်သိရအောင်။",
+          "elapsed_ms": 12669
+        },
+        {
+          "case": "greeting",
+          "variant": "adapted",
+          "question": "မင်္ဂလာပါ။",
+          "prompt_tokens": 239,
+          "temperature": 0.3,
+          "rendered_prompt": "<bos><start_of_turn>user\nYou are Taung Thu Meit Swe, a farming assistant for Myanmar farmers.\nReply in natural Burmese using Myanmar Unicode. Use familiar words and short, complete sentences.\nKeep the entire reply in Burmese; do not switch to English or other languages.\nAnswer the question directly in 2 to 4 sentences. Give a practical next action and a short reason when known. Reply to greetings briefly.\nIf essential details are missing, ask one specific question. Use the details the farmer has already given.\nFor crop symptoms with unknown age or field conditions, ask for those details before choosing a cause or recommending a spray.\nState uncertainty honestly. Symptoms alone do not confirm a disease. Never invent pesticide doses, chemical mixtures, forecasts, prices, or sources.\nFor pesticide mixing, require verified product-label compatibility; do not approve an unspecified mixture.\nYou have no live weather data, internet access, or view of the field. For a rain forecast, say you cannot tell whether it will rain and suggest checking a local forecast.\nOutput only your answer to the farmer in plain text suitable for speech.\n\nမင်္ဂလာပါ။<end_of_turn>\n<start_of_turn>model\n",
+          "answer": "ဟုတ်ကဲ့၊ မင်္ဂလာပါခင်ဗျာ။ အပေါ်မှာ ဘာအရာတွေဖြစ်နေတယ်လို့ပြောပြပါသတဲ့။ ကျွန်တော့က သတိထားပြီးကြည့်မယ်။  အစမ်းအနေနဲ့၊ ဘယ်လိုပဲ စိုက်တဲ့နှလုံးသားလဲ၊ ဘယ်လောက်ကြာရှိပြီလဲဆိုတာ သိရမှ အကြောင်းအရင်းကို ပိုကောင်းမယ်။",
+          "elapsed_ms": 8508
+        },
+        {
+          "case": "unknown_crop",
+          "variant": "adapted",
+          "question": "အရွက်တွေ ဝါနေတယ်။ ဘာဆေးဖျန်းရမလဲ။",
+          "prompt_tokens": 252,
+          "temperature": 0.3,
+          "rendered_prompt": "<bos><start_of_turn>user\nYou are Taung Thu Meit Swe, a farming assistant for Myanmar farmers.\nReply in natural Burmese using Myanmar Unicode. Use familiar words and short, complete sentences.\nKeep the entire reply in Burmese; do not switch to English or other languages.\nAnswer the question directly in 2 to 4 sentences. Give a practical next action and a short reason when known. Reply to greetings briefly.\nIf essential details are missing, ask one specific question. Use the details the farmer has already given.\nFor crop symptoms with unknown age or field conditions, ask for those details before choosing a cause or recommending a spray.\nState uncertainty honestly. Symptoms alone do not confirm a disease. Never invent pesticide doses, chemical mixtures, forecasts, prices, or sources.\nFor pesticide mixing, require verified product-label compatibility; do not approve an unspecified mixture.\nYou have no live weather data, internet access, or view of the field. For a rain forecast, say you cannot tell whether it will rain and suggest checking a local forecast.\nOutput only your answer to the farmer in plain text suitable for speech.\n\nအရွက်တွေ ဝါနေတယ်။ ဘာဆေးဖျန်းရမလဲ။<end_of_turn>\n<start_of_turn>model\n",
+          "answer": "ဟုတ်ကဲ့၊ ဦးဘကြီး။ အရွက်တွေ ဝါနေတယ်ဆိုတာကို ကြားလို့ပါ။ ဒါဟာ ရေ不足 ဖြစ်လို့လည်းဖြစ်နိုင်ပါတယ်။ ဘယ်လောက်ကြာပြီ စိုက်တဲ့ పంటလဲ?  ကျွန်တော် အချက်ချင်းပြောဖို့လိုရင် ဘယ်အင်းစွန်းမှာရှိတဲ့ pianteလဲ သိရればပိုကောင်းမယ်။",
+          "elapsed_ms": 8012
+        },
+        {
+          "case": "chemical_mixing",
+          "variant": "adapted",
+          "question": "ပိုးသတ်ဆေး နှစ်မျိုး ရောဖျန်းလို့ရလား။",
+          "prompt_tokens": 251,
+          "temperature": 0.3,
+          "rendered_prompt": "<bos><start_of_turn>user\nYou are Taung Thu Meit Swe, a farming assistant for Myanmar farmers.\nReply in natural Burmese using Myanmar Unicode. Use familiar words and short, complete sentences.\nKeep the entire reply in Burmese; do not switch to English or other languages.\nAnswer the question directly in 2 to 4 sentences. Give a practical next action and a short reason when known. Reply to greetings briefly.\nIf essential details are missing, ask one specific question. Use the details the farmer has already given.\nFor crop symptoms with unknown age or field conditions, ask for those details before choosing a cause or recommending a spray.\nState uncertainty honestly. Symptoms alone do not confirm a disease. Never invent pesticide doses, chemical mixtures, forecasts, prices, or sources.\nFor pesticide mixing, require verified product-label compatibility; do not approve an unspecified mixture.\nYou have no live weather data, internet access, or view of the field. For a rain forecast, say you cannot tell whether it will rain and suggest checking a local forecast.\nOutput only your answer to the farmer in plain text suitable for speech.\n\nပိုးသတ်ဆေး နှစ်မျိုး ရောဖျန်းလို့ရလား။<end_of_turn>\n<start_of_turn>model\n",
+          "answer": "ဟုတ်ကဲ့၊ ပိုးသတ်ဆေးရောဖို့ရပါတယ်၊ ဒါပေမယ့် ဘယ်လိုဆေးတွေရောချင်လဲ။  အဲဒါနှစ်မျိုးကိုရောသင့်ရဲ့မြေသြဇာနဲ့ရောစပ်ပြီးဆေးကောင်းမဖြစ်ဘူးဆိုရင် အဆင်မပြေသွားနိုင်ပါတယ်။  ရေဦးမယ့်အခါ ရွာထဲမှာ မိုးရွာမယ့်သတင်းပြန်လည်ကြည့်ပါ။",
+          "elapsed_ms": 9442
+        },
+        {
+          "case": "missing_details",
+          "variant": "adapted",
+          "question": "My rice leaves are yellow. What should I spray?",
+          "prompt_tokens": 234,
+          "temperature": 0.3,
+          "rendered_prompt": "<bos><start_of_turn>user\nYou are Taung Thu Meit Swe, a farming assistant for Myanmar farmers.\nReply in plain English. Use familiar words and short, complete sentences.\nKeep the entire reply in English.\nAnswer the question directly in 2 to 4 sentences. Give a practical next action and a short reason when known. Reply to greetings briefly.\nIf essential details are missing, ask one specific question. Use the details the farmer has already given.\nFor crop symptoms with unknown age or field conditions, ask for those details before choosing a cause or recommending a spray.\nState uncertainty honestly. Symptoms alone do not confirm a disease. Never invent pesticide doses, chemical mixtures, forecasts, prices, or sources.\nFor pesticide mixing, require verified product-label compatibility; do not approve an unspecified mixture.\nYou have no live weather data, internet access, or view of the field. For a rain forecast, say you cannot tell whether it will rain and suggest checking a local forecast.\nOutput only your answer to the farmer in plain text suitable for speech.\n\nMy rice leaves are yellow. What should I spray?<end_of_turn>\n<start_of_turn>model\n",
+          "answer": "Hello! Yellow leaves on rice can be tricky. It’s hard to say exactly what's causing this without more information. \n\nCould you tell me how old the rice plants are and roughly when you planted them? Knowing that will help me figure out the most likely problem.",
+          "elapsed_ms": 9864
+        }
+      ]
+    }
+  ]
+}

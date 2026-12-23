@@ -1,11 +1,11 @@
 {
-    "name": "taung_thu_meit_swe",
-    "short_name": "taung_thu_meit_swe",
+    "name": "Taung Thu Meit Swe",
+    "short_name": "Taung Thu Meit Swe",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#075B46",
+    "theme_color": "#075B46",
+    "description": "Digital Companion for Farmer",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

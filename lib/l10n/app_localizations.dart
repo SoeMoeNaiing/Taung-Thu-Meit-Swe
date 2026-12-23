@@ -230,6 +230,48 @@ abstract class AppLocalizations {
   /// **'Listening... tap again to stop'**
   String get voiceListeningLabel;
 
+  /// No description provided for @voiceSpeakingLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'AI Speaking...'**
+  String get voiceSpeakingLabel;
+
+  /// No description provided for @voiceStopLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop'**
+  String get voiceStopLabel;
+
+  /// No description provided for @voiceSpeakReplyLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Speak Reply'**
+  String get voiceSpeakReplyLabel;
+
+  /// No description provided for @voiceInitializing.
+  ///
+  /// In en, this message translates to:
+  /// **'Initializing AI models...'**
+  String get voiceInitializing;
+
+  /// No description provided for @voiceInitAsr.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading speech recognition (Narasar)...'**
+  String get voiceInitAsr;
+
+  /// No description provided for @voiceInitLlm.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading Gemma 3 4B...'**
+  String get voiceInitLlm;
+
+  /// No description provided for @voiceInitTts.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading voice synthesis (Nara Mini - shoon)...'**
+  String get voiceInitTts;
+
   /// No description provided for @voiceSamplePrompt.
   ///
   /// In en, this message translates to:

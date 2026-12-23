@@ -40,4 +40,9 @@ class AppwriteConfig {
     'APPWRITE_SHOP_ORDERS_COLLECTION_ID',
     defaultValue: 'shop_orders',
   );
+
+  static const String shopsBucketId = String.fromEnvironment(
+    'APPWRITE_SHOPS_BUCKET_ID',
+    defaultValue: 'agricultural-documents',
+  );
 }

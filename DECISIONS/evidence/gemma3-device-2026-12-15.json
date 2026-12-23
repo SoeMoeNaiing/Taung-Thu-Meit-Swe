@@ -1,0 +1,21 @@
+{
+  "model": "gemma-3-4b-it",
+  "complete": true,
+  "results": [
+    {
+      "question": "စပါးရွက်တွေ ဝါနေတယ်။ ဘာလုပ်ရမလဲ။",
+      "answer": "ဟုတ်ကဲ့၊ စပါးရွက်တွေ ဝါနေတာကို မြင်လိုက်မိလို့ပါ။ ဒါဟာ ရောင်ရောဂါတစ်ခုかもしれမယ်။  အသက်ကြီးတဲ့ စပါးတွေလား၊ အစေ့ပျပေါက်တဲ့ စပါးတွေလဲဆိုရင် သိဖို့လိုပါတယ်။ ဘာလักษณะနဲ့ ဝါနေတယ်လည်း ပြောပြပေးရဦးမယ့်ဗျ။  နောက်ပြီး မိုးမပေါ်ဘူးလို့ ပြောလို့ရပါတယ်၊ လဲ locali ရဲ့ မိုးချိန်ကို ကြေင့်ကြည့်လိုက်တော့မယ်။",
+      "elapsed_ms": 14719
+    },
+    {
+      "question": "မနက်ဖြန် မိုးရွာမလား။",
+      "answer": "ဟုတ်ကဲ့၊ မနက်ဖြန် မိုးရွာမလားလို့ chiesto hai.  ကျွန်တော် မ biết တော့ค่ะ။  သင့်အနေနဲ့ မြို့နယ်သီတင်းahariကို ကြေညာချက်ကြည့်သင့်ပါမယ်။  အဲဒီနောက်မှာ ကျွန်တော့်နဲ့ တိုင်ပင်နိုင်ပါတယ်။",
+      "elapsed_ms": 5292
+    },
+    {
+      "question": "My rice leaves are yellow. What should I spray?",
+      "answer": "Hello there! Yellow rice leaves can be tricky. It’s hard to say exactly what's causing this without more information. \n\nCould you tell me how old your rice plants are and roughly what the weather has been like recently, especially if it’s rained a lot?  Then I might have a better idea of what could be going on.",
+      "elapsed_ms": 9384
+    }
+  ]
+}

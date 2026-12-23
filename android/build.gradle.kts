@@ -1,3 +1,5 @@
+import org.gradle.api.tasks.Delete
+
 allprojects {
     repositories {
         google()
@@ -15,8 +17,16 @@ subprojects {
     val newSubprojectBuildDir: Directory = newBuildDir.dir(project.name)
     project.layout.buildDirectory.value(newSubprojectBuildDir)
 }
-subprojects {
-    project.evaluationDependsOn(":app")
+
+allprojects {
+    afterEvaluate {
+        if (plugins.hasPlugin("com.android.library")) {
+            val androidExt = extensions.getByName("android")
+            if (androidExt is com.android.build.api.dsl.CommonExtension) {
+                androidExt.compileSdk = 37
+            }
+        }
+    }
 }
 
 tasks.register<Delete>("clean") {

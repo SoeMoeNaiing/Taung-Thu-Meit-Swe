@@ -86,6 +86,29 @@ class AppLocalizationsMy extends AppLocalizations {
   String get voiceListeningLabel => 'နားထောင်နေပါသည်... ရပ်ရန် ထပ်နှိပ်ပါ';
 
   @override
+  String get voiceSpeakingLabel => 'AI အသံဖြင့် ဖော်ပြနေပါသည်...';
+
+  @override
+  String get voiceStopLabel => 'ရပ်မည်';
+
+  @override
+  String get voiceSpeakReplyLabel => 'အသံဖြင့် နားထောင်မည်';
+
+  @override
+  String get voiceInitializing => 'AI မော်ဒောက်များ ＊ậလုပ်ဆောင်နေပါသည်...';
+
+  @override
+  String get voiceInitAsr =>
+      'စကားလက်ခံမော်ဒောက် (Narasar) ＊ậလုပ်ဆောင်နေပါသည်...';
+
+  @override
+  String get voiceInitLlm => 'Gemma 3 4B မော်ဒယ်ကို စတင်နေသည်...';
+
+  @override
+  String get voiceInitTts =>
+      'စကားဖန်တီးမော်ဒောက် (Nara Mini - shoon) ＊ậလုပ်ဆောင်နေပါသည်...';
+
+  @override
   String get voiceSamplePrompt => 'စပါးရွက်များ အဘယ်ကြောင့် ဝါလာသနည်း။';
 
   @override

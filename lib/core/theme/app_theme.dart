@@ -29,13 +29,13 @@ class AppColors extends ThemeExtension<AppColors> {
   final Color accentInfoTint;
 
   static const AppColors light = AppColors(
-    bgPage: Color(0xFFF8FAFC),
+    bgPage: Color(0xFFF6F8F1),
     bgSurface: Color(0xFFFFFFFF),
-    borderSubtle: Color(0xFFE2E8F0),
-    textMain: Color(0xFF0F172A),
-    textMuted: Color(0xFF475569),
-    brandPrimary: Color(0xFF166534),
-    brandTint: Color(0xFFDCFCE7),
+    borderSubtle: Color(0xFFDDE6DB),
+    textMain: Color(0xFF152F26),
+    textMuted: Color(0xFF52665B),
+    brandPrimary: Color(0xFF075B46),
+    brandTint: Color(0xFFDBF1DF),
     accentHarvest: Color(0xFFD97706),
     accentHarvestTint: Color(0xFFFEF3C7),
     accentInfo: Color(0xFF0284C7),
@@ -187,7 +187,7 @@ class AppTheme {
         margin: EdgeInsets.zero,
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(22),
           side: BorderSide(color: colors.borderSubtle, width: 1),
         ),
       ),
@@ -198,7 +198,7 @@ class AppTheme {
           minimumSize: const Size(0, 54),
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(24),
           ),
         ),
       ),
@@ -209,7 +209,7 @@ class AppTheme {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
           side: BorderSide(color: colors.borderSubtle, width: 1.2),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(24),
           ),
         ),
       ),

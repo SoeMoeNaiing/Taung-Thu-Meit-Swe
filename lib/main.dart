@@ -3,28 +3,81 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app.dart';
+import 'core/theme/app_theme.dart';
 import 'core/i18n/locale_controller.dart';
-import 'core/services/auth/auth_providers.dart';
 
-Future<void> main() async {
+void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  final prefs = await SharedPreferences.getInstance();
+  runApp(const AppBootstrap());
+}
 
-  final container = ProviderContainer(
-    overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
-  );
+/// Paint a first frame before opening local storage. Identity/database migration
+/// already runs asynchronously from TaungThuMeitSweApp's bootstrap provider.
+class AppBootstrap extends StatefulWidget {
+  const AppBootstrap({
+    super.key,
+    this.loadPreferences = SharedPreferences.getInstance,
+  });
 
-  // Initialize the persistent farmer identity without a network request.
-  try {
-    await container.read(farmerIdentityBootstrapProvider.future);
-  } catch (_) {
-    // Keep local notes available if local identity initialization fails.
+  final Future<SharedPreferences> Function() loadPreferences;
+
+  @override
+  State<AppBootstrap> createState() => _AppBootstrapState();
+}
+
+class _AppBootstrapState extends State<AppBootstrap> {
+  late Future<SharedPreferences> _preferences;
+
+  @override
+  void initState() {
+    super.initState();
+    _preferences = widget.loadPreferences();
   }
 
-  runApp(
-    UncontrolledProviderScope(
-      container: container,
-      child: const TaungThuMeitSweApp(),
-    ),
+  @override
+  Widget build(BuildContext context) => FutureBuilder<SharedPreferences>(
+    future: _preferences,
+    builder: (context, snapshot) {
+      if (snapshot.hasData) {
+        return ProviderScope(
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(snapshot.data!),
+          ],
+          child: const TaungThuMeitSweApp(),
+        );
+      }
+      return MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: AppTheme.light(),
+        home: Scaffold(
+          body: Center(
+            child:
+                snapshot.hasError &&
+                    snapshot.connectionState == ConnectionState.done
+                ? Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Text('Could not open the app. Please try again.'),
+                      const SizedBox(height: 16),
+                      FilledButton(
+                        onPressed: () => setState(() {
+                          _preferences = widget.loadPreferences();
+                        }),
+                        child: const Text('Retry'),
+                      ),
+                    ],
+                  )
+                : Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Image.asset('assets/farmer.png', width: 152, height: 152),
+                      const SizedBox(height: 24),
+                      const CircularProgressIndicator(),
+                    ],
+                  ),
+          ),
+        ),
+      );
+    },
   );
 }

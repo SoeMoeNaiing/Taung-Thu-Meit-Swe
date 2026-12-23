@@ -13,7 +13,17 @@ final userObservationsStreamProvider =
       }
       final userId = ref.watch(currentUserIdProvider);
       final repo = ref.watch(observationRepositoryProvider);
-      return repo.watchObservationsForUser(userId);
+      return repo
+          .watchObservationsForUser(userId)
+          .map(
+            (items) => items.where((item) {
+              // Hide records from the retired demo button without deleting user data.
+              return !(item.title == 'Sample' &&
+                  item.cropType == 'rice' &&
+                  item.body.startsWith('Created at ') &&
+                  DateTime.tryParse(item.body.substring(11)) != null);
+            }).toList(),
+          );
     });
 
 class ObservationsController extends AsyncNotifier<void> {

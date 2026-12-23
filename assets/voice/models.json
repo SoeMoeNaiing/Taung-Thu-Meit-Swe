@@ -1,0 +1,98 @@
+{
+  "nara-sar": {
+    "repo": "YeeNyunn/nara-sar",
+    "revision": "d3c8388",
+    "files": [
+      {
+        "path": "onnx/acoustic.onnx",
+        "size": 365906429,
+        "sha256": "f16c6e4bc3274699004bef99af18bb4be08add6ec7d8b0a036fa48210cdab058"
+      },
+      {
+        "path": "sar.json",
+        "size": 185781
+      },
+      {
+        "path": "language.lm",
+        "size": 83704940,
+        "sha256": "a3d35159009285b32973acbfea40ebc1dd03df71032b83119217f255d4ce3558"
+      },
+      {
+        "path": "tokenizer.model",
+        "size": 88224,
+        "sha256": "41db3cb37ff5e55bd371b373bb3bdb3cf3daf676b3800afd4d086b611e1a0fef"
+      },
+      {
+        "path": "LICENSE",
+        "size": 11358
+      },
+      {
+        "path": "NOTICE",
+        "size": 1236
+      },
+      {
+        "path": "ATTRIBUTION.md",
+        "size": 1356
+      },
+      {
+        "path": "THIRD_PARTY.md",
+        "size": 1520
+      },
+      {
+        "path": "LICENSES/Meta-omniASR-LICENSE.txt",
+        "size": 581
+      },
+      {
+        "path": "LICENSES/fairseq2-MIT.txt",
+        "size": 1088
+      }
+    ]
+  },
+  "nara-mini-v1": {
+    "repo": "YeeNyunn/nara-mini-v1",
+    "revision": "3bb6734",
+    "files": [
+      {
+        "path": "onnx/shoon/encoder.onnx",
+        "size": 78268090,
+        "sha256": "96d01ea2e861cfc38b0423b56f56896404a786382b2af1f4a8299464df6b06ae"
+      },
+      {
+        "path": "onnx/shoon/decoder.onnx",
+        "size": 111686677,
+        "sha256": "317c6248bbee3091152333e0d9976c3005bbf30e131552d4fb2585e879291814"
+      },
+      {
+        "path": "onnx/shoon/voice.json",
+        "size": 40669
+      },
+      {
+        "path": "frontend/lexicon_exceptions.tsv",
+        "size": 2975
+      },
+      {
+        "path": "frontend/mined_rules.tsv",
+        "size": 34401
+      },
+      {
+        "path": "LICENSE",
+        "size": 11358
+      },
+      {
+        "path": "NOTICE",
+        "size": 604
+      }
+    ]
+  },
+  "gemma-3-4b-it-q4": {
+    "repo": "bartowski/google_gemma-3-4b-it-GGUF",
+    "revision": "71506238f970075ca85125cd749c28b1b0eee84e",
+    "files": [
+      {
+        "path": "google_gemma-3-4b-it-Q4_K_M.gguf",
+        "size": 2489758112,
+        "sha256": "4996030242583a40aa151ff93f49ed787ac8c25e4120c3ae4588b2e2a7d1ae94"
+      }
+    ]
+  }
+}
