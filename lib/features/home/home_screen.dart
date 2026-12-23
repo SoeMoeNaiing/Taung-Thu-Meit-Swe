@@ -623,7 +623,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
       children: [
+        _buildDiseaseHero(context, l10n, colors),
+        const SizedBox(height: 14),
         Card(
+          key: const Key('home_today_card'),
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Column(
@@ -722,7 +725,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           ],
                         ),
                         if (tips.isNotEmpty) ...[
-                          const SizedBox(height: 10),
+                          const SizedBox(height: 12),
+                          _buildWeatherTipsHeading(context, colors),
+                          const SizedBox(height: 6),
                           for (var i = 0; i < tips.length; i++) ...[
                             if (i > 0) const SizedBox(height: 6),
                             _WeatherTipRow(
@@ -745,10 +750,20 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       ),
                     ),
                   ),
-                  error: (_, _) => Text(
-                    l10n.weatherUnavailable,
-                    style: Theme.of(context).textTheme.bodySmall
-                        ?.copyWith(color: colors.textMuted),
+                  error: (_, _) => Column(
+                    key: const Key('weather_neutral_tip'),
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _buildWeatherTipsHeading(context, colors),
+                      const SizedBox(height: 6),
+                      _WeatherTipRow(
+                        icon: Icons.agriculture_outlined,
+                        color: colors.brandPrimary,
+                        text: isMyanmar
+                            ? kNeutralWeatherTip.my
+                            : kNeutralWeatherTip.en,
+                      ),
+                    ],
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -767,6 +782,113 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         ),
         const SizedBox(height: 14),
         _buildVoiceCard(context, l10n, colors, isMyanmar),
+      ],
+    );
+  }
+
+  Widget _buildDiseaseHero(
+    BuildContext context,
+    AppLocalizations l10n,
+    AppColors colors,
+  ) {
+    return Card(
+      key: const Key('home_disease_hero'),
+      clipBehavior: Clip.antiAlias,
+      color: colors.accentInfoTint.withValues(alpha: 0.55),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(22),
+        side: BorderSide(
+          color: colors.accentInfo.withValues(alpha: 0.45),
+          width: 1.5,
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 52,
+                  height: 52,
+                  decoration: BoxDecoration(
+                    color: colors.accentInfo,
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: const Icon(
+                    Icons.biotech_outlined,
+                    color: Colors.white,
+                    size: 28,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        l10n.diseaseTitle,
+                        style: Theme.of(context).textTheme.titleLarge,
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        context.tr(
+                          'Take a photo of a sick leaf or stem. Get care steps and product advice.',
+                          'နာနေသော အရွက် သို့မဟုတ် ပင်စည်ကို ဓာတ်ပုံရိုက်ပါ။ ပြုစုနည်းနှင့် ဆေးဝါးအကြံဉာဏ် ရယူပါ။',
+                        ),
+                        style: Theme.of(context).textTheme.bodySmall
+                            ?.copyWith(color: colors.textMuted),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            SizedBox(
+              height: 58,
+              child: FilledButton.icon(
+                key: const Key('disease_scan_button'),
+                onPressed: () => context.pushNamed('disease'),
+                style: FilledButton.styleFrom(
+                  backgroundColor: colors.accentInfo,
+                  foregroundColor: Colors.white,
+                  minimumSize: const Size.fromHeight(58),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+                icon: const Icon(Icons.camera_alt_outlined, size: 24),
+                label: Text(
+                  context.tr('Scan crop disease', 'သီးနှံရောဂါ စစ်ဆေးမည်'),
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildWeatherTipsHeading(BuildContext context, AppColors colors) {
+    return Row(
+      key: const Key('weather_tips_heading'),
+      children: [
+        Icon(Icons.task_alt_rounded, size: 17, color: colors.accentInfo),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Text(
+            context.tr('What to do now', 'ယခု လုပ်ဆောင်ရန်'),
+            style: Theme.of(context).textTheme.titleSmall
+                ?.copyWith(color: colors.textMain),
+          ),
+        ),
       ],
     );
   }
@@ -796,14 +918,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   Widget _buildQuickActions(BuildContext context, AppColors colors) {
     final actions = [
       _QuickAction(
-        actionKey: const Key('disease_scan_button'),
-        icon: Icons.camera_alt_outlined,
-        label: context.tr('Scan crop', 'သီးနှံစစ်ဆေးရန်'),
-        foreground: colors.accentInfo,
-        background: colors.accentInfoTint,
-        onTap: () => context.pushNamed('disease'),
-      ),
-      _QuickAction(
         actionKey: const Key('quick_buy_inputs_button'),
         icon: Icons.shopping_basket_outlined,
         label: context.tr('Buy inputs', 'အသုံးအဆောင်ဝယ်ရန်'),
@@ -829,23 +943,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       ),
     ];
 
-    return Column(
+    return Row(
       children: [
-        Row(
-          children: [
-            Expanded(child: actions[0]),
-            const SizedBox(width: 8),
-            Expanded(child: actions[1]),
-          ],
-        ),
-        const SizedBox(height: 8),
-        Row(
-          children: [
-            Expanded(child: actions[2]),
-            const SizedBox(width: 8),
-            Expanded(child: actions[3]),
-          ],
-        ),
+        Expanded(child: actions[0]),
+        const SizedBox(width: 8),
+        Expanded(child: actions[1]),
+        const SizedBox(width: 8),
+        Expanded(child: actions[2]),
       ],
     );
   }
@@ -1305,24 +1409,28 @@ class _WeatherTipRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.appColors;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
         color: colors.bgPage,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: colors.borderSubtle),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
             padding: const EdgeInsets.only(top: 1),
-            child: Icon(icon, size: 16, color: color),
+            child: Icon(icon, size: 18, color: color),
           ),
-          const SizedBox(width: 7),
+          const SizedBox(width: 8),
           Expanded(
             child: Text(
               text,
-              style: Theme.of(context).textTheme.bodySmall
-                  ?.copyWith(color: colors.textMain, height: 1.35),
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: colors.textMain,
+                fontSize: 13.5,
+                height: 1.4,
+              ),
             ),
           ),
         ],
@@ -1358,24 +1466,24 @@ class _QuickAction extends StatelessWidget {
         key: actionKey,
         onTap: onTap,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 52),
+          constraints: const BoxConstraints(minHeight: 78),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-            child: Row(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(icon, size: 20, color: foreground),
-                const SizedBox(width: 7),
-                Expanded(
-                  child: Text(
-                    label,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                      color: foreground,
-                      fontWeight: FontWeight.w500,
-                      fontSize: 12.5,
-                      height: 1.25,
-                    ),
+                Icon(icon, size: 24, color: foreground),
+                const SizedBox(height: 6),
+                Text(
+                  label,
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                    color: foreground,
+                    fontWeight: FontWeight.w500,
+                    fontSize: 12.5,
+                    height: 1.25,
                   ),
                 ),
               ],

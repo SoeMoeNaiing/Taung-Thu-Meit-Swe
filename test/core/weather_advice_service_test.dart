@@ -110,4 +110,41 @@ void main() {
       }
     }
   });
+
+  test(
+    'shopping weather tip maps conditions to actionable supplies advice',
+    () {
+      final storm = shoppingTipForWeather(_snap(code: 95, temp: 29));
+      expect(storm.tone, WeatherTipTone.storm);
+      expect(storm.en, contains('Storm coming'));
+      expect(storm.my, contains('မုန်တိုင်း'));
+
+      final rainByCode = shoppingTipForWeather(_snap(code: 61, temp: 29));
+      expect(rainByCode.tone, WeatherTipTone.rain);
+      expect(rainByCode.en, contains('fungicide'));
+      expect(rainByCode.en, contains('drainage'));
+
+      final rainByChance = shoppingTipForWeather(
+        _snap(code: 0, temp: 29, rain: 70),
+      );
+      expect(rainByChance.tone, WeatherTipTone.rain);
+
+      final hot = shoppingTipForWeather(_snap(code: 0, temp: 35));
+      expect(hot.tone, WeatherTipTone.heat);
+      expect(hot.en, contains('stock up on water'));
+      expect(hot.my, isNotEmpty);
+
+      final cloudy = shoppingTipForWeather(_snap(code: 3, temp: 29));
+      expect(cloudy.tone, WeatherTipTone.cloudy);
+      expect(cloudy.en, contains('weeding'));
+
+      final clear = shoppingTipForWeather(_snap(code: 0, temp: 29, rain: 10));
+      expect(clear.tone, WeatherTipTone.clear);
+      expect(clear.en, contains('spraying'));
+      expect(clear.en, isNot(clear.my));
+
+      expect(kNeutralWeatherTip.en, contains('Check your crops'));
+      expect(kNeutralWeatherTip.my, contains('သီးနှံများ'));
+    },
+  );
 }

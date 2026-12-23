@@ -65,6 +65,7 @@ final _hotWeather = WeatherSnapshot(
 Future<SharedPreferences> _pumpHome(
   WidgetTester tester, {
   required String localeCode,
+  bool weatherFails = false,
 }) async {
   await tester.binding.setSurfaceSize(const Size(360, 800));
   addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -85,7 +86,10 @@ Future<SharedPreferences> _pumpHome(
         sharedPreferencesProvider.overrideWithValue(prefs),
         userObservationsStreamProvider.overrideWith((_) => Stream.value([])),
         shopCatalogProvider.overrideWith((ref) async => catalog),
-        currentWeatherProvider.overrideWith((ref) async => _hotWeather),
+        currentWeatherProvider.overrideWith(
+          (ref) async =>
+              weatherFails ? throw StateError('weather offline') : _hotWeather,
+        ),
       ],
       child: MaterialApp(
         theme: AppTheme.light(languageCode: localeCode),
@@ -107,6 +111,28 @@ Future<void> _safeTap(WidgetTester tester, Finder finder) async {
   await tester.pumpAndSettle();
 }
 
+Finder _shopsScrollable() {
+  return find
+      .descendant(
+        of: find.byType(CustomScrollView),
+        matching: find.byType(Scrollable),
+      )
+      .first;
+}
+
+Future<void> _scrollShopsTo(
+  WidgetTester tester,
+  Finder finder, {
+  double delta = 240,
+}) async {
+  await tester.scrollUntilVisible(
+    finder,
+    delta,
+    scrollable: _shopsScrollable(),
+  );
+  await tester.pumpAndSettle();
+}
+
 void main() {
   testWidgets('Home Today card and Shops filters work at 360px', (
     tester,
@@ -114,7 +140,26 @@ void main() {
     await _pumpHome(tester, localeCode: 'en');
     expect(tester.takeException(), isNull);
 
-    // Compact Today card: resolved GPS place, weather, tips and nearby shops.
+    // Disease scan is a highlighted hero card above the Today card.
+    final heroFinder = find.byKey(const Key('home_disease_hero'));
+    final todayFinder = find.byKey(const Key('home_today_card'));
+    expect(heroFinder, findsOneWidget);
+    expect(todayFinder, findsOneWidget);
+    expect(
+      find.descendant(
+        of: heroFinder,
+        matching: find.byKey(const Key('disease_scan_button')),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      tester.getTopLeft(heroFinder).dy,
+      lessThan(tester.getTopLeft(todayFinder).dy),
+    );
+    expect(find.text('AI Disease Scan'), findsOneWidget);
+    expect(find.text('Scan crop disease'), findsOneWidget);
+
+    // Today card: resolved GPS place, weather, actionable tips and shops.
     expect(find.byKey(const Key('active_location_label')), findsOneWidget);
     expect(find.text('Near Taungoo • Bago Region'), findsOneWidget);
     expect(
@@ -122,6 +167,8 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('35.0 °C'), findsOneWidget);
+    expect(find.text('What to do now'), findsOneWidget);
+    expect(find.byKey(const Key('weather_tips_heading')), findsOneWidget);
     expect(find.textContaining('Clear and dry'), findsOneWidget);
     expect(find.textContaining('Very hot'), findsOneWidget);
     expect(find.byKey(const Key('nearby_shops_strip')), findsOneWidget);
@@ -129,14 +176,25 @@ void main() {
     expect(find.byKey(const Key('nearby_shop_s-taungoo')), findsOneWidget);
 
     for (final key in [
-      'disease_scan_button',
       'quick_buy_inputs_button',
       'quick_sell_produce_button',
       'quick_records_button',
-      'voice_talker_button',
     ]) {
       expect(find.byKey(Key(key)), findsOneWidget, reason: key);
     }
+
+    // Voice card sits below the Today card and is still reachable.
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('voice_talker_button')),
+      240,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.byKey(const Key('voice_talker_button')), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('quick_buy_inputs_button')),
+      -240,
+      scrollable: find.byType(Scrollable).first,
+    );
 
     // Local shop is ranked first, far Mandalay shop comes after it.
     final localFinder = find.byKey(const Key('nearby_shop_s-taungoo'));
@@ -153,10 +211,20 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.text('Farm shops & products'), findsOneWidget);
     expect(find.byKey(const Key('open_orders_button')), findsOneWidget);
+    expect(find.byKey(const Key('shops_weather_tip')), findsOneWidget);
+    expect(find.textContaining('Very hot — stock up on water'), findsOneWidget);
+    expect(find.byKey(const Key('shops_mode_products')), findsOneWidget);
+    expect(find.byKey(const Key('shops_mode_shops')), findsOneWidget);
     expect(find.byKey(const Key('shops_filters_button')), findsOneWidget);
     expect(find.byKey(const Key('nearby_shops_strip')), findsOneWidget);
+
+    // Single-column product cards sit below the taller Shops header.
+    await _scrollShopsTo(tester, find.byKey(const Key('product_card_p1')));
     expect(find.text('Fungicide Plus'), findsOneWidget);
+    expect(find.byKey(const Key('buy_product_p1')), findsOneWidget);
+    await _scrollShopsTo(tester, find.byKey(const Key('product_card_p2')));
     expect(find.text('Urea Fertilizer'), findsOneWidget);
+    expect(find.byKey(const Key('buy_product_p2')), findsOneWidget);
 
     // Filters sheet: apply in-stock + category, then clear.
     await _safeTap(tester, find.byKey(const Key('shops_filters_button')));
@@ -174,6 +242,7 @@ void main() {
     expect(find.widgetWithText(InputChip, 'In stock'), findsOneWidget);
     expect(find.widgetWithText(InputChip, 'မှိုသတ်ဆေး'), findsOneWidget);
     expect(find.byKey(const Key('clear_filters_button')), findsOneWidget);
+    await _scrollShopsTo(tester, find.byKey(const Key('product_card_p1')));
     expect(find.text('Fungicide Plus'), findsOneWidget);
     expect(find.text('Urea Fertilizer'), findsNothing);
 
@@ -181,7 +250,9 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.text('Filters'), findsOneWidget);
     expect(find.byKey(const Key('clear_filters_button')), findsNothing);
+    await _scrollShopsTo(tester, find.byKey(const Key('product_card_p1')));
     expect(find.text('Fungicide Plus'), findsOneWidget);
+    await _scrollShopsTo(tester, find.byKey(const Key('product_card_p2')));
     expect(find.text('Urea Fertilizer'), findsOneWidget);
   });
 
@@ -190,9 +261,11 @@ void main() {
     await _safeTap(tester, find.byKey(const Key('quick_buy_inputs_button')));
     expect(tester.takeException(), isNull);
 
-    await _safeTap(tester, find.text('Shops (2)'));
+    await _safeTap(tester, find.byKey(const Key('shops_mode_shops')));
     expect(tester.takeException(), isNull);
     expect(find.text('2 shops'), findsOneWidget);
+    expect(find.byKey(const Key('shop_card_s-taungoo')), findsOneWidget);
+    expect(find.byKey(const Key('view_products_s-taungoo')), findsOneWidget);
 
     await _safeTap(tester, find.byKey(const Key('shops_filters_button')));
     expect(find.text('Town or city'), findsOneWidget);
@@ -203,11 +276,26 @@ void main() {
     expect(find.text('Filters (1)'), findsOneWidget);
     expect(find.widgetWithText(InputChip, 'Mandalay'), findsOneWidget);
     expect(find.text('1 shop'), findsOneWidget);
+    expect(find.byKey(const Key('view_products_s-mandalay')), findsOneWidget);
 
     await _safeTap(tester, find.byKey(const Key('clear_filters_button')));
     expect(tester.takeException(), isNull);
     expect(find.text('Filters'), findsOneWidget);
     expect(find.text('2 shops'), findsOneWidget);
+  });
+
+  testWidgets('Home shows a neutral farm tip when weather is unavailable', (
+    tester,
+  ) async {
+    await _pumpHome(tester, localeCode: 'en', weatherFails: true);
+    expect(tester.takeException(), isNull);
+    expect(find.byKey(const Key('weather_neutral_tip')), findsOneWidget);
+    expect(find.byKey(const Key('weather_tips_heading')), findsOneWidget);
+    expect(
+      find.textContaining('Check your crops and ask a nearby shop'),
+      findsOneWidget,
+    );
+    expect(find.byKey(const Key('home_today_card')), findsOneWidget);
   });
 
   testWidgets('Burmese Home and Shops layouts fit 360px without overflow', (
@@ -216,6 +304,9 @@ void main() {
     await _pumpHome(tester, localeCode: 'my');
     expect(tester.takeException(), isNull);
 
+    expect(find.byKey(const Key('home_disease_hero')), findsOneWidget);
+    expect(find.text('သီးနှံရောဂါ စစ်ဆေးမည်'), findsOneWidget);
+    expect(find.text('ယခု လုပ်ဆောင်ရန်'), findsOneWidget);
     expect(find.text('တောင်ငူ အနီး • ပဲခူးတိုင်းဒေသကြီး'), findsOneWidget);
     expect(find.text('တောင်ငူ အနီး ဆိုင်များ'), findsOneWidget);
     expect(find.byKey(const Key('nearby_shop_s-taungoo')), findsOneWidget);
@@ -225,6 +316,7 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.text('လယ်ယာဆိုင်များနှင့် ပစ္စည်းများ'), findsOneWidget);
     expect(find.byKey(const Key('open_orders_button')), findsOneWidget);
+    expect(find.byKey(const Key('shops_weather_tip')), findsOneWidget);
     expect(find.byKey(const Key('shops_filters_button')), findsOneWidget);
 
     await _safeTap(tester, find.byKey(const Key('shops_filters_button')));

@@ -10,6 +10,7 @@ import '../../core/widgets/appwrite_file_image.dart';
 import '../../core/widgets/product_buy_sheet.dart';
 import '../../core/services/shops/shop_catalog.dart';
 import 'widgets/nearby_shops_strip.dart';
+import 'widgets/shops_weather_banner.dart';
 
 enum _CatalogMode { products, shops }
 
@@ -214,6 +215,54 @@ class _ShopsTabState extends ConsumerState<ShopsTab> {
     };
   }
 
+  void _setMode(_CatalogMode mode) {
+    if (_mode == mode) return;
+    setState(() {
+      _mode = mode;
+      _searchController.clear();
+      _category = null;
+      _area = null;
+      _inStockOnly = false;
+      _sort = _ProductSort.recommended;
+    });
+  }
+
+  Widget _buildModeToggle(BuildContext context, ShopCatalog? catalog) {
+    return Row(
+      children: [
+        Expanded(
+          child: _ModeButton(
+            buttonKey: const Key('shops_mode_products'),
+            icon: Icons.inventory_2_outlined,
+            label: catalog == null
+                ? context.tr('Products', 'ပစ္စည်းများ')
+                : context.tr(
+                    'Products (${catalog.products.length})',
+                    'ပစ္စည်းများ (${catalog.products.length})',
+                  ),
+            selected: _mode == _CatalogMode.products,
+            onTap: () => _setMode(_CatalogMode.products),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: _ModeButton(
+            buttonKey: const Key('shops_mode_shops'),
+            icon: Icons.storefront_outlined,
+            label: catalog == null
+                ? context.tr('Shops', 'ဆိုင်များ')
+                : context.tr(
+                    'Shops (${catalog.shops.length})',
+                    'ဆိုင်များ (${catalog.shops.length})',
+                  ),
+            selected: _mode == _CatalogMode.shops,
+            onTap: () => _setMode(_CatalogMode.shops),
+          ),
+        ),
+      ],
+    );
+  }
+
   List<Product> _filterProducts(ShopCatalog catalog) {
     final query = _searchController.text.trim().toLowerCase();
     final shops = catalog.shopById;
@@ -323,66 +372,26 @@ class _ShopsTabState extends ConsumerState<ShopsTab> {
                         onPressed: () => context.push('/orders'),
                         style: OutlinedButton.styleFrom(
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 11,
+                            horizontal: 12,
                             vertical: 8,
                           ),
-                          minimumSize: const Size(0, 38),
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          minimumSize: const Size(0, 42),
                           shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
+                            borderRadius: BorderRadius.circular(14),
                           ),
                         ),
-                        icon: const Icon(Icons.receipt_long_outlined, size: 17),
+                        icon: const Icon(Icons.receipt_long_outlined, size: 18),
                         label: Text(
                           context.tr('My orders', 'အော်ဒါများ'),
-                          style: const TextStyle(fontSize: 12.5),
+                          style: const TextStyle(fontSize: 13),
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 12),
-                  NearbyShopsStrip(onShopTap: (item) => _openShop(item.shop)),
-                  const SizedBox(height: 12),
-                  SegmentedButton<_CatalogMode>(
-                    segments: [
-                      ButtonSegment(
-                        value: _CatalogMode.products,
-                        icon: const Icon(Icons.inventory_2_outlined, size: 18),
-                        label: Text(
-                          catalog == null
-                              ? context.tr('Products', 'ပစ္စည်းများ')
-                              : context.tr(
-                                  'Products (${catalog.products.length})',
-                                  'ပစ္စည်းများ (${catalog.products.length})',
-                                ),
-                        ),
-                      ),
-                      ButtonSegment(
-                        value: _CatalogMode.shops,
-                        icon: const Icon(Icons.storefront_outlined, size: 18),
-                        label: Text(
-                          catalog == null
-                              ? context.tr('Shops', 'ဆိုင်များ')
-                              : context.tr(
-                                  'Shops (${catalog.shops.length})',
-                                  'ဆိုင်များ (${catalog.shops.length})',
-                                ),
-                        ),
-                      ),
-                    ],
-                    selected: {_mode},
-                    showSelectedIcon: false,
-                    onSelectionChanged: (selection) {
-                      setState(() {
-                        _mode = selection.first;
-                        _searchController.clear();
-                        _category = null;
-                        _area = null;
-                        _inStockOnly = false;
-                        _sort = _ProductSort.recommended;
-                      });
-                    },
-                  ),
+                  const SizedBox(height: 10),
+                  const ShopsWeatherBanner(),
+                  const SizedBox(height: 10),
+                  _buildModeToggle(context, catalog),
                   const SizedBox(height: 10),
                   TextField(
                     controller: _searchController,
@@ -425,17 +434,20 @@ class _ShopsTabState extends ConsumerState<ShopsTab> {
                             ? null
                             : () => _openFilters(catalog),
                         style: OutlinedButton.styleFrom(
-                          minimumSize: const Size(0, 40),
+                          minimumSize: const Size(0, 48),
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 8,
+                            horizontal: 14,
+                            vertical: 10,
                           ),
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          side: BorderSide(
+                            color: colors.brandPrimary.withValues(alpha: 0.35),
+                            width: 1.2,
+                          ),
                           shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
+                            borderRadius: BorderRadius.circular(14),
                           ),
                         ),
-                        icon: const Icon(Icons.tune_rounded, size: 18),
+                        icon: const Icon(Icons.tune_rounded, size: 20),
                         label: Text(
                           _activeFilterCount > 0
                               ? context.tr(
@@ -443,7 +455,7 @@ class _ShopsTabState extends ConsumerState<ShopsTab> {
                                   'စစ်ထုတ်မှုများ ($_activeFilterCount)',
                                 )
                               : context.tr('Filters', 'စစ်ထုတ်မှုများ'),
-                          style: const TextStyle(fontSize: 13),
+                          style: const TextStyle(fontSize: 14),
                         ),
                       ),
                       if (_hasActiveFilters)
@@ -451,13 +463,15 @@ class _ShopsTabState extends ConsumerState<ShopsTab> {
                           key: const Key('clear_filters_button'),
                           onPressed: _clearFilters,
                           style: TextButton.styleFrom(
-                            minimumSize: const Size(0, 38),
-                            padding: const EdgeInsets.symmetric(horizontal: 8),
-                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            minimumSize: const Size(0, 44),
+                            padding: const EdgeInsets.symmetric(horizontal: 10),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
                           ),
                           child: Text(
                             context.tr('Clear', 'ရှင်းမည်'),
-                            style: const TextStyle(fontSize: 13),
+                            style: const TextStyle(fontSize: 14),
                           ),
                         ),
                     ],
@@ -470,6 +484,9 @@ class _ShopsTabState extends ConsumerState<ShopsTab> {
                       children: _activeFilterChips(context),
                     ),
                   ],
+                  const SizedBox(height: 12),
+                  NearbyShopsStrip(onShopTap: (item) => _openShop(item.shop)),
+                  const SizedBox(height: 4),
                   if (isRefreshing) ...[
                     const SizedBox(height: 8),
                     const LinearProgressIndicator(minHeight: 2),
@@ -602,9 +619,30 @@ class _ShopsTabState extends ConsumerState<ShopsTab> {
         SliverLayoutBuilder(
           builder: (context, constraints) {
             final width = constraints.crossAxisExtent;
-            final columns = width >= 1050
+            if (width < 720) {
+              return SliverPadding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
+                sliver: SliverList.separated(
+                  itemCount: items.length,
+                  separatorBuilder: (_, _) => const SizedBox(height: 12),
+                  itemBuilder: (context, index) {
+                    final product = items[index];
+                    final shop = product.shopId == null
+                        ? null
+                        : catalog.shopById[product.shopId];
+                    return _ProductListCard(
+                      product: product,
+                      shop: shop,
+                      onTap: () => _openProduct(product),
+                      onBuy: product.isOrderable ? () => _buy(product) : null,
+                    );
+                  },
+                ),
+              );
+            }
+            final columns = width >= 1100
                 ? 4
-                : width >= 720
+                : width >= 860
                 ? 3
                 : 2;
             return SliverPadding(
@@ -614,7 +652,7 @@ class _ShopsTabState extends ConsumerState<ShopsTab> {
                   crossAxisCount: columns,
                   crossAxisSpacing: 12,
                   mainAxisSpacing: 12,
-                  mainAxisExtent: 316,
+                  mainAxisExtent: 350,
                 ),
                 delegate: SliverChildBuilderDelegate((context, index) {
                   final product = items[index];
@@ -690,6 +728,277 @@ class _ShopsTabState extends ConsumerState<ShopsTab> {
   }
 }
 
+// ─── Mode toggle ─────────────────────────────────────────
+
+class _ModeButton extends StatelessWidget {
+  const _ModeButton({
+    required this.buttonKey,
+    required this.icon,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final Key buttonKey;
+  final IconData icon;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    final foreground = selected ? Colors.white : colors.brandPrimary;
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: Material(
+        key: buttonKey,
+        color: selected ? colors.brandPrimary : colors.bgSurface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(
+            color: selected ? colors.brandPrimary : colors.borderSubtle,
+            width: selected ? 1.5 : 1.2,
+          ),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 54),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(icon, size: 20, color: foreground),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                        color: foreground,
+                        fontWeight: selected
+                            ? FontWeight.w600
+                            : FontWeight.w500,
+                        fontSize: 13.5,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ─── Product card (single column on phones) ───────────────
+
+class _ProductListCard extends StatelessWidget {
+  const _ProductListCard({
+    required this.product,
+    required this.shop,
+    required this.onTap,
+    required this.onBuy,
+  });
+
+  final Product product;
+  final Shop? shop;
+  final VoidCallback onTap;
+  final VoidCallback? onBuy;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    final unit = product.unit?.trim() ?? '';
+    final stock = product.stock;
+    final category = (product.category ?? '').trim();
+    final available = product.isOrderable;
+
+    return Card(
+      key: Key('product_card_${product.id}'),
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            InkWell(
+              onTap: onTap,
+              borderRadius: BorderRadius.circular(12),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(14),
+                    child: SizedBox.square(
+                      dimension: 96,
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          AppwriteFileImage(
+                            fileId: product.imageFileId,
+                            remoteUrl: product.photoUrl,
+                            placeholderIcon: Icons.inventory_2_outlined,
+                          ),
+                          if (!available)
+                            Container(
+                              color: Colors.black.withValues(alpha: 0.45),
+                              alignment: Alignment.center,
+                              padding: const EdgeInsets.all(4),
+                              child: Text(
+                                product.isOutOfStock
+                                    ? context.tr('Out of stock', 'လက်ကျန်မရှိ')
+                                    : context.tr('Unavailable', 'မရနိုင်ပါ'),
+                                textAlign: TextAlign.center,
+                                style: Theme.of(context).textTheme.labelSmall
+                                    ?.copyWith(
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (category.isNotEmpty) ...[
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: colors.brandTint,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(
+                              category,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context).textTheme.labelSmall
+                                  ?.copyWith(
+                                    color: colors.brandPrimary,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                            ),
+                          ),
+                          const SizedBox(height: 5),
+                        ],
+                        Text(
+                          product.name,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                        const SizedBox(height: 4),
+                        Row(
+                          children: [
+                            Icon(
+                              Icons.storefront_outlined,
+                              size: 14,
+                              color: colors.textMuted,
+                            ),
+                            const SizedBox(width: 4),
+                            Expanded(
+                              child: Text(
+                                shop?.name ??
+                                    context.tr(
+                                      'Shop unavailable',
+                                      'ဆိုင်မရှိပါ',
+                                    ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.bodySmall
+                                    ?.copyWith(color: colors.textMuted),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 4,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Text(
+                              formatMmk(product.price ?? 0),
+                              style: Theme.of(context).textTheme.titleMedium
+                                  ?.copyWith(
+                                    color: colors.accentInfo,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                            ),
+                            Text(
+                              stock != null && stock > 0
+                                  ? (unit.isEmpty
+                                        ? context.tr(
+                                            '$stock in stock',
+                                            'လက်ကျန် $stock',
+                                          )
+                                        : context.tr(
+                                            '$stock $unit in stock',
+                                            'လက်ကျန် $stock $unit',
+                                          ))
+                                  : context.tr(
+                                      product.isOutOfStock
+                                          ? 'Out of stock'
+                                          : 'Available',
+                                      product.isOutOfStock
+                                          ? 'လက်ကျန်မရှိ'
+                                          : 'ရနိုင်သည်',
+                                    ),
+                              style: Theme.of(context).textTheme.labelSmall
+                                  ?.copyWith(color: colors.textMuted),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+            SizedBox(
+              height: 48,
+              child: FilledButton.icon(
+                key: Key('buy_product_${product.id}'),
+                onPressed: onBuy,
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(48),
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+                icon: const Icon(Icons.shopping_bag_outlined, size: 20),
+                label: Text(
+                  available
+                      ? context.tr('Buy now', 'ယခုဝယ်မည်')
+                      : context.tr('Unavailable', 'မရနိုင်ပါ'),
+                  style: const TextStyle(fontSize: 14.5),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 // ─── Product grid card ───────────────────────────────────
 
 class _ProductGridCard extends StatelessWidget {
@@ -718,7 +1027,7 @@ class _ProductGridCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             SizedBox(
-              height: 120,
+              height: 140,
               child: Stack(
                 fit: StackFit.expand,
                 children: [
@@ -757,7 +1066,7 @@ class _ProductGridCard extends StatelessWidget {
             ),
             Expanded(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
+                padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -769,7 +1078,7 @@ class _ProductGridCard extends StatelessWidget {
                         style: Theme.of(context).textTheme.labelSmall?.copyWith(
                           color: colors.brandPrimary,
                           fontWeight: FontWeight.w600,
-                          fontSize: 11,
+                          fontSize: 12,
                           height: 1.25,
                         ),
                       ),
@@ -780,17 +1089,17 @@ class _ProductGridCard extends StatelessWidget {
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: Theme.of(context).textTheme.titleSmall
-                            ?.copyWith(fontSize: 14, height: 1.3),
+                            ?.copyWith(fontSize: 15, height: 1.3),
                       ),
                     ),
                     Row(
                       children: [
                         Icon(
                           Icons.storefront_outlined,
-                          size: 13,
+                          size: 14,
                           color: colors.textMuted,
                         ),
-                        const SizedBox(width: 3),
+                        const SizedBox(width: 4),
                         Expanded(
                           child: Text(
                             shop?.name ??
@@ -800,7 +1109,7 @@ class _ProductGridCard extends StatelessWidget {
                             style: Theme.of(context).textTheme.bodySmall
                                 ?.copyWith(
                                   color: colors.textMuted,
-                                  fontSize: 11.5,
+                                  fontSize: 12,
                                   height: 1.2,
                                 ),
                           ),
@@ -819,7 +1128,8 @@ class _ProductGridCard extends StatelessWidget {
                             style: Theme.of(context).textTheme.titleSmall
                                 ?.copyWith(
                                   color: colors.accentInfo,
-                                  fontSize: 14,
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w600,
                                   height: 1.2,
                                 ),
                           ),
@@ -832,7 +1142,7 @@ class _ProductGridCard extends StatelessWidget {
                             style: Theme.of(context).textTheme.labelSmall
                                 ?.copyWith(
                                   color: colors.textMuted,
-                                  fontSize: 11,
+                                  fontSize: 11.5,
                                   height: 1.2,
                                 ),
                           ),
@@ -840,19 +1150,21 @@ class _ProductGridCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 8),
                     SizedBox(
-                      height: 34,
-                      child: FilledButton(
+                      height: 46,
+                      child: FilledButton.icon(
+                        key: Key('buy_product_${product.id}'),
                         onPressed: onBuy,
                         style: FilledButton.styleFrom(
-                          minimumSize: const Size.fromHeight(34),
+                          minimumSize: const Size.fromHeight(46),
                           padding: const EdgeInsets.symmetric(horizontal: 8),
                           shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
+                            borderRadius: BorderRadius.circular(14),
                           ),
                         ),
-                        child: Text(
-                          context.tr('Buy', 'ဝယ်မည်'),
-                          style: const TextStyle(fontSize: 13),
+                        icon: const Icon(Icons.shopping_bag_outlined, size: 18),
+                        label: Text(
+                          context.tr('Buy now', 'ယခုဝယ်မည်'),
+                          style: const TextStyle(fontSize: 14),
                         ),
                       ),
                     ),
@@ -880,177 +1192,188 @@ class _ShopCard extends StatelessWidget {
   final List<Product> products;
   final VoidCallback onTap;
 
+  Future<void> _copyPhone(BuildContext context) async {
+    final phone = (shop.phone ?? '').trim();
+    if (phone.isEmpty) return;
+    await Clipboard.setData(ClipboardData(text: phone));
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          context.tr('Phone number copied', 'ဖုန်းနံပါတ် ကူးယူပြီးပါပြီ'),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
     final address = shop.displayAddress.isNotEmpty
         ? shop.displayAddress
         : (shop.address ?? '').trim();
-    final contact = [
-      if ((shop.ownerName ?? '').trim().isNotEmpty) shop.ownerName!.trim(),
-      if ((shop.phone ?? '').trim().isNotEmpty) shop.phone!.trim(),
-    ].join(' • ');
+    final owner = (shop.ownerName ?? '').trim();
+    final phone = (shop.phone ?? '').trim();
     final inStockCount = products.where((p) => p.isOrderable).length;
 
     return Card(
+      key: Key('shop_card_${shop.id}'),
       clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(14),
-                    child: SizedBox.square(
-                      dimension: 58,
-                      child: AppwriteFileImage(
-                        fileId: shop.logoFileId,
-                        remoteUrl: shop.photoUrl,
-                        placeholderIcon: Icons.storefront_outlined,
-                      ),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(14),
+                  child: SizedBox.square(
+                    dimension: 64,
+                    child: AppwriteFileImage(
+                      fileId: shop.logoFileId,
+                      remoteUrl: shop.photoUrl,
+                      placeholderIcon: Icons.storefront_outlined,
                     ),
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          shop.name,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.titleMedium,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        shop.name,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      if (address.isNotEmpty) ...[
+                        const SizedBox(height: 3),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.only(top: 1),
+                              child: Icon(
+                                Icons.location_on_outlined,
+                                size: 14,
+                                color: colors.textMuted,
+                              ),
+                            ),
+                            const SizedBox(width: 3),
+                            Expanded(
+                              child: Text(
+                                address,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.bodySmall
+                                    ?.copyWith(color: colors.textMuted),
+                              ),
+                            ),
+                          ],
                         ),
-                        if (address.isNotEmpty) ...[
-                          const SizedBox(height: 3),
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Padding(
-                                padding: const EdgeInsets.only(top: 1),
-                                child: Icon(
-                                  Icons.location_on_outlined,
-                                  size: 14,
-                                  color: colors.textMuted,
-                                ),
+                      ],
+                      if (owner.isNotEmpty) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          owner,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(color: colors.textMuted),
+                        ),
+                      ],
+                      const SizedBox(height: 5),
+                      Text(
+                        products.isEmpty
+                            ? context.tr(
+                                'No products listed yet',
+                                'ပစ္စည်းများ မတင်ရသေးပါ',
+                              )
+                            : context.tr(
+                                '${products.length} items · $inStockCount in stock',
+                                'ပစ္စည်း ${products.length} မျိုး · လက်ကျန်ရှိ $inStockCount',
                               ),
-                              const SizedBox(width: 3),
-                              Expanded(
-                                child: Text(
-                                  address,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: Theme.of(context).textTheme.bodySmall
-                                      ?.copyWith(color: colors.textMuted),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                        if (contact.isNotEmpty) ...[
-                          const SizedBox(height: 2),
-                          Text(
-                            contact,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          color: colors.brandPrimary,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            if (phone.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Material(
+                color: colors.bgPage,
+                borderRadius: BorderRadius.circular(12),
+                child: InkWell(
+                  onTap: () => _copyPhone(context),
+                  borderRadius: BorderRadius.circular(12),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 9,
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.phone_outlined,
+                          size: 18,
+                          color: colors.brandPrimary,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            phone,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: Theme.of(context).textTheme.bodySmall
-                                ?.copyWith(color: colors.textMuted),
+                                ?.copyWith(
+                                  color: colors.textMain,
+                                  fontWeight: FontWeight.w500,
+                                ),
                           ),
-                        ],
+                        ),
+                        const SizedBox(width: 6),
+                        Icon(
+                          Icons.copy_rounded,
+                          size: 16,
+                          color: colors.textMuted,
+                        ),
                       ],
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 9,
-                      vertical: 5,
-                    ),
-                    decoration: BoxDecoration(
-                      color: colors.brandTint,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Text(
-                      context.tr(
-                        '${products.length} item${products.length == 1 ? '' : 's'}',
-                        'ပစ္စည်း ${products.length}',
-                      ),
-                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        color: colors.brandPrimary,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  if (products.isNotEmpty) ...[
-                    for (final p in products.take(3)) ...[
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(9),
-                        child: SizedBox.square(
-                          dimension: 42,
-                          child: AppwriteFileImage(
-                            fileId: p.imageFileId,
-                            remoteUrl: p.photoUrl,
-                            placeholderIcon: Icons.inventory_2_outlined,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                    ],
-                    if (products.length > 3)
-                      Container(
-                        height: 42,
-                        padding: const EdgeInsets.symmetric(horizontal: 9),
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: colors.bgPage,
-                          borderRadius: BorderRadius.circular(9),
-                          border: Border.all(color: colors.borderSubtle),
-                        ),
-                        child: Text(
-                          '+${products.length - 3}',
-                          style: Theme.of(context).textTheme.labelMedium
-                              ?.copyWith(fontWeight: FontWeight.w600),
-                        ),
-                      ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        context.tr(
-                          '$inStockCount in stock',
-                          'လက်ကျန်ရှိ $inStockCount',
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.bodySmall
-                            ?.copyWith(color: colors.textMuted),
-                      ),
-                    ),
-                  ] else
-                    Expanded(
-                      child: Text(
-                        context.tr(
-                          'No products listed yet',
-                          'ပစ္စည်းများ မတင်ရသေးပါ',
-                        ),
-                        style: Theme.of(context).textTheme.bodySmall
-                            ?.copyWith(color: colors.textMuted),
-                      ),
-                    ),
-                  Icon(Icons.chevron_right_rounded, color: colors.textMuted),
-                ],
+                ),
               ),
             ],
-          ),
+            const SizedBox(height: 10),
+            SizedBox(
+              height: 48,
+              child: FilledButton.icon(
+                key: Key('view_products_${shop.id}'),
+                onPressed: onTap,
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(48),
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+                icon: const Icon(Icons.storefront_outlined, size: 20),
+                label: Text(
+                  context.tr('View products', 'ပစ္စည်းများ ကြည့်မည်'),
+                  style: const TextStyle(fontSize: 14.5),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -1576,8 +1899,9 @@ class _ShopDetailSheet extends ConsumerWidget {
                                   ),
                                   const SizedBox(height: 8),
                                   SizedBox(
-                                    height: 34,
-                                    child: FilledButton(
+                                    height: 46,
+                                    child: FilledButton.icon(
+                                      key: Key('shop_buy_${product.id}'),
                                       onPressed: orderable
                                           ? () => _buy(
                                               context,
@@ -1587,24 +1911,28 @@ class _ShopDetailSheet extends ConsumerWidget {
                                             )
                                           : null,
                                       style: FilledButton.styleFrom(
-                                        minimumSize: const Size(0, 34),
+                                        minimumSize: const Size(0, 46),
                                         padding: const EdgeInsets.symmetric(
                                           horizontal: 14,
                                         ),
                                         shape: RoundedRectangleBorder(
                                           borderRadius: BorderRadius.circular(
-                                            10,
+                                            14,
                                           ),
                                         ),
                                       ),
-                                      child: Text(
+                                      icon: const Icon(
+                                        Icons.shopping_bag_outlined,
+                                        size: 18,
+                                      ),
+                                      label: Text(
                                         orderable
-                                            ? context.tr('Buy', 'ဝယ်မည်')
+                                            ? context.tr('Buy now', 'ယခုဝယ်မည်')
                                             : context.tr(
                                                 'Out of stock',
                                                 'လက်ကျန်မရှိ',
                                               ),
-                                        style: const TextStyle(fontSize: 13),
+                                        style: const TextStyle(fontSize: 14),
                                       ),
                                     ),
                                   ),

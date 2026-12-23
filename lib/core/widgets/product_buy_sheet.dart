@@ -361,7 +361,7 @@ class _ProductBuySheetState extends ConsumerState<_ProductBuySheet> {
                         : () => _changeQuantity(-1),
                   ),
                   SizedBox(
-                    width: 44,
+                    width: 48,
                     child: Text(
                       '$_quantity',
                       textAlign: TextAlign.center,
@@ -606,17 +606,17 @@ class _QtyButton extends StatelessWidget {
     return IconButton(
       onPressed: onPressed,
       tooltip: tooltip,
-      icon: Icon(icon, size: 20),
+      icon: Icon(icon, size: 22),
       style: IconButton.styleFrom(
         backgroundColor: colors.brandTint,
         foregroundColor: colors.brandPrimary,
         disabledBackgroundColor: colors.bgPage,
         disabledForegroundColor: colors.textMuted.withValues(alpha: 0.5),
-        minimumSize: const Size(38, 38),
-        maximumSize: const Size(38, 38),
+        minimumSize: const Size(46, 46),
+        maximumSize: const Size(46, 46),
         padding: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(14),
           side: BorderSide(color: colors.borderSubtle),
         ),
       ),

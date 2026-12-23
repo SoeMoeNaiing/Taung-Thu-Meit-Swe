@@ -68,11 +68,11 @@ class NearbyShopsStrip extends ConsumerWidget {
               );
             }
             return SizedBox(
-              height: 84,
+              height: 96,
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
                 itemCount: visible.length,
-                separatorBuilder: (_, _) => const SizedBox(width: 8),
+                separatorBuilder: (_, _) => const SizedBox(width: 10),
                 itemBuilder: (context, index) {
                   final item = visible[index];
                   final tap = onShopTap;
@@ -85,7 +85,7 @@ class NearbyShopsStrip extends ConsumerWidget {
             );
           },
           loading: () => SizedBox(
-            height: 84,
+            height: 96,
             child: Align(
               alignment: Alignment.centerLeft,
               child: SizedBox(
@@ -151,7 +151,7 @@ class _NearbyShopCard extends StatelessWidget {
     ].join(' · ');
 
     return SizedBox(
-      width: 178,
+      width: 196,
       child: Material(
         key: Key('nearby_shop_${item.shop.id}'),
         color: colors.bgPage,
@@ -163,7 +163,7 @@ class _NearbyShopCard extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(10, 9, 10, 8),
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -172,17 +172,17 @@ class _NearbyShopCard extends StatelessWidget {
                   children: [
                     Icon(
                       Icons.verified_outlined,
-                      size: 15,
+                      size: 17,
                       color: colors.brandPrimary,
                     ),
-                    const SizedBox(width: 4),
+                    const SizedBox(width: 5),
                     Expanded(
                       child: Text(
                         item.shop.name,
-                        maxLines: 2,
+                        maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: Theme.of(context).textTheme.titleSmall
-                            ?.copyWith(fontSize: 13.5, height: 1.25),
+                            ?.copyWith(fontSize: 14.5, height: 1.25),
                       ),
                     ),
                   ],
@@ -190,10 +190,10 @@ class _NearbyShopCard extends StatelessWidget {
                 const Spacer(),
                 Text(
                   meta,
-                  maxLines: 1,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: Theme.of(context).textTheme.bodySmall
-                      ?.copyWith(fontSize: 11.5, color: colors.textMuted),
+                      ?.copyWith(fontSize: 12, color: colors.textMuted),
                 ),
               ],
             ),
