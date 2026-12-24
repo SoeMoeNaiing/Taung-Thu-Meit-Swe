@@ -5,6 +5,7 @@ import '../../../core/i18n/l10n_ext.dart';
 import '../../../core/services/weather/weather_advice_service.dart';
 import '../../../core/services/weather/weather_provider.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/farm_ui_kit.dart';
 
 /// Short, single-line weather action shown above the Shops catalog so farmers
 /// know what supplies are useful right now. Hidden when weather is unavailable.
@@ -34,52 +35,14 @@ class ShopsWeatherBanner extends ConsumerWidget {
       WeatherTipTone.watch => Icons.visibility_outlined,
     };
 
-    return Container(
+    return FarmTipBanner(
       key: const Key('shops_weather_tip'),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(
-        color: colors.bgSurface,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: colors.borderSubtle),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              color: toneColor.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Icon(icon, size: 20, color: toneColor),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  context.tr('Today’s farm tip', 'ယနေ့ လယ်ယာအကြံဉာဏ်'),
-                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                    color: colors.textMuted,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  context.isMyanmar ? tip.my : tip.en,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: colors.textMain,
-                    fontSize: 13.5,
-                    height: 1.4,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
+      icon: icon,
+      color: toneColor,
+      background: colors.leafMist50,
+      borderColor: colors.borderSubtle,
+      label: context.tr('Today’s farm tip', 'ယနေ့ လယ်ယာအကြံဉာဏ်'),
+      text: context.isMyanmar ? tip.my : tip.en,
     );
   }
 }

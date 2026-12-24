@@ -6,6 +6,7 @@ import '../../../core/services/location/location_provider.dart';
 import '../../../core/services/location/myanmar_locations.dart';
 import '../../../core/services/shops/nearby_shops_service.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/farm_ui_kit.dart';
 
 /// Compact horizontal strip of top-ranked verified shops near the resolved
 /// location. Shared by the Home "Today" card and the Shops tab.
@@ -35,20 +36,25 @@ class NearbyShopsStrip extends ConsumerWidget {
       children: [
         Row(
           children: [
-            Icon(
-              Icons.storefront_outlined,
-              size: 16,
-              color: colors.brandPrimary,
+            FarmIconBadge(
+              icon: Icons.storefront_outlined,
+              size: 28,
+              iconSize: 15,
+              radius: 9,
+              background: colors.leafMist50,
+              foreground: colors.brandPrimary,
             ),
-            const SizedBox(width: 6),
+            const SizedBox(width: 8),
             Expanded(
               child: Text(
                 context.tr('Top shops near $place', '$place အနီး ဆိုင်များ'),
                 key: const Key('nearby_shops_title'),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.titleSmall
-                    ?.copyWith(color: colors.textMain),
+                style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                  color: colors.textMain,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
           ],
@@ -91,9 +97,9 @@ class NearbyShopsStrip extends ConsumerWidget {
               child: SizedBox(
                 width: 120,
                 child: LinearProgressIndicator(
-                  minHeight: 3,
+                  minHeight: 4,
                   color: colors.brandPrimary,
-                  backgroundColor: colors.brandTint,
+                  backgroundColor: colors.leafMint200,
                 ),
               ),
             ),
@@ -154,7 +160,7 @@ class _NearbyShopCard extends StatelessWidget {
       width: 196,
       child: Material(
         key: Key('nearby_shop_${item.shop.id}'),
-        color: colors.bgPage,
+        color: colors.leafSurfaceAlt,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(14),
           side: BorderSide(color: colors.borderSubtle),
@@ -170,19 +176,26 @@ class _NearbyShopCard extends StatelessWidget {
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(
-                      Icons.verified_outlined,
-                      size: 17,
-                      color: colors.brandPrimary,
+                    FarmIconBadge(
+                      icon: Icons.storefront_outlined,
+                      size: 26,
+                      iconSize: 14,
+                      radius: 8,
+                      background: colors.brandTint,
+                      foreground: colors.brandPrimary,
                     ),
-                    const SizedBox(width: 5),
+                    const SizedBox(width: 6),
                     Expanded(
                       child: Text(
                         item.shop.name,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.titleSmall
-                            ?.copyWith(fontSize: 14.5, height: 1.25),
+                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                          color: colors.textMain,
+                          fontSize: 14,
+                          height: 1.25,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
                   ],

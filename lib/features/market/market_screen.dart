@@ -8,6 +8,7 @@ import 'package:image_picker/image_picker.dart';
 import '../../core/i18n/l10n_ext.dart';
 import '../../core/services/location/location_provider.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/farm_ui_kit.dart';
 import 'market_repository.dart';
 import 'seller_location.dart';
 
@@ -44,56 +45,57 @@ class MarketBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tr;
-    return Material(
-      color: context.appColors.brandPrimary,
-      borderRadius: BorderRadius.circular(24),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(18),
-          child: Row(
-            children: [
-              const Icon(
-                Icons.agriculture_rounded,
-                color: Color(0xffffd478),
-                size: 46,
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      sell
-                          ? t('Sell your harvest', 'သီးနှံရောင်းမည်')
-                          : t('Farmers’ market', 'တောင်သူဈေးကွက်'),
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w600,
-                        fontSize: 19,
-                      ),
-                    ),
-                    Text(
-                      sell
-                          ? '၁ တင်း = ၁၅ ပိဿာ'
-                          : t(
-                              'Browse crops or sell yours',
-                              'သီးနှံများ ဝယ်ယူရန်၊ ရောင်းချရန်',
-                            ),
-                      style: const TextStyle(color: Color(0xffdaf3de)),
-                    ),
-                  ],
-                ),
-              ),
-              CircleAvatar(
-                backgroundColor: const Color(0xffffd478),
-                foregroundColor: context.appColors.textMain,
-                child: Icon(sell ? Icons.add : Icons.arrow_forward),
-              ),
-            ],
+    final colors = context.appColors;
+    return FarmCard(
+      color: colors.brandPrimary,
+      borderColor: colors.brandPrimary,
+      radius: 20,
+      padding: const EdgeInsets.all(18),
+      onTap: onTap,
+      child: Row(
+        children: [
+          FarmIconBadge(
+            icon: Icons.agriculture_rounded,
+            size: 46,
+            iconSize: 27,
+            radius: 14,
+            background: colors.accentHarvest.withValues(alpha: 0.2),
+            foreground: colors.accentHarvestTint,
           ),
-        ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  sell
+                      ? t('Sell your harvest', 'သီးနှံရောင်းမည်')
+                      : t('Farmers’ market', 'တောင်သူဈေးကွက်'),
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 19,
+                  ),
+                ),
+                Text(
+                  sell
+                      ? '၁ တင်း = ၁၅ ပိဿာ'
+                      : t(
+                          'Browse crops or sell yours',
+                          'သီးနှံများ ဝယ်ယူရန်၊ ရောင်းချရန်',
+                        ),
+                  style: TextStyle(color: Colors.white.withValues(alpha: 0.84)),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          CircleAvatar(
+            backgroundColor: colors.accentHarvest,
+            foregroundColor: Colors.white,
+            child: Icon(sell ? Icons.add : Icons.arrow_forward),
+          ),
+        ],
       ),
     );
   }
@@ -278,34 +280,14 @@ class _MyListingsView extends ConsumerWidget {
                     onRetry: () => ref.invalidate(listingsProvider),
                   )
                 else if (rows.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 28),
-                    child: Column(
-                      children: [
-                        Container(
-                          width: 64,
-                          height: 64,
-                          decoration: BoxDecoration(
-                            color: context.appColors.brandTint,
-                            shape: BoxShape.circle,
-                          ),
-                          child: Icon(
-                            Icons.agriculture_outlined,
-                            size: 32,
-                            color: context.appColors.brandPrimary,
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        Text(
-                          t(
-                            'You haven’t posted yet. Sell your harvest from Market.',
-                            'ပို့စ်မတင်ရသေးပါ။ ဈေးကွက်တွင် သင့်သီးနှံကို ရောင်းရန် တင်နိုင်ပါသည်။',
-                          ),
-                          textAlign: TextAlign.center,
-                          style: Theme.of(context).textTheme.bodyMedium
-                              ?.copyWith(color: context.appColors.textMuted),
-                        ),
-                      ],
+                  FarmCard(
+                    padding: EdgeInsets.zero,
+                    child: FarmEmptyState(
+                      icon: Icons.agriculture_outlined,
+                      title: t(
+                        'You haven’t posted yet. Sell your harvest from Market.',
+                        'ပို့စ်မတင်ရသေးပါ။ ဈေးကွက်တွင် သင့်သီးနှံကို ရောင်းရန် တင်နိုင်ပါသည်။',
+                      ),
                     ),
                   ),
               ],
@@ -445,59 +427,22 @@ class _MarketFeedViewState extends ConsumerState<_MarketFeedView> {
                         ),
                       ),
                       if (rows.isNotEmpty)
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: context.appColors.brandTint,
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: Text(
-                            t('${rows.length} shown', '${rows.length} ခု'),
-                            style: Theme.of(context).textTheme.labelSmall
-                                ?.copyWith(
-                                  color: context.appColors.brandPrimary,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                          ),
+                        FarmPill(
+                          label: t('${rows.length} shown', '${rows.length} ခု'),
+                          foreground: context.appColors.brandPrimary,
+                          background: context.appColors.brandTint,
                         ),
                     ],
                   ),
                   if (rows.isEmpty) ...[
                     const SizedBox(height: 22),
-                    Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(20),
-                        child: Column(
-                          children: [
-                            Container(
-                              width: 64,
-                              height: 64,
-                              decoration: BoxDecoration(
-                                color: context.appColors.brandTint,
-                                shape: BoxShape.circle,
-                              ),
-                              child: Icon(
-                                Icons.agriculture_outlined,
-                                size: 32,
-                                color: context.appColors.brandPrimary,
-                              ),
-                            ),
-                            const SizedBox(height: 12),
-                            Text(
-                              t(
-                                'No produce for sale yet. Add the first listing above.',
-                                'ရောင်းရန် သီးနှံမရှိသေးပါ။ အပေါ်မှ စတင်တင်နိုင်ပါသည်။',
-                              ),
-                              textAlign: TextAlign.center,
-                              style: Theme.of(context).textTheme.bodyMedium
-                                  ?.copyWith(
-                                    color: context.appColors.textMuted,
-                                  ),
-                            ),
-                          ],
+                    FarmCard(
+                      padding: EdgeInsets.zero,
+                      child: FarmEmptyState(
+                        icon: Icons.agriculture_outlined,
+                        title: t(
+                          'No produce for sale yet. Add the first listing above.',
+                          'ရောင်းရန် သီးနှံမရှိသေးပါ။ အပေါ်မှ စတင်တင်နိုင်ပါသည်။',
                         ),
                       ),
                     ),
@@ -541,10 +486,15 @@ class _MarketFeedViewState extends ConsumerState<_MarketFeedView> {
       return Padding(
         padding: const EdgeInsets.only(top: 4, bottom: 12),
         child: Center(
-          child: OutlinedButton.icon(
+          child: FarmActionButton(
+            label: t('Load more', 'နောက်ထပ်ကြည့်ရန်'),
+            icon: Icons.refresh,
+            variant: FarmButtonVariant.outline,
+            expand: false,
+            height: 48,
+            padding: const EdgeInsets.symmetric(horizontal: 18),
+            labelStyle: const TextStyle(fontSize: 14),
             onPressed: () => ref.read(marketFeedProvider.notifier).loadMore(),
-            icon: const Icon(Icons.refresh),
-            label: Text(t('Load more', 'နောက်ထပ်ကြည့်ရန်')),
           ),
         ),
       );
@@ -553,9 +503,13 @@ class _MarketFeedViewState extends ConsumerState<_MarketFeedView> {
       return Padding(
         padding: const EdgeInsets.only(top: 2, bottom: 12),
         child: Center(
-          child: TextButton(
+          child: FarmActionButton(
+            label: t('Load more produce', 'နောက်ထပ် သီးနှံများ ကြည့်ရန်'),
+            variant: FarmButtonVariant.text,
+            expand: false,
+            height: 48,
+            labelStyle: const TextStyle(fontSize: 14),
             onPressed: () => ref.read(marketFeedProvider.notifier).loadMore(),
-            child: Text(t('Load more produce', 'နောက်ထပ် သီးနှံများ ကြည့်ရန်')),
           ),
         ),
       );
@@ -587,21 +541,20 @@ class _RetryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(message, style: Theme.of(context).textTheme.bodyMedium),
-            const SizedBox(height: 10),
-            OutlinedButton.icon(
-              onPressed: onRetry,
-              icon: const Icon(Icons.refresh),
-              label: Text(context.tr('Retry', 'ထပ်စမ်းပါ')),
-            ),
-          ],
-        ),
+    return FarmCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(message, style: Theme.of(context).textTheme.bodyMedium),
+          const SizedBox(height: 10),
+          FarmActionButton(
+            label: context.tr('Retry', 'ထပ်စမ်းပါ'),
+            icon: Icons.refresh,
+            variant: FarmButtonVariant.outline,
+            height: 48,
+            onPressed: onRetry,
+          ),
+        ],
       ),
     );
   }
@@ -614,25 +567,12 @@ class _InlineError extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(
-        color: colors.accentHarvestTint.withValues(alpha: 0.7),
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Row(
-        children: [
-          Icon(Icons.info_outline, size: 18, color: colors.accentHarvest),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              message,
-              style: Theme.of(context).textTheme.bodySmall
-                  ?.copyWith(color: colors.textMain),
-            ),
-          ),
-        ],
-      ),
+    return FarmTipBanner(
+      icon: Icons.info_outline,
+      text: message,
+      color: colors.accentHarvest,
+      background: colors.accentHarvestTint.withValues(alpha: 0.7),
+      borderColor: colors.accentHarvest.withValues(alpha: 0.25),
     );
   }
 }
@@ -709,26 +649,29 @@ class MarketListingCard extends ConsumerWidget {
     final seller = data['seller_name'];
     final place = context.marketLocation(data);
 
-    return Card(
-      clipBehavior: Clip.antiAlias,
+    return FarmCard(
+      padding: EdgeInsets.zero,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (isOwnPost)
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              color: colors.brandTint,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              color: colors.leafMist50,
               child: Row(
                 children: [
-                  Icon(
-                    Icons.verified_user_outlined,
-                    size: 18,
-                    color: colors.brandPrimary,
+                  FarmIconBadge(
+                    icon: Icons.verified_user_outlined,
+                    size: 26,
+                    iconSize: 14,
+                    radius: 8,
+                    background: colors.brandTint,
+                    foreground: colors.brandPrimary,
                   ),
                   const SizedBox(width: 8),
                   Text(
                     t('Your post', 'သင်တင်ထားသော ပို့စ်'),
-                    style: TextStyle(
+                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
                       color: colors.brandPrimary,
                       fontWeight: FontWeight.w600,
                     ),
@@ -770,41 +713,20 @@ class MarketListingCard extends ConsumerWidget {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    Container(
+                    FarmPill(
+                      label: dry ? t('Dry', 'အခြောက်') : t('Wet', 'အစို'),
+                      icon: dry
+                          ? Icons.wb_sunny_outlined
+                          : Icons.water_drop_outlined,
+                      foreground: dry
+                          ? colors.accentHarvest
+                          : colors.accentInfo,
+                      background: dry
+                          ? colors.accentHarvestTint
+                          : colors.accentInfoTint,
                       padding: const EdgeInsets.symmetric(
                         horizontal: 10,
                         vertical: 6,
-                      ),
-                      decoration: BoxDecoration(
-                        color: dry
-                            ? colors.accentHarvestTint
-                            : colors.accentInfoTint,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            dry
-                                ? Icons.wb_sunny_outlined
-                                : Icons.water_drop_outlined,
-                            size: 15,
-                            color: dry
-                                ? colors.accentHarvest
-                                : colors.accentInfo,
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            dry ? t('Dry', 'အခြောက်') : t('Wet', 'အစို'),
-                            style: Theme.of(context).textTheme.labelSmall
-                                ?.copyWith(
-                                  color: dry
-                                      ? colors.accentHarvest
-                                      : colors.accentInfo,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                          ),
-                        ],
                       ),
                     ),
                   ],
@@ -815,7 +737,7 @@ class MarketListingCard extends ConsumerWidget {
                   style: TextStyle(
                     fontWeight: FontWeight.w600,
                     fontSize: 18,
-                    color: colors.brandPrimary,
+                    color: colors.accentHarvest,
                   ),
                 ),
                 const SizedBox(height: 2),
@@ -834,6 +756,13 @@ class MarketListingCard extends ConsumerWidget {
                   children: [
                     Expanded(
                       child: TextButton.icon(
+                        style: TextButton.styleFrom(
+                          foregroundColor: colors.brandPrimary,
+                          minimumSize: const Size(0, 44),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
                         icon: const Icon(Icons.copy, size: 18),
                         label: Text(
                           data['contact'],
@@ -885,7 +814,7 @@ class _PhotoFallback extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.appColors;
     return ColoredBox(
-      color: colors.brandTint.withValues(alpha: 0.6),
+      color: colors.leafMist50,
       child: Center(
         child: loading
             ? const SizedBox(
@@ -1136,16 +1065,19 @@ class _SellScreenState extends ConsumerState<SellScreen> {
       );
     }
     return Container(
-      color: colors.brandTint.withValues(alpha: 0.7),
+      color: colors.leafMist50,
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(
-            Icons.add_photo_alternate_outlined,
-            size: 46,
-            color: colors.brandPrimary,
+          FarmIconBadge(
+            icon: Icons.add_photo_alternate_outlined,
+            size: 58,
+            iconSize: 28,
+            radius: 16,
+            background: colors.bgSurface,
+            foreground: colors.brandPrimary,
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 8),
           Text(
             t('Add a clear crop photo', 'သီးနှံဓာတ်ပုံ ရှင်းလင်းစွာ ထည့်ပါ'),
             style: Theme.of(context).textTheme.bodySmall
@@ -1157,16 +1089,9 @@ class _SellScreenState extends ConsumerState<SellScreen> {
   }
 
   Widget _sectionTitle(BuildContext context, String text, IconData icon) {
-    final colors = context.appColors;
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
-      child: Row(
-        children: [
-          Icon(icon, size: 17, color: colors.brandPrimary),
-          const SizedBox(width: 7),
-          Text(text, style: Theme.of(context).textTheme.titleSmall),
-        ],
-      ),
+      child: FarmSectionHeader(icon: icon, title: text),
     );
   }
 
@@ -1199,8 +1124,8 @@ class _SellScreenState extends ConsumerState<SellScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Card(
-                        clipBehavior: Clip.antiAlias,
+                      FarmCard(
+                        padding: EdgeInsets.zero,
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
@@ -1209,29 +1134,30 @@ class _SellScreenState extends ConsumerState<SellScreen> {
                               child: _photoPreview(context, t, colors),
                             ),
                             Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 2,
-                              ),
+                              padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
                               child: Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceEvenly,
                                 children: [
-                                  TextButton.icon(
-                                    onPressed: () => pick(ImageSource.camera),
-                                    icon: const Icon(
-                                      Icons.photo_camera_outlined,
-                                      size: 19,
+                                  Expanded(
+                                    child: FarmActionButton(
+                                      label: t('Camera', 'ကင်မရာ'),
+                                      icon: Icons.photo_camera_outlined,
+                                      variant: FarmButtonVariant.outline,
+                                      height: 48,
+                                      labelStyle: const TextStyle(fontSize: 14),
+                                      onPressed: () => pick(ImageSource.camera),
                                     ),
-                                    label: Text(t('Camera', 'ကင်မရာ')),
                                   ),
-                                  TextButton.icon(
-                                    onPressed: () => pick(ImageSource.gallery),
-                                    icon: const Icon(
-                                      Icons.photo_library_outlined,
-                                      size: 19,
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: FarmActionButton(
+                                      label: t('Gallery', 'ဓာတ်ပုံများ'),
+                                      icon: Icons.photo_library_outlined,
+                                      variant: FarmButtonVariant.outline,
+                                      height: 48,
+                                      labelStyle: const TextStyle(fontSize: 14),
+                                      onPressed: () =>
+                                          pick(ImageSource.gallery),
                                     ),
-                                    label: Text(t('Gallery', 'ဓာတ်ပုံများ')),
                                   ),
                                 ],
                               ),
@@ -1240,7 +1166,8 @@ class _SellScreenState extends ConsumerState<SellScreen> {
                         ),
                       ),
                       const SizedBox(height: 10),
-                      Card(
+                      FarmCard(
+                        padding: EdgeInsets.zero,
                         child: Padding(
                           padding: const EdgeInsets.fromLTRB(14, 14, 14, 16),
                           child: Column(
@@ -1360,7 +1287,8 @@ class _SellScreenState extends ConsumerState<SellScreen> {
                                             .textTheme
                                             .titleSmall
                                             ?.copyWith(
-                                              color: colors.brandPrimary,
+                                              color: colors.accentHarvest,
+                                              fontWeight: FontWeight.w600,
                                             ),
                                       ),
                                     ],
@@ -1405,8 +1333,11 @@ class _SellScreenState extends ConsumerState<SellScreen> {
                               ),
                               const SizedBox(height: 10),
                               Material(
-                                color: colors.brandTint.withValues(alpha: 0.55),
-                                borderRadius: BorderRadius.circular(12),
+                                color: colors.leafMist50,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                  side: BorderSide(color: colors.borderSubtle),
+                                ),
                                 clipBehavior: Clip.antiAlias,
                                 child: Padding(
                                   padding: const EdgeInsets.all(10),
@@ -1513,16 +1444,13 @@ class _SellScreenState extends ConsumerState<SellScreen> {
                       if (busy)
                         const LinearProgressIndicator()
                       else
-                        FilledButton.icon(
+                        FarmActionButton(
+                          label: editing
+                              ? t('Save changes', 'ပြင်ဆင်ချက် သိမ်းမည်')
+                              : t('Publish listing', 'ရောင်းရန် တင်မည်'),
+                          icon: editing ? Icons.save_outlined : Icons.publish,
+                          height: 54,
                           onPressed: publish,
-                          icon: Icon(
-                            editing ? Icons.save_outlined : Icons.publish,
-                          ),
-                          label: Text(
-                            editing
-                                ? t('Save changes', 'ပြင်ဆင်ချက် သိမ်းမည်')
-                                : t('Publish listing', 'ရောင်းရန် တင်မည်'),
-                          ),
                         ),
                     ],
                   ),

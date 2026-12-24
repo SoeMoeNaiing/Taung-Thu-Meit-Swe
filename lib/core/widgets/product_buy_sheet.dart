@@ -13,6 +13,7 @@ import '../services/shops/farmer_phone.dart';
 import '../services/shops/shop_order_repository.dart';
 import '../theme/app_theme.dart';
 import 'appwrite_file_image.dart';
+import 'farm_ui_kit.dart';
 
 String formatMmk(num amount) {
   final rounded = amount.round().toString();
@@ -223,7 +224,7 @@ class _ProductBuySheetState extends ConsumerState<_ProductBuySheet> {
         constraints: BoxConstraints(maxHeight: maxHeight),
         decoration: BoxDecoration(
           color: colors.bgSurface,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
           border: Border.all(color: colors.borderSubtle),
         ),
         child: SafeArea(
@@ -305,7 +306,7 @@ class _ProductBuySheetState extends ConsumerState<_ProductBuySheet> {
         Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: colors.bgPage,
+            color: colors.leafSurfaceAlt,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(color: colors.borderSubtle),
           ),
@@ -322,7 +323,10 @@ class _ProductBuySheetState extends ConsumerState<_ProductBuySheet> {
                   ),
                   Text(
                     formatMmk(price),
-                    style: Theme.of(context).textTheme.titleSmall,
+                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                      color: colors.accentHarvest,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ],
               ),
@@ -445,7 +449,7 @@ class _ProductBuySheetState extends ConsumerState<_ProductBuySheet> {
                   Text(
                     formatMmk(total),
                     style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      color: colors.brandPrimary,
+                      color: colors.accentHarvest,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -453,22 +457,31 @@ class _ProductBuySheetState extends ConsumerState<_ProductBuySheet> {
               ),
             ),
             const SizedBox(width: 12),
-            FilledButton.icon(
-              onPressed: (_busy || !_canBuy) ? null : _placeOrder,
-              icon: _busy
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Colors.white,
-                      ),
-                    )
-                  : const Icon(Icons.shopping_bag_outlined, size: 20),
-              label: Text(
-                _busy
-                    ? context.tr('Placing order…', 'အော်ဒါတင်နေသည်…')
-                    : context.tr('Place order', 'အော်ဒါတင်မည်'),
+            SizedBox(
+              height: 54,
+              child: FilledButton.icon(
+                onPressed: (_busy || !_canBuy) ? null : _placeOrder,
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size(0, 54),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+                icon: _busy
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Icon(Icons.shopping_bag_outlined, size: 20),
+                label: Text(
+                  _busy
+                      ? context.tr('Placing order…', 'အော်ဒါတင်နေသည်…')
+                      : context.tr('Place order', 'အော်ဒါတင်မည်'),
+                ),
               ),
             ),
           ],
@@ -494,18 +507,13 @@ class _ProductBuySheetState extends ConsumerState<_ProductBuySheet> {
       children: [
         const SizedBox(height: 12),
         Center(
-          child: Container(
-            width: 68,
-            height: 68,
-            decoration: BoxDecoration(
-              color: colors.brandTint,
-              shape: BoxShape.circle,
-            ),
-            child: Icon(
-              Icons.check_rounded,
-              size: 38,
-              color: colors.brandPrimary,
-            ),
+          child: FarmIconBadge(
+            icon: Icons.check_rounded,
+            size: 68,
+            iconSize: 38,
+            radius: 20,
+            background: colors.brandTint,
+            foreground: colors.brandPrimary,
           ),
         ),
         const SizedBox(height: 14),
@@ -528,7 +536,7 @@ class _ProductBuySheetState extends ConsumerState<_ProductBuySheet> {
         Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: colors.bgPage,
+            color: colors.leafSurfaceAlt,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(color: colors.borderSubtle),
           ),
@@ -570,19 +578,22 @@ class _ProductBuySheetState extends ConsumerState<_ProductBuySheet> {
           ),
         ),
         const SizedBox(height: 16),
-        FilledButton.icon(
+        FarmActionButton(
+          label: context.tr('View my orders', 'ကျွန်ုပ်၏ အော်ဒါများ'),
+          icon: Icons.receipt_long_outlined,
+          height: 54,
           onPressed: () {
             final router = GoRouter.of(context);
             Navigator.of(context).pop(true);
             router.push('/orders');
           },
-          icon: const Icon(Icons.receipt_long_outlined),
-          label: Text(context.tr('View my orders', 'ကျွန်ုပ်၏ အော်ဒါများ')),
         ),
         const SizedBox(height: 8),
-        TextButton(
+        FarmActionButton(
+          label: context.tr('Keep browsing', 'ဆက်လက်ကြည့်ရှုမည်'),
+          variant: FarmButtonVariant.text,
+          height: 48,
           onPressed: () => Navigator.of(context).pop(true),
-          child: Text(context.tr('Keep browsing', 'ဆက်လက်ကြည့်ရှုမည်')),
         ),
       ],
     );

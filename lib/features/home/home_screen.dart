@@ -17,6 +17,7 @@ import '../../core/services/sync/sync_provider.dart';
 import '../../core/services/weather/weather_advice_service.dart';
 import '../../core/services/weather/weather_provider.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/farm_ui_kit.dart';
 import '../market/market_screen.dart';
 import '../shops/shops_tab.dart';
 import '../shops/widgets/nearby_shops_strip.dart';
@@ -152,22 +153,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         _restoreFeedback = l10n.restoreCodeNotFound;
       });
     }
-  }
-
-  Widget _iconBadge({
-    required IconData icon,
-    required Color foreground,
-    required Color background,
-  }) {
-    return Container(
-      width: 40,
-      height: 40,
-      decoration: BoxDecoration(
-        color: background,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Icon(icon, color: foreground, size: 22),
-    );
   }
 
   @override
@@ -427,179 +412,168 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         padding: const EdgeInsets.all(20),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 480),
-          child: Card(
+          child: FarmCard(
             key: const Key('required_location_gate'),
-            child: Padding(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Image.asset('assets/farmer.png', height: 104),
-                  const SizedBox(height: 16),
-                  Row(
-                    children: [
-                      _iconBadge(
-                        icon: Icons.location_on_outlined,
-                        foreground: colors.brandPrimary,
-                        background: colors.brandTint,
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              l10n.onboardingTitle,
-                              style: Theme.of(context).textTheme.titleMedium,
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              l10n.onboardingSubtitle,
-                              style: Theme.of(context).textTheme.bodySmall
-                                  ?.copyWith(color: colors.textMuted),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: TextButton.icon(
-                      key: const Key('open_observations_button'),
-                      onPressed: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => const ObservationsScreen(
-                            openComposerOnStart: true,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Image.asset('assets/farmer.png', height: 104),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    FarmIconBadge(
+                      icon: Icons.location_on_outlined,
+                      size: 40,
+                      iconSize: 22,
+                      radius: 12,
+                      foreground: colors.brandPrimary,
+                      background: colors.brandTint,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            l10n.onboardingTitle,
+                            style: Theme.of(context).textTheme.titleMedium,
                           ),
-                        ),
-                      ),
-                      icon: const Icon(Icons.auto_stories_outlined, size: 18),
-                      label: Text(
-                        isMyanmar
-                            ? 'လယ်ယာမှတ်တမ်း ကြည့်ရန်'
-                            : 'Open farm records',
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  SizedBox(
-                    height: 56,
-                    child: FilledButton.icon(
-                      key: const Key('use_gps_location_button'),
-                      onPressed: _gpsLoading ? null : _useGpsOnFirstInstall,
-                      icon: _gpsLoading
-                          ? const SizedBox(
-                              width: 18,
-                              height: 18,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Colors.white,
-                              ),
-                            )
-                          : const Icon(Icons.my_location),
-                      label: Text(
-                        l10n.useGpsButton,
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  ),
-                  if (_gpsFallbackVisible) ...[
-                    const SizedBox(height: 10),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 8,
-                      ),
-                      decoration: BoxDecoration(
-                        color: colors.accentHarvestTint,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Text(
-                        l10n.gpsFallbackNote,
-                        style: Theme.of(context).textTheme.bodySmall
-                            ?.copyWith(color: colors.accentHarvest),
+                          const SizedBox(height: 2),
+                          Text(
+                            l10n.onboardingSubtitle,
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(color: colors.textMuted),
+                          ),
+                        ],
                       ),
                     ),
                   ],
-                  const SizedBox(height: 16),
-                  DropdownButtonFormField<String>(
-                    key: const Key('region_dropdown'),
-                    initialValue: currentRegion.id,
-                    isExpanded: true,
-                    decoration: InputDecoration(labelText: l10n.regionLabel),
-                    items: kMyanmarRegions
-                        .map(
-                          (r) => DropdownMenuItem<String>(
-                            value: r.id,
-                            child: Text(
-                              isMyanmar ? r.nameMy : r.nameEn,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        )
-                        .toList(),
-                    onChanged: (value) {
-                      if (value == null) return;
-                      final nextRegion = regionById(value);
-                      setState(() {
-                        _selectedRegionId = nextRegion.id;
-                        _selectedTownId = nextRegion.towns.first.id;
-                      });
-                    },
-                  ),
-                  const SizedBox(height: 12),
-                  DropdownButtonFormField<String>(
-                    key: const Key('town_dropdown'),
-                    initialValue: currentTown.id,
-                    isExpanded: true,
-                    decoration: InputDecoration(labelText: l10n.townLabel),
-                    items: currentRegion.towns
-                        .map(
-                          (t) => DropdownMenuItem<String>(
-                            value: t.id,
-                            child: Text(
-                              isMyanmar ? t.nameMy : t.nameEn,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        )
-                        .toList(),
-                    onChanged: (value) {
-                      if (value == null) return;
-                      setState(() => _selectedTownId = value);
-                    },
-                  ),
-                  const SizedBox(height: 16),
-                  SizedBox(
-                    height: 54,
-                    child: OutlinedButton.icon(
-                      key: const Key('save_manual_location_button'),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: colors.accentInfo,
-                        backgroundColor: colors.accentInfoTint.withValues(
-                          alpha: 0.35,
-                        ),
-                        side: BorderSide(color: colors.accentInfo, width: 1.5),
+                ),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    key: const Key('open_observations_button'),
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) =>
+                            const ObservationsScreen(openComposerOnStart: true),
                       ),
-                      onPressed: _saveManualLocation,
-                      icon: const Icon(Icons.check_circle_outline),
-                      label: Text(
-                        l10n.saveLocationButton,
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                        ),
+                    ),
+                    icon: const Icon(Icons.auto_stories_outlined, size: 18),
+                    label: Text(
+                      isMyanmar
+                          ? 'လယ်ယာမှတ်တမ်း ကြည့်ရန်'
+                          : 'Open farm records',
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                SizedBox(
+                  height: 56,
+                  child: FilledButton.icon(
+                    key: const Key('use_gps_location_button'),
+                    onPressed: _gpsLoading ? null : _useGpsOnFirstInstall,
+                    icon: _gpsLoading
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Icon(Icons.my_location),
+                    label: Text(
+                      l10n.useGpsButton,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ),
+                ),
+                if (_gpsFallbackVisible) ...[
+                  const SizedBox(height: 10),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: colors.accentHarvestTint,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      l10n.gpsFallbackNote,
+                      style: Theme.of(context).textTheme.bodySmall
+                          ?.copyWith(color: colors.accentHarvest),
+                    ),
+                  ),
                 ],
-              ),
+                const SizedBox(height: 16),
+                DropdownButtonFormField<String>(
+                  key: const Key('region_dropdown'),
+                  initialValue: currentRegion.id,
+                  isExpanded: true,
+                  decoration: InputDecoration(labelText: l10n.regionLabel),
+                  items: kMyanmarRegions
+                      .map(
+                        (r) => DropdownMenuItem<String>(
+                          value: r.id,
+                          child: Text(
+                            isMyanmar ? r.nameMy : r.nameEn,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: (value) {
+                    if (value == null) return;
+                    final nextRegion = regionById(value);
+                    setState(() {
+                      _selectedRegionId = nextRegion.id;
+                      _selectedTownId = nextRegion.towns.first.id;
+                    });
+                  },
+                ),
+                const SizedBox(height: 12),
+                DropdownButtonFormField<String>(
+                  key: const Key('town_dropdown'),
+                  initialValue: currentTown.id,
+                  isExpanded: true,
+                  decoration: InputDecoration(labelText: l10n.townLabel),
+                  items: currentRegion.towns
+                      .map(
+                        (t) => DropdownMenuItem<String>(
+                          value: t.id,
+                          child: Text(
+                            isMyanmar ? t.nameMy : t.nameEn,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: (value) {
+                    if (value == null) return;
+                    setState(() => _selectedTownId = value);
+                  },
+                ),
+                const SizedBox(height: 16),
+                FarmActionButton(
+                  buttonKey: const Key('save_manual_location_button'),
+                  label: l10n.saveLocationButton,
+                  icon: Icons.check_circle_outline,
+                  variant: FarmButtonVariant.primary,
+                  height: 54,
+                  labelStyle: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                  ),
+                  onPressed: _saveManualLocation,
+                ),
+              ],
             ),
           ),
         ),
@@ -625,21 +599,31 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       children: [
         _buildDiseaseHero(context, l10n, colors),
         const SizedBox(height: 14),
-        Card(
+        FarmCard(
           key: const Key('home_today_card'),
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
+          padding: EdgeInsets.zero,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Container(
+                padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+                decoration: BoxDecoration(
+                  color: colors.leafMist50,
+                  border: Border(
+                    bottom: BorderSide(color: colors.borderSubtle, width: 1),
+                  ),
+                ),
+                child: Row(
                   children: [
-                    Icon(
-                      Icons.location_on,
-                      size: 18,
-                      color: colors.brandPrimary,
+                    FarmIconBadge(
+                      icon: Icons.location_on,
+                      size: 34,
+                      iconSize: 18,
+                      radius: 10,
+                      background: colors.brandTint,
+                      foreground: colors.brandPrimary,
                     ),
-                    const SizedBox(width: 4),
+                    const SizedBox(width: 8),
                     Expanded(
                       child: Text(
                         placeLabel,
@@ -647,137 +631,151 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                          color: colors.brandPrimary,
-                          fontWeight: FontWeight.w500,
+                          color: colors.textMain,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                     ),
-                    InkWell(
-                      key: const Key('weather_change_location_link'),
-                      borderRadius: BorderRadius.circular(8),
-                      onTap: () => ref
-                          .read(farmLocationControllerProvider.notifier)
-                          .reopenSetup(),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 4,
-                        ),
-                        child: Text(
-                          l10n.changeLocationButton,
-                          style: Theme.of(context).textTheme.labelSmall
-                              ?.copyWith(color: colors.accentInfo),
+                    const SizedBox(width: 6),
+                    Material(
+                      color: colors.bgSurface,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                        side: BorderSide(color: colors.borderSubtle),
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        key: const Key('weather_change_location_link'),
+                        onTap: () => ref
+                            .read(farmLocationControllerProvider.notifier)
+                            .reopenSetup(),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 8,
+                          ),
+                          child: Text(
+                            l10n.changeLocationButton,
+                            style: Theme.of(context).textTheme.labelSmall
+                                ?.copyWith(
+                                  color: colors.brandPrimary,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                          ),
                         ),
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 10),
-                weatherAsync.when(
-                  data: (snap) {
-                    final tips = weatherTipsFor(snap);
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Row(
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    weatherAsync.when(
+                      data: (snap) {
+                        final tips = weatherTipsFor(snap);
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            _iconBadge(
-                              icon: _weatherIcon(snap.weatherCode),
-                              foreground: colors.accentInfo,
-                              background: colors.accentInfoTint,
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    '${snap.temperatureCelsius.toStringAsFixed(1)} °C',
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .titleLarge
-                                        ?.copyWith(color: colors.accentInfo),
+                            Row(
+                              children: [
+                                FarmIconBadge(
+                                  icon: _weatherIcon(snap.weatherCode),
+                                  size: 40,
+                                  iconSize: 22,
+                                  radius: 12,
+                                  foreground: colors.accentInfo,
+                                  background: colors.accentInfoTint,
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        '${snap.temperatureCelsius.toStringAsFixed(1)} °C',
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .titleLarge
+                                            ?.copyWith(color: colors.textMain),
+                                      ),
+                                      Text(
+                                        _weatherLabel(l10n, snap.weatherCode),
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .bodySmall
+                                            ?.copyWith(color: colors.textMuted),
+                                      ),
+                                    ],
                                   ),
-                                  Text(
-                                    _weatherLabel(l10n, snap.weatherCode),
-                                    style: Theme.of(context).textTheme.bodySmall
-                                        ?.copyWith(color: colors.textMuted),
+                                ),
+                                if (snap.isFromCache)
+                                  FarmPill(
+                                    label: l10n.weatherCachedBadge,
+                                    foreground: colors.accentHarvest,
+                                    background: colors.accentHarvestTint,
                                   ),
-                                ],
-                              ),
+                              ],
                             ),
-                            if (snap.isFromCache)
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 4,
+                            if (tips.isNotEmpty) ...[
+                              const SizedBox(height: 14),
+                              _buildWeatherTipsHeading(context, colors),
+                              const SizedBox(height: 8),
+                              for (var i = 0; i < tips.length; i++) ...[
+                                if (i > 0) const SizedBox(height: 6),
+                                _WeatherTipRow(
+                                  icon: _tipIcon(tips[i].tone),
+                                  color: _tipColor(context, tips[i].tone),
+                                  text: isMyanmar ? tips[i].my : tips[i].en,
                                 ),
-                                decoration: BoxDecoration(
-                                  color: colors.accentHarvestTint,
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: Text(
-                                  l10n.weatherCachedBadge,
-                                  style: Theme.of(context).textTheme.labelSmall
-                                      ?.copyWith(color: colors.accentHarvest),
-                                ),
-                              ),
+                              ],
+                            ],
                           ],
+                        );
+                      },
+                      loading: () => const SizedBox(
+                        height: 44,
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: SizedBox(
+                            width: 120,
+                            child: LinearProgressIndicator(minHeight: 3),
+                          ),
                         ),
-                        if (tips.isNotEmpty) ...[
-                          const SizedBox(height: 12),
+                      ),
+                      error: (_, _) => Column(
+                        key: const Key('weather_neutral_tip'),
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
                           _buildWeatherTipsHeading(context, colors),
                           const SizedBox(height: 6),
-                          for (var i = 0; i < tips.length; i++) ...[
-                            if (i > 0) const SizedBox(height: 6),
-                            _WeatherTipRow(
-                              icon: _tipIcon(tips[i].tone),
-                              color: _tipColor(context, tips[i].tone),
-                              text: isMyanmar ? tips[i].my : tips[i].en,
-                            ),
-                          ],
+                          _WeatherTipRow(
+                            icon: Icons.agriculture_outlined,
+                            color: colors.brandPrimary,
+                            text: isMyanmar
+                                ? kNeutralWeatherTip.my
+                                : kNeutralWeatherTip.en,
+                          ),
                         ],
-                      ],
-                    );
-                  },
-                  loading: () => const SizedBox(
-                    height: 44,
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: SizedBox(
-                        width: 120,
-                        child: LinearProgressIndicator(minHeight: 3),
                       ),
                     ),
-                  ),
-                  error: (_, _) => Column(
-                    key: const Key('weather_neutral_tip'),
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      _buildWeatherTipsHeading(context, colors),
-                      const SizedBox(height: 6),
-                      _WeatherTipRow(
-                        icon: Icons.agriculture_outlined,
-                        color: colors.brandPrimary,
-                        text: isMyanmar
-                            ? kNeutralWeatherTip.my
-                            : kNeutralWeatherTip.en,
-                      ),
-                    ],
-                  ),
+                    const SizedBox(height: 12),
+                    const Divider(height: 1),
+                    const SizedBox(height: 12),
+                    NearbyShopsStrip(
+                      onShopTap: (_) => setState(() => _selectedIndex = 1),
+                    ),
+                    const SizedBox(height: 12),
+                    const Divider(height: 1),
+                    const SizedBox(height: 12),
+                    _buildQuickActions(context, colors),
+                  ],
                 ),
-                const SizedBox(height: 12),
-                const Divider(height: 1),
-                const SizedBox(height: 12),
-                NearbyShopsStrip(
-                  onShopTap: (_) => setState(() => _selectedIndex = 1),
-                ),
-                const SizedBox(height: 12),
-                const Divider(height: 1),
-                const SizedBox(height: 12),
-                _buildQuickActions(context, colors),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
         const SizedBox(height: 14),
@@ -791,105 +789,36 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     AppLocalizations l10n,
     AppColors colors,
   ) {
-    return Card(
+    return FarmHeroCard(
       key: const Key('home_disease_hero'),
-      clipBehavior: Clip.antiAlias,
-      color: colors.accentInfoTint.withValues(alpha: 0.55),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(22),
-        side: BorderSide(
-          color: colors.accentInfo.withValues(alpha: 0.45),
-          width: 1.5,
-        ),
+      icon: Icons.biotech_outlined,
+      title: l10n.diseaseTitle,
+      subtitle: context.tr(
+        'Take a photo of a sick leaf or stem. Get care steps and product advice.',
+        'နာနေသော အရွက် သို့မဟုတ် ပင်စည်ကို ဓာတ်ပုံရိုက်ပါ။ ပြုစုနည်းနှင့် ဆေးဝါးအကြံဉာဏ် ရယူပါ။',
       ),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  width: 52,
-                  height: 52,
-                  decoration: BoxDecoration(
-                    color: colors.accentInfo,
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: const Icon(
-                    Icons.biotech_outlined,
-                    color: Colors.white,
-                    size: 28,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        l10n.diseaseTitle,
-                        style: Theme.of(context).textTheme.titleLarge,
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        context.tr(
-                          'Take a photo of a sick leaf or stem. Get care steps and product advice.',
-                          'နာနေသော အရွက် သို့မဟုတ် ပင်စည်ကို ဓာတ်ပုံရိုက်ပါ။ ပြုစုနည်းနှင့် ဆေးဝါးအကြံဉာဏ် ရယူပါ။',
-                        ),
-                        style: Theme.of(context).textTheme.bodySmall
-                            ?.copyWith(color: colors.textMuted),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 14),
-            SizedBox(
-              height: 58,
-              child: FilledButton.icon(
-                key: const Key('disease_scan_button'),
-                onPressed: () => context.pushNamed('disease'),
-                style: FilledButton.styleFrom(
-                  backgroundColor: colors.accentInfo,
-                  foregroundColor: Colors.white,
-                  minimumSize: const Size.fromHeight(58),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                ),
-                icon: const Icon(Icons.camera_alt_outlined, size: 24),
-                label: Text(
-                  context.tr('Scan crop disease', 'သီးနှံရောဂါ စစ်ဆေးမည်'),
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
+      tintColor: colors.leafMist50,
+      accentColor: colors.brandPrimary,
+      iconBackground: colors.accentInfo,
+      iconForeground: Colors.white,
+      action: FarmActionButton(
+        buttonKey: const Key('disease_scan_button'),
+        label: context.tr('Scan crop disease', 'သီးနှံရောဂါ စစ်ဆေးမည်'),
+        icon: Icons.camera_alt_outlined,
+        height: 58,
+        labelStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+        onPressed: () => context.pushNamed('disease'),
       ),
     );
   }
 
   Widget _buildWeatherTipsHeading(BuildContext context, AppColors colors) {
-    return Row(
+    return FarmSectionHeader(
       key: const Key('weather_tips_heading'),
-      children: [
-        Icon(Icons.task_alt_rounded, size: 17, color: colors.accentInfo),
-        const SizedBox(width: 6),
-        Expanded(
-          child: Text(
-            context.tr('What to do now', 'ယခု လုပ်ဆောင်ရန်'),
-            style: Theme.of(context).textTheme.titleSmall
-                ?.copyWith(color: colors.textMain),
-          ),
-        ),
-      ],
+      icon: Icons.task_alt_rounded,
+      title: context.tr('What to do now', 'ယခု လုပ်ဆောင်ရန်'),
+      iconBackground: colors.leafMist50,
+      iconColor: colors.brandPrimary,
     );
   }
 
@@ -922,7 +851,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         icon: Icons.shopping_basket_outlined,
         label: context.tr('Buy inputs', 'အသုံးအဆောင်ဝယ်ရန်'),
         foreground: colors.brandPrimary,
-        background: colors.brandTint,
+        background: colors.leafMist50,
         onTap: () => setState(() => _selectedIndex = 1),
       ),
       _QuickAction(
@@ -930,7 +859,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         icon: Icons.sell_outlined,
         label: context.tr('Sell produce', 'သီးနှံရောင်းရန်'),
         foreground: colors.accentHarvest,
-        background: colors.accentHarvestTint,
+        background: colors.leafMist50,
         onTap: () => setState(() => _selectedIndex = 2),
       ),
       _QuickAction(
@@ -938,7 +867,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         icon: Icons.inventory_2_outlined,
         label: context.tr('Records', 'မှတ်တမ်းများ'),
         foreground: colors.brandPrimary,
-        background: colors.brandTint,
+        background: colors.leafMist50,
         onTap: () => setState(() => _selectedIndex = 3),
       ),
     ];
@@ -960,208 +889,205 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     AppColors colors,
     bool isMyanmar,
   ) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Consumer(
-          builder: (context, ref, _) {
-            final voiceState = ref.watch(voiceAssistantControllerProvider);
-            final isInitializing =
-                voiceState.phase == VoiceAssistantPhase.initializing;
-            final isListening =
-                voiceState.phase == VoiceAssistantPhase.listening;
-            final isThinking = voiceState.phase == VoiceAssistantPhase.thinking;
-            final isSpeaking = voiceState.phase == VoiceAssistantPhase.speaking;
-            final isBusy =
-                isInitializing || isListening || isThinking || isSpeaking;
-            final turn = voiceState.currentTurn;
-            final statusText = isInitializing
-                ? (isMyanmar
-                      ? 'အသံအကူအညီ ပြင်ဆင်နေသည်…'
-                      : 'Preparing voice assistant…')
-                : isListening
-                ? l10n.voiceListeningLabel
-                : isSpeaking
-                ? l10n.voiceSpeakingLabel
-                : l10n.voicePromptHint;
+    return FarmCard(
+      child: Consumer(
+        builder: (context, ref, _) {
+          final voiceState = ref.watch(voiceAssistantControllerProvider);
+          final isInitializing =
+              voiceState.phase == VoiceAssistantPhase.initializing;
+          final isListening = voiceState.phase == VoiceAssistantPhase.listening;
+          final isThinking = voiceState.phase == VoiceAssistantPhase.thinking;
+          final isSpeaking = voiceState.phase == VoiceAssistantPhase.speaking;
+          final isBusy =
+              isInitializing || isListening || isThinking || isSpeaking;
+          final turn = voiceState.currentTurn;
+          final statusText = isInitializing
+              ? (isMyanmar
+                    ? 'အသံအကူအညီ ပြင်ဆင်နေသည်…'
+                    : 'Preparing voice assistant…')
+              : isListening
+              ? l10n.voiceListeningLabel
+              : isSpeaking
+              ? l10n.voiceSpeakingLabel
+              : l10n.voicePromptHint;
 
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    _iconBadge(
-                      icon: Icons.record_voice_over,
-                      foreground: colors.brandPrimary,
-                      background: colors.brandTint,
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            l10n.voiceTitle,
-                            style: Theme.of(context).textTheme.titleMedium,
-                          ),
-                          Text(
-                            statusText,
-                            style: Theme.of(context).textTheme.bodySmall
-                                ?.copyWith(color: colors.textMuted),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                if (isInitializing) ...[
-                  const SizedBox(height: 12),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(4),
-                    child: LinearProgressIndicator(
-                      minHeight: 4,
-                      value: voiceState.isDownloading
-                          ? (voiceState.downloadTotalBytes > 0
-                                ? (voiceState.downloadedBytes /
-                                          voiceState.downloadTotalBytes)
-                                      .clamp(0.0, 1.0)
-                                : null)
-                          : (voiceState.initProgress > 0
-                                ? voiceState.initProgress.clamp(0.0, 1.0)
-                                : null),
-                      backgroundColor: colors.brandTint,
-                      color: colors.brandPrimary,
-                    ),
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  FarmIconBadge(
+                    icon: Icons.record_voice_over,
+                    size: 40,
+                    iconSize: 22,
+                    radius: 12,
+                    foreground: colors.brandPrimary,
+                    background: colors.brandTint,
                   ),
-                  const SizedBox(height: 6),
-                  Text(
-                    voiceState.isDownloading
-                        ? (isMyanmar
-                              ? 'ပထမအကြိမ် ပြင်ဆင်မှုမှာ ခဏကြာနိုင်ပါသည်။ အင်တာနက်ကို ဖွင့်ထားပါ။'
-                              : 'First-time setup may take a few minutes. Keep your connection on.')
-                        : voiceState.initProgress < 0.3
-                        ? l10n.voiceInitAsr
-                        : voiceState.initProgress < 0.6
-                        ? l10n.voiceInitLlm
-                        : l10n.voiceInitTts,
-                    style: Theme.of(context).textTheme.bodySmall
-                        ?.copyWith(color: colors.textMuted),
-                  ),
-                ],
-                const SizedBox(height: 12),
-                SizedBox(
-                  height: 58,
-                  child: FilledButton.icon(
-                    key: const Key('voice_talker_button'),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: isInitializing
-                          ? colors.brandPrimary.withValues(alpha: 0.5)
-                          : isListening
-                          ? colors.accentHarvest
-                          : isSpeaking
-                          ? Colors.teal
-                          : colors.brandPrimary,
-                    ),
-                    onPressed: isBusy && !isListening && !isSpeaking
-                        ? null
-                        : () => ref
-                              .read(voiceAssistantControllerProvider.notifier)
-                              .onMicButtonPressed(),
-                    icon: isThinking
-                        ? const ThinkingPath()
-                        : Icon(
-                            isInitializing
-                                ? Icons.hourglass_empty
-                                : isListening
-                                ? Icons.stop_circle
-                                : isSpeaking
-                                ? Icons.graphic_eq
-                                : Icons.mic,
-                            size: 24,
-                          ),
-                    label: Text(
-                      isInitializing
-                          ? l10n.voiceInitializing
-                          : isListening
-                          ? l10n.voiceListeningLabel
-                          : isSpeaking
-                          ? l10n.voiceSpeakingLabel
-                          : l10n.voiceTitle,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ),
-                if (turn != null && turn.answer.isNotEmpty) ...[
-                  const SizedBox(height: 12),
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: colors.bgPage,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: colors.borderSubtle),
-                    ),
+                  const SizedBox(width: 12),
+                  Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        if (turn.question.isNotEmpty)
-                          Text(
-                            turn.question,
-                            style: Theme.of(context).textTheme.bodySmall
-                                ?.copyWith(color: colors.textMuted),
-                          ),
-                        if (turn.question.isNotEmpty) const SizedBox(height: 4),
                         Text(
-                          turn.answer,
-                          style: Theme.of(context).textTheme.bodyMedium,
+                          l10n.voiceTitle,
+                          style: Theme.of(context).textTheme.titleMedium,
                         ),
-                        const SizedBox(height: 8),
-                        Align(
-                          alignment: Alignment.centerRight,
-                          child: FilledButton.tonalIcon(
-                            onPressed: isSpeaking
-                                ? () => ref
-                                      .read(
-                                        voiceAssistantControllerProvider
-                                            .notifier,
-                                      )
-                                      .stopSpeaking()
-                                : () => ref
-                                      .read(
-                                        voiceAssistantControllerProvider
-                                            .notifier,
-                                      )
-                                      .speakCurrentAnswer(),
-                            icon: Icon(
-                              isSpeaking
-                                  ? Icons.stop_circle_outlined
-                                  : Icons.volume_up_rounded,
-                            ),
-                            label: Text(
-                              isSpeaking
-                                  ? l10n.voiceStopLabel
-                                  : l10n.voiceSpeakReplyLabel,
-                            ),
-                          ),
+                        Text(
+                          statusText,
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(color: colors.textMuted),
                         ),
                       ],
                     ),
                   ),
                 ],
-                if (voiceState.errorText != null) ...[
-                  const SizedBox(height: 10),
-                  Text(
-                    voiceState.errorText!,
-                    style: Theme.of(context).textTheme.bodySmall
-                        ?.copyWith(color: colors.accentHarvest),
+              ),
+              if (isInitializing) ...[
+                const SizedBox(height: 12),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(4),
+                  child: LinearProgressIndicator(
+                    minHeight: 4,
+                    value: voiceState.isDownloading
+                        ? (voiceState.downloadTotalBytes > 0
+                              ? (voiceState.downloadedBytes /
+                                        voiceState.downloadTotalBytes)
+                                    .clamp(0.0, 1.0)
+                              : null)
+                        : (voiceState.initProgress > 0
+                              ? voiceState.initProgress.clamp(0.0, 1.0)
+                              : null),
+                    backgroundColor: colors.brandTint,
+                    color: colors.brandPrimary,
                   ),
-                ],
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  voiceState.isDownloading
+                      ? (isMyanmar
+                            ? 'ပထမအကြိမ် ပြင်ဆင်မှုမှာ ခဏကြာနိုင်ပါသည်။ အင်တာနက်ကို ဖွင့်ထားပါ။'
+                            : 'First-time setup may take a few minutes. Keep your connection on.')
+                      : voiceState.initProgress < 0.3
+                      ? l10n.voiceInitAsr
+                      : voiceState.initProgress < 0.6
+                      ? l10n.voiceInitLlm
+                      : l10n.voiceInitTts,
+                  style: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(color: colors.textMuted),
+                ),
               ],
-            );
-          },
-        ),
+              const SizedBox(height: 12),
+              SizedBox(
+                height: 58,
+                child: FilledButton.icon(
+                  key: const Key('voice_talker_button'),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: isInitializing
+                        ? colors.brandPrimary.withValues(alpha: 0.5)
+                        : isListening
+                        ? colors.accentHarvest
+                        : isSpeaking
+                        ? Colors.teal
+                        : colors.brandPrimary,
+                  ),
+                  onPressed: isBusy && !isListening && !isSpeaking
+                      ? null
+                      : () => ref
+                            .read(voiceAssistantControllerProvider.notifier)
+                            .onMicButtonPressed(),
+                  icon: isThinking
+                      ? const ThinkingPath()
+                      : Icon(
+                          isInitializing
+                              ? Icons.hourglass_empty
+                              : isListening
+                              ? Icons.stop_circle
+                              : isSpeaking
+                              ? Icons.graphic_eq
+                              : Icons.mic,
+                          size: 24,
+                        ),
+                  label: Text(
+                    isInitializing
+                        ? l10n.voiceInitializing
+                        : isListening
+                        ? l10n.voiceListeningLabel
+                        : isSpeaking
+                        ? l10n.voiceSpeakingLabel
+                        : l10n.voiceTitle,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ),
+              if (turn != null && turn.answer.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: colors.leafSurfaceAlt,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: colors.borderSubtle),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (turn.question.isNotEmpty)
+                        Text(
+                          turn.question,
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(color: colors.textMuted),
+                        ),
+                      if (turn.question.isNotEmpty) const SizedBox(height: 4),
+                      Text(
+                        turn.answer,
+                        style: Theme.of(context).textTheme.bodyMedium,
+                      ),
+                      const SizedBox(height: 8),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: FilledButton.tonalIcon(
+                          onPressed: isSpeaking
+                              ? () => ref
+                                    .read(
+                                      voiceAssistantControllerProvider.notifier,
+                                    )
+                                    .stopSpeaking()
+                              : () => ref
+                                    .read(
+                                      voiceAssistantControllerProvider.notifier,
+                                    )
+                                    .speakCurrentAnswer(),
+                          icon: Icon(
+                            isSpeaking
+                                ? Icons.stop_circle_outlined
+                                : Icons.volume_up_rounded,
+                          ),
+                          label: Text(
+                            isSpeaking
+                                ? l10n.voiceStopLabel
+                                : l10n.voiceSpeakReplyLabel,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+              if (voiceState.errorText != null) ...[
+                const SizedBox(height: 10),
+                Text(
+                  voiceState.errorText!,
+                  style: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(color: colors.accentHarvest),
+                ),
+              ],
+            ],
+          );
+        },
       ),
     );
   }
@@ -1408,33 +1334,12 @@ class _WeatherTipRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(
-        color: colors.bgPage,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: colors.borderSubtle),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.only(top: 1),
-            child: Icon(icon, size: 18, color: color),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              text,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: colors.textMain,
-                fontSize: 13.5,
-                height: 1.4,
-              ),
-            ),
-          ),
-        ],
-      ),
+    return FarmTipBanner(
+      icon: icon,
+      text: text,
+      color: color,
+      background: colors.leafSurfaceAlt,
+      borderColor: colors.borderSubtle,
     );
   }
 }
@@ -1458,9 +1363,13 @@ class _QuickAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.appColors;
     return Material(
       color: background,
-      borderRadius: BorderRadius.circular(14),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(color: colors.borderSubtle),
+      ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         key: actionKey,
@@ -1472,7 +1381,14 @@ class _QuickAction extends StatelessWidget {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(icon, size: 24, color: foreground),
+                FarmIconBadge(
+                  icon: icon,
+                  size: 32,
+                  iconSize: 18,
+                  radius: 10,
+                  background: foreground.withValues(alpha: 0.13),
+                  foreground: foreground,
+                ),
                 const SizedBox(height: 6),
                 Text(
                   label,
@@ -1480,7 +1396,7 @@ class _QuickAction extends StatelessWidget {
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                    color: foreground,
+                    color: colors.textMain,
                     fontWeight: FontWeight.w500,
                     fontSize: 12.5,
                     height: 1.25,

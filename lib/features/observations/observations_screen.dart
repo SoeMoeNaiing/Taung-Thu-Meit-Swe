@@ -8,6 +8,7 @@ import '../../core/services/database/app_database.dart';
 import '../../core/services/disease/scan_history.dart';
 import '../../core/services/location/location_provider.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/farm_ui_kit.dart';
 import '../disease/disease_screen.dart';
 import 'observations_controller.dart';
 
@@ -137,7 +138,10 @@ class _ObservationsScreenState extends ConsumerState<ObservationsScreen> {
                               'Search records',
                               'မှတ်တမ်း ရှာရန်',
                             ),
-                            prefixIcon: const Icon(Icons.search),
+                            prefixIcon: Icon(
+                              Icons.search,
+                              color: colors.brandPrimary,
+                            ),
                             suffixIcon: _searchController.text.isEmpty
                                 ? null
                                 : IconButton(
@@ -153,20 +157,15 @@ class _ObservationsScreenState extends ConsumerState<ObservationsScreen> {
                         ),
                       ),
                       const SizedBox(width: 8),
-                      SizedBox(
+                      FarmActionButton(
+                        buttonKey: const Key('add_note_button'),
+                        label: context.tr('Add note', 'မှတ်စု ထည့်ရန်'),
+                        icon: Icons.edit_note,
                         height: 52,
-                        child: FilledButton.icon(
-                          key: const Key('add_note_button'),
-                          onPressed: _openNoteComposer,
-                          style: FilledButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(horizontal: 14),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                          ),
-                          icon: const Icon(Icons.edit_note, size: 21),
-                          label: Text(context.tr('Add note', 'မှတ်စု ထည့်ရန်')),
-                        ),
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                        labelStyle: const TextStyle(fontSize: 14),
+                        expand: false,
+                        onPressed: _openNoteComposer,
                       ),
                     ],
                   ),
@@ -259,37 +258,17 @@ class _ObservationsScreenState extends ConsumerState<ObservationsScreen> {
           else if (filtered.isEmpty)
             SliverFillRemaining(
               hasScrollBody: false,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(24, 30, 24, 40),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(
-                      Icons.search_off_rounded,
-                      size: 44,
-                      color: colors.textMuted,
-                    ),
-                    const SizedBox(height: 10),
-                    Text(
-                      context.tr(
-                        'No records match your search',
-                        'ရှာဖွေမှုနှင့် ကိုက်ညီသော မှတ်တမ်း မရှိပါ',
-                      ),
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    const SizedBox(height: 10),
-                    OutlinedButton(
-                      onPressed: () => setState(() {
-                        _searchController.clear();
-                        _filter = _RecordFilter.all;
-                      }),
-                      child: Text(
-                        context.tr('Clear filters', 'စစ်ထုတ်မှု ရှင်းမည်'),
-                      ),
-                    ),
-                  ],
+              child: FarmEmptyState(
+                icon: Icons.search_off_rounded,
+                title: context.tr(
+                  'No records match your search',
+                  'ရှာဖွေမှုနှင့် ကိုက်ညီသော မှတ်တမ်း မရှိပါ',
                 ),
+                actionLabel: context.tr('Clear filters', 'စစ်ထုတ်မှု ရှင်းမည်'),
+                onAction: () => setState(() {
+                  _searchController.clear();
+                  _filter = _RecordFilter.all;
+                }),
               ),
             )
           else
@@ -327,9 +306,18 @@ class _ObservationsScreenState extends ConsumerState<ObservationsScreen> {
     required bool selected,
     required VoidCallback onTap,
   }) {
+    final colors = context.appColors;
     return ChoiceChip(
       label: Text('$label ($count)'),
       selected: selected,
+      selectedColor: colors.brandTint,
+      backgroundColor: colors.leafSurfaceAlt,
+      side: BorderSide(color: colors.borderSubtle),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      labelStyle: Theme.of(context).textTheme.labelMedium?.copyWith(
+        color: selected ? colors.brandPrimary : colors.textMain,
+        fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+      ),
       onSelected: (_) => onTap(),
     );
   }
@@ -419,15 +407,21 @@ class _RecordsSummary extends StatelessWidget {
         context.tr('$pendingCount pending', 'စောင့်ဆိုင်း $pendingCount'),
     ].join(' · ');
 
-    return Container(
+    return FarmCard(
+      color: colors.brandPrimary,
+      borderColor: colors.brandPrimary,
+      radius: 16,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(
-        color: colors.brandPrimary,
-        borderRadius: BorderRadius.circular(18),
-      ),
       child: Row(
         children: [
-          const Icon(Icons.menu_book_rounded, color: Colors.white, size: 20),
+          FarmIconBadge(
+            icon: Icons.menu_book_rounded,
+            size: 36,
+            iconSize: 19,
+            radius: 11,
+            background: Colors.white.withValues(alpha: 0.16),
+            foreground: Colors.white,
+          ),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
@@ -444,7 +438,7 @@ class _RecordsSummary extends StatelessWidget {
                 Text(
                   counts,
                   style: Theme.of(context).textTheme.bodySmall
-                      ?.copyWith(color: Colors.white.withValues(alpha: 0.82)),
+                      ?.copyWith(color: Colors.white.withValues(alpha: 0.86)),
                 ),
               ],
             ),
@@ -468,10 +462,18 @@ class _SyncWarning extends StatelessWidget {
       decoration: BoxDecoration(
         color: colors.accentHarvestTint.withValues(alpha: 0.7),
         borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: colors.accentHarvest.withValues(alpha: 0.25)),
       ),
       child: Row(
         children: [
-          Icon(Icons.cloud_off_outlined, size: 18, color: colors.accentHarvest),
+          FarmIconBadge(
+            icon: Icons.cloud_off_outlined,
+            size: 30,
+            iconSize: 17,
+            radius: 9,
+            background: colors.accentHarvest.withValues(alpha: 0.14),
+            foreground: colors.accentHarvest,
+          ),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
@@ -481,6 +483,7 @@ class _SyncWarning extends StatelessWidget {
             ),
           ),
           TextButton(
+            style: TextButton.styleFrom(minimumSize: const Size(0, 44)),
             onPressed: onRetry,
             child: Text(context.tr('Retry', 'ထပ်စမ်းပါ')),
           ),
@@ -501,62 +504,61 @@ class _EmptyRecords extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
       child: Center(
-        child: Card(
-          child: Padding(
-            padding: const EdgeInsets.all(22),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 68,
-                  height: 68,
-                  decoration: BoxDecoration(
-                    color: colors.brandTint,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(
-                    Icons.auto_stories_outlined,
-                    size: 32,
-                    color: colors.brandPrimary,
-                  ),
+        child: FarmCard(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              FarmIconBadge(
+                icon: Icons.auto_stories_outlined,
+                size: 68,
+                iconSize: 32,
+                radius: 20,
+                background: colors.brandTint,
+                foreground: colors.brandPrimary,
+              ),
+              const SizedBox(height: 12),
+              Text(
+                context.tr('No records yet', 'မှတ်တမ်း မရှိသေးပါ'),
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 6),
+              Text(
+                context.tr(
+                  'Scan a crop photo or write a field note to build your farm history.',
+                  'သီးနှံဓာတ်ပုံ စစ်ဆေးပါ သို့မဟုတ် လယ်ကွက်မှတ်စု ရေးသားပြီး လယ်ယာမှတ်တမ်း စတင်ပါ။',
                 ),
-                const SizedBox(height: 12),
-                Text(
-                  context.tr('No records yet', 'မှတ်တမ်း မရှိသေးပါ'),
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  context.tr(
-                    'Scan a crop photo or write a field note to build your farm history.',
-                    'သီးနှံဓာတ်ပုံ စစ်ဆေးပါ သို့မဟုတ် လယ်ကွက်မှတ်စု ရေးသားပြီး လယ်ယာမှတ်တမ်း စတင်ပါ။',
-                  ),
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.bodyMedium
-                      ?.copyWith(color: colors.textMuted),
-                ),
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: onAddNote,
-                        icon: const Icon(Icons.edit_note, size: 19),
-                        label: Text(context.tr('Add note', 'မှတ်စု ထည့်ရန်')),
-                      ),
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodyMedium
+                    ?.copyWith(color: colors.textMuted),
+              ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Expanded(
+                    child: FarmActionButton(
+                      label: context.tr('Add note', 'မှတ်စု ထည့်ရန်'),
+                      icon: Icons.edit_note,
+                      variant: FarmButtonVariant.outline,
+                      height: 48,
+                      labelStyle: const TextStyle(fontSize: 14),
+                      onPressed: onAddNote,
                     ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: FilledButton.icon(
-                        onPressed: onScan,
-                        icon: const Icon(Icons.biotech, size: 19),
-                        label: Text(context.tr('Scan crop', 'သီးနှံစစ်ဆေးရန်')),
-                      ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: FarmActionButton(
+                      label: context.tr('Scan crop', 'သီးနှံစစ်ဆေးရန်'),
+                      icon: Icons.biotech,
+                      height: 48,
+                      labelStyle: const TextStyle(fontSize: 14),
+                      onPressed: onScan,
                     ),
-                  ],
-                ),
-              ],
-            ),
+                  ),
+                ],
+              ),
+            ],
           ),
         ),
       ),
@@ -588,109 +590,91 @@ class _ScanCard extends StatelessWidget {
     final stamp =
         '${material.formatMediumDate(date)} · ${material.formatTimeOfDay(TimeOfDay.fromDateTime(date))}';
     final photo = scan.photo;
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () => Navigator.of(context).push(
-          MaterialPageRoute<void>(
-            builder: (context) => _ScanDetailPage(scan: scan, label: label),
-          ),
+    return FarmCard(
+      padding: const EdgeInsets.all(12),
+      onTap: () => Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (context) => _ScanDetailPage(scan: scan, label: label),
         ),
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Row(
-            children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(14),
-                child: SizedBox.square(
-                  dimension: 76,
-                  child: photo != null
-                      ? Image.file(
-                          photo,
-                          fit: BoxFit.cover,
-                          cacheWidth: 200,
-                          errorBuilder: (_, _, _) => ColoredBox(
-                            color: colors.brandTint,
-                            child: Icon(
-                              Icons.broken_image_outlined,
-                              color: colors.brandPrimary,
-                            ),
-                          ),
-                        )
-                      : ColoredBox(
-                          color: colors.brandTint,
-                          child: Icon(
-                            Icons.biotech,
-                            color: colors.brandPrimary,
-                          ),
+      ),
+      child: Row(
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(14),
+            child: SizedBox.square(
+              dimension: 76,
+              child: photo != null
+                  ? Image.file(
+                      photo,
+                      fit: BoxFit.cover,
+                      cacheWidth: 200,
+                      errorBuilder: (_, _, _) => ColoredBox(
+                        color: colors.brandTint,
+                        child: Icon(
+                          Icons.broken_image_outlined,
+                          color: colors.brandPrimary,
                         ),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                      ),
+                    )
+                  : ColoredBox(
+                      color: colors.brandTint,
+                      child: Icon(Icons.biotech, color: colors.brandPrimary),
+                    ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
                   children: [
-                    Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 3,
-                          ),
-                          decoration: BoxDecoration(
-                            color: result.isHealthy
-                                ? colors.brandTint
-                                : Theme.of(context).colorScheme.errorContainer,
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Text(
-                            result.isHealthy
-                                ? context.tr('Healthy', 'ကျန်းမာ')
-                                : context.tr('Scan', 'စစ်ဆေးမှု'),
-                            style: Theme.of(context).textTheme.labelSmall
-                                ?.copyWith(
-                                  color: result.isHealthy
-                                      ? colors.brandPrimary
-                                      : Theme.of(context).colorScheme.error,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                          ),
-                        ),
-                        const Spacer(),
-                        Text(
-                          '${(result.confidence * 100).round()}%',
-                          style: Theme.of(context).textTheme.labelSmall
-                              ?.copyWith(
-                                color: colors.textMuted,
-                                fontWeight: FontWeight.w600,
-                              ),
-                        ),
-                      ],
+                    FarmPill(
+                      label: result.isHealthy
+                          ? context.tr('Healthy', 'ကျန်းမာ')
+                          : context.tr('Scan', 'စစ်ဆေးမှု'),
+                      foreground: result.isHealthy
+                          ? colors.brandPrimary
+                          : colors.accentInfo,
+                      background: result.isHealthy
+                          ? colors.brandTint
+                          : colors.accentInfoTint,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
                     ),
-                    const SizedBox(height: 5),
+                    const Spacer(),
                     Text(
-                      label,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.titleSmall,
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      stamp,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.bodySmall
-                          ?.copyWith(color: colors.textMuted),
+                      '${(result.confidence * 100).round()}%',
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        color: colors.textMuted,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ],
                 ),
-              ),
-              const SizedBox(width: 4),
-              Icon(Icons.chevron_right, color: colors.textMuted),
-            ],
+                const SizedBox(height: 5),
+                Text(
+                  label,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  stamp,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(color: colors.textMuted),
+                ),
+              ],
+            ),
           ),
-        ),
+          const SizedBox(width: 4),
+          Icon(Icons.chevron_right, color: colors.textMuted),
+        ],
       ),
     );
   }
@@ -761,114 +745,78 @@ class _NoteCard extends StatelessWidget {
     final material = MaterialLocalizations.of(context);
     final stamp =
         '${material.formatMediumDate(date)} · ${material.formatTimeOfDay(TimeOfDay.fromDateTime(date))}';
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () => showModalBottomSheet<void>(
-          context: context,
-          isScrollControlled: true,
-          useSafeArea: true,
-          backgroundColor: Colors.transparent,
-          builder: (_) => _NoteDetailSheet(note: note),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    return FarmCard(
+      padding: const EdgeInsets.all(14),
+      onTap: () => showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        useSafeArea: true,
+        backgroundColor: Colors.transparent,
+        builder: (_) => _NoteDetailSheet(note: note),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  Expanded(
-                    child: Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: colors.brandTint,
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Text(
-                            note.cropType,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: Theme.of(context).textTheme.labelMedium
-                                ?.copyWith(
-                                  color: colors.brandPrimary,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                          ),
-                        ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: isSynced
-                                ? colors.brandTint
-                                : colors.accentHarvestTint,
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                isSynced
-                                    ? Icons.cloud_done_outlined
-                                    : Icons.cloud_off_outlined,
-                                size: 14,
-                                color: isSynced
-                                    ? colors.brandPrimary
-                                    : colors.accentHarvest,
-                              ),
-                              const SizedBox(width: 4),
-                              Text(
-                                isSynced ? l10n.badgeSynced : l10n.badgeOffline,
-                                style: Theme.of(context).textTheme.labelSmall
-                                    ?.copyWith(
-                                      color: isSynced
-                                          ? colors.brandPrimary
-                                          : colors.accentHarvest,
-                                    ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
+              Expanded(
+                child: Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    FarmPill(
+                      label: note.cropType,
+                      foreground: colors.brandPrimary,
+                      background: colors.brandTint,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    stamp,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.labelSmall
-                        ?.copyWith(color: colors.textMuted),
-                  ),
-                ],
+                    FarmPill(
+                      label: isSynced ? l10n.badgeSynced : l10n.badgeOffline,
+                      icon: isSynced
+                          ? Icons.cloud_done_outlined
+                          : Icons.cloud_off_outlined,
+                      foreground: isSynced
+                          ? colors.brandPrimary
+                          : colors.accentHarvest,
+                      background: isSynced
+                          ? colors.brandTint
+                          : colors.accentHarvestTint,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                    ),
+                  ],
+                ),
               ),
-              const SizedBox(height: 9),
+              const SizedBox(width: 8),
               Text(
-                note.title,
-                style: Theme.of(context).textTheme.titleSmall
-                    ?.copyWith(fontWeight: FontWeight.w600),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                '${note.cropType} — ${note.body}',
-                style: Theme.of(context).textTheme.bodyMedium
+                stamp,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.labelSmall
                     ?.copyWith(color: colors.textMuted),
               ),
             ],
           ),
-        ),
+          const SizedBox(height: 9),
+          Text(
+            note.title,
+            style: Theme.of(context).textTheme.titleSmall
+                ?.copyWith(fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            '${note.cropType} — ${note.body}',
+            style: Theme.of(context).textTheme.bodyMedium
+                ?.copyWith(color: colors.textMuted),
+          ),
+        ],
       ),
     );
   }
@@ -893,7 +841,7 @@ class _NoteDetailSheet extends StatelessWidget {
       ),
       decoration: BoxDecoration(
         color: colors.bgSurface,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
         border: Border.all(color: colors.borderSubtle),
       ),
       child: SafeArea(
@@ -906,21 +854,13 @@ class _NoteDetailSheet extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  Container(
+                  FarmPill(
+                    label: note.cropType,
+                    foreground: colors.brandPrimary,
+                    background: colors.brandTint,
                     padding: const EdgeInsets.symmetric(
                       horizontal: 10,
                       vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: colors.brandTint,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Text(
-                      note.cropType,
-                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                        color: colors.brandPrimary,
-                        fontWeight: FontWeight.w600,
-                      ),
                     ),
                   ),
                   const Spacer(),
@@ -944,7 +884,7 @@ class _NoteDetailSheet extends StatelessWidget {
                 width: double.infinity,
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: colors.bgPage,
+                  color: colors.leafSurfaceAlt,
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(color: colors.borderSubtle),
                 ),
@@ -956,16 +896,21 @@ class _NoteDetailSheet extends StatelessWidget {
               const SizedBox(height: 12),
               Row(
                 children: [
-                  Icon(
-                    isSynced
+                  FarmIconBadge(
+                    icon: isSynced
                         ? Icons.cloud_done_outlined
                         : Icons.cloud_off_outlined,
-                    size: 18,
-                    color: isSynced
+                    size: 30,
+                    iconSize: 16,
+                    radius: 9,
+                    background: isSynced
+                        ? colors.brandTint
+                        : colors.accentHarvestTint,
+                    foreground: isSynced
                         ? colors.brandPrimary
                         : colors.accentHarvest,
                   ),
-                  const SizedBox(width: 6),
+                  const SizedBox(width: 8),
                   Text(
                     isSynced ? l10n.badgeSynced : l10n.badgeOffline,
                     style: Theme.of(context).textTheme.labelMedium?.copyWith(
@@ -1062,7 +1007,7 @@ class _NoteComposerSheetState extends ConsumerState<_NoteComposerSheet> {
         ),
         decoration: BoxDecoration(
           color: colors.bgSurface,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
           border: Border.all(color: colors.borderSubtle),
         ),
         child: SafeArea(
@@ -1075,14 +1020,13 @@ class _NoteComposerSheetState extends ConsumerState<_NoteComposerSheet> {
               children: [
                 Row(
                   children: [
-                    Container(
-                      width: 38,
-                      height: 38,
-                      decoration: BoxDecoration(
-                        color: colors.brandTint,
-                        borderRadius: BorderRadius.circular(11),
-                      ),
-                      child: Icon(Icons.edit_note, color: colors.brandPrimary),
+                    FarmIconBadge(
+                      icon: Icons.edit_note,
+                      size: 38,
+                      iconSize: 21,
+                      radius: 11,
+                      background: colors.brandTint,
+                      foreground: colors.brandPrimary,
                     ),
                     const SizedBox(width: 10),
                     Expanded(
@@ -1160,6 +1104,12 @@ class _NoteComposerSheetState extends ConsumerState<_NoteComposerSheet> {
                 FilledButton.icon(
                   key: const Key('save_observation_button'),
                   onPressed: _saving ? null : _save,
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(54),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
                   icon: _saving
                       ? const SizedBox(
                           width: 18,

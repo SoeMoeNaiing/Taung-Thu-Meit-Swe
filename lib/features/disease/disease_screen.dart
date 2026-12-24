@@ -20,6 +20,7 @@ import '../../core/services/location/location_resolver.dart';
 import '../../core/services/location/location_provider.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/appwrite_file_image.dart';
+import '../../core/widgets/farm_ui_kit.dart';
 import '../../core/widgets/product_buy_sheet.dart';
 
 // Scans can complete after navigating back to Farm records.
@@ -366,8 +367,8 @@ class _ImageCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final hasImage = image != null;
-    return Card(
-      clipBehavior: Clip.antiAlias,
+    return FarmCard(
+      padding: EdgeInsets.zero,
       child: Column(
         children: [
           AspectRatio(
@@ -385,22 +386,26 @@ class _ImageCard extends StatelessWidget {
             child: Row(
               children: [
                 Expanded(
-                  child: OutlinedButton.icon(
+                  child: FarmActionButton(
+                    label: hasImage
+                        ? context.tr('Retake', 'ပြန်ရိုက်')
+                        : context.tr('Camera', 'ကင်မရာ'),
+                    icon: Icons.camera_alt_outlined,
+                    variant: FarmButtonVariant.outline,
+                    height: 50,
+                    labelStyle: const TextStyle(fontSize: 14),
                     onPressed: busy ? null : onCamera,
-                    icon: const Icon(Icons.camera_alt_outlined, size: 20),
-                    label: Text(
-                      hasImage
-                          ? context.tr('Retake', 'ပြန်ရိုက်')
-                          : context.tr('Camera', 'ကင်မရာ'),
-                    ),
                   ),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: OutlinedButton.icon(
+                  child: FarmActionButton(
+                    label: context.tr('Gallery', 'ဓာတ်ပုံ'),
+                    icon: Icons.photo_library_outlined,
+                    variant: FarmButtonVariant.outline,
+                    height: 50,
+                    labelStyle: const TextStyle(fontSize: 14),
                     onPressed: busy ? null : onGallery,
-                    icon: const Icon(Icons.photo_library_outlined, size: 20),
-                    label: Text(context.tr('Gallery', 'ဓာတ်ပုံ')),
                   ),
                 ),
               ],
@@ -417,25 +422,19 @@ class _EmptyImagePlaceholder extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.appColors;
     return Container(
-      color: colors.brandTint.withValues(alpha: 0.55),
+      color: colors.leafMist50,
       alignment: Alignment.center,
       padding: const EdgeInsets.all(20),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Container(
-            width: 64,
-            height: 64,
-            decoration: BoxDecoration(
-              color: colors.bgSurface,
-              shape: BoxShape.circle,
-              border: Border.all(color: colors.borderSubtle),
-            ),
-            child: Icon(
-              Icons.add_a_photo_outlined,
-              size: 30,
-              color: colors.brandPrimary,
-            ),
+          FarmIconBadge(
+            icon: Icons.add_a_photo_outlined,
+            size: 64,
+            iconSize: 30,
+            radius: 20,
+            background: colors.bgSurface,
+            foreground: colors.brandPrimary,
           ),
           const SizedBox(height: 12),
           Text(
@@ -459,51 +458,35 @@ class _KnowledgeCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.appColors;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(
-                  Icons.menu_book_outlined,
-                  size: 20,
-                  color: colors.brandPrimary,
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    context.tr(
-                      'Related disease knowledge',
-                      'ဆက်စပ်ရောဂါ အသိပညာ',
-                    ),
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                ),
-              ],
+    return FarmCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          FarmSectionHeader(
+            icon: Icons.menu_book_outlined,
+            title: context.tr(
+              'Related disease knowledge',
+              'ဆက်စပ်ရောဂါ အသိပညာ',
             ),
-            if (knowledge.title.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              Text(knowledge.title),
-            ],
-            if (knowledge.treatment case final treatment?) ...[
-              const SizedBox(height: 8),
-              Text(
-                context.tr(
-                  'Suggested treatment: $treatment',
-                  'အကြံပြုကုသနည်း: $treatment',
-                ),
-              ),
-            ],
-            if (knowledge.prevention case final prevention?) ...[
-              const SizedBox(height: 8),
-              Text(prevention),
-            ],
+          ),
+          if (knowledge.title.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(knowledge.title),
           ],
-        ),
+          if (knowledge.treatment case final treatment?) ...[
+            const SizedBox(height: 8),
+            Text(
+              context.tr(
+                'Suggested treatment: $treatment',
+                'အကြံပြုကုသနည်း: $treatment',
+              ),
+            ),
+          ],
+          if (knowledge.prevention case final prevention?) ...[
+            const SizedBox(height: 8),
+            Text(prevention),
+          ],
+        ],
       ),
     );
   }
@@ -535,18 +518,13 @@ class _SuggestionsSection extends StatelessWidget {
       children: [
         Row(
           children: [
-            Container(
-              width: 34,
-              height: 34,
-              decoration: BoxDecoration(
-                color: colors.accentHarvestTint,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Icon(
-                Icons.shopping_bag_outlined,
-                size: 19,
-                color: colors.accentHarvest,
-              ),
+            FarmIconBadge(
+              icon: Icons.shopping_bag_outlined,
+              size: 36,
+              iconSize: 20,
+              radius: 11,
+              background: colors.accentHarvestTint,
+              foreground: colors.accentHarvest,
             ),
             const SizedBox(width: 10),
             Expanded(
@@ -582,39 +560,36 @@ class _SuggestionsSection extends StatelessWidget {
             child: Center(child: CircularProgressIndicator()),
           )
         else if (error != null)
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    error!,
-                    style: Theme.of(context).textTheme.bodyMedium
-                        ?.copyWith(color: colors.textMuted),
-                  ),
-                  const SizedBox(height: 10),
-                  OutlinedButton.icon(
-                    onPressed: onRetry,
-                    icon: const Icon(Icons.refresh),
-                    label: Text(context.tr('Retry', 'ထပ်စမ်းပါ')),
-                  ),
-                ],
-              ),
+          FarmCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  error!,
+                  style: Theme.of(context).textTheme.bodyMedium
+                      ?.copyWith(color: colors.textMuted),
+                ),
+                const SizedBox(height: 10),
+                FarmActionButton(
+                  label: context.tr('Retry', 'ထပ်စမ်းပါ'),
+                  icon: Icons.refresh,
+                  variant: FarmButtonVariant.outline,
+                  height: 48,
+                  onPressed: onRetry,
+                ),
+              ],
             ),
           )
         else if (list.isEmpty)
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Text(
-                context.tr(
-                  'No matching products are in stock right now. Check back after shops restock.',
-                  'ကိုက်ညီသော ပစ္စည်းများ လက်ကျန်မရှိသေးပါ။ ဆိုင်များ ပစ္စည်းပြန်ဖြည့်ပြီးမှ ပြန်ကြည့်ပါ။',
-                ),
-                style: Theme.of(context).textTheme.bodyMedium
-                    ?.copyWith(color: colors.textMuted),
+          FarmCard(
+            color: colors.leafSurfaceAlt,
+            child: Text(
+              context.tr(
+                'No matching products are in stock right now. Check back after shops restock.',
+                'ကိုက်ညီသော ပစ္စည်းများ လက်ကျန်မရှိသေးပါ။ ဆိုင်များ ပစ္စည်းပြန်ဖြည့်ပြီးမှ ပြန်ကြည့်ပါ။',
               ),
+              style: Theme.of(context).textTheme.bodyMedium
+                  ?.copyWith(color: colors.textMuted),
             ),
           )
         else
@@ -643,128 +618,106 @@ class _SuggestedProductCard extends StatelessWidget {
     final orderable = product.isOrderable && shop != null;
     final stock = product.stock;
     final unit = product.unit?.trim() ?? '';
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(14),
-              child: SizedBox.square(
-                dimension: 92,
-                child: AppwriteFileImage(
-                  fileId: product.imageFileId,
-                  remoteUrl: product.photoUrl,
-                  placeholderIcon: Icons.inventory_2_outlined,
-                ),
+    return FarmCard(
+      padding: const EdgeInsets.all(12),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(14),
+            child: SizedBox.square(
+              dimension: 92,
+              child: AppwriteFileImage(
+                fileId: product.imageFileId,
+                remoteUrl: product.photoUrl,
+                placeholderIcon: Icons.inventory_2_outlined,
               ),
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  product.name,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+                if ((product.category ?? '').trim().isNotEmpty) ...[
+                  const SizedBox(height: 3),
                   Text(
-                    product.name,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.titleSmall,
-                  ),
-                  if ((product.category ?? '').trim().isNotEmpty) ...[
-                    const SizedBox(height: 3),
-                    Text(
-                      product.category!.trim(),
-                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        color: colors.brandPrimary,
-                        fontWeight: FontWeight.w600,
-                      ),
+                    product.category!.trim(),
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      color: colors.brandPrimary,
+                      fontWeight: FontWeight.w600,
                     ),
-                  ],
-                  if (shop != null) ...[
-                    const SizedBox(height: 3),
-                    Row(
-                      children: [
-                        Icon(
-                          Icons.storefront_outlined,
-                          size: 14,
-                          color: colors.textMuted,
-                        ),
-                        const SizedBox(width: 4),
-                        Expanded(
-                          child: Text(
-                            shop.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: Theme.of(context).textTheme.bodySmall
-                                ?.copyWith(color: colors.textMuted),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              formatMmk(product.price ?? 0),
-                              style: Theme.of(context).textTheme.titleSmall
-                                  ?.copyWith(
-                                    color: colors.accentInfo,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                            ),
-                            Text(
-                              stock == null
-                                  ? (orderable
-                                        ? context.tr('In stock', 'လက်ကျန်ရှိ')
-                                        : context.tr(
-                                            'Unavailable',
-                                            'မရနိုင်ပါ',
-                                          ))
-                                  : stock <= 0
-                                  ? context.tr('Out of stock', 'လက်ကျန်မရှိ')
-                                  : context.tr(
-                                      '$stock${unit.isEmpty ? '' : ' $unit'} in stock',
-                                      'လက်ကျန် $stock${unit.isEmpty ? '' : ' $unit'}',
-                                    ),
-                              style: Theme.of(context).textTheme.bodySmall
-                                  ?.copyWith(
-                                    color: orderable
-                                        ? colors.textMuted
-                                        : Theme.of(context).colorScheme.error,
-                                  ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      FilledButton.icon(
-                        onPressed: orderable ? onBuy : null,
-                        style: FilledButton.styleFrom(
-                          minimumSize: const Size(0, 38),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 8,
-                          ),
-                        ),
-                        icon: const Icon(
-                          Icons.shopping_cart_checkout,
-                          size: 17,
-                        ),
-                        label: Text(context.tr('Buy', 'ဝယ်မည်')),
-                      ),
-                    ],
                   ),
                 ],
-              ),
+                if (shop != null) ...[
+                  const SizedBox(height: 3),
+                  FarmInfoRow(
+                    icon: Icons.storefront_outlined,
+                    text: shop.name,
+                    iconSize: 14,
+                    gap: 4,
+                    textStyle: Theme.of(context).textTheme.bodySmall
+                        ?.copyWith(color: colors.textMuted),
+                  ),
+                ],
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            formatMmk(product.price ?? 0),
+                            style: Theme.of(context).textTheme.titleSmall
+                                ?.copyWith(
+                                  color: colors.accentHarvest,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                          ),
+                          Text(
+                            stock == null
+                                ? (orderable
+                                      ? context.tr('In stock', 'လက်ကျန်ရှိ')
+                                      : context.tr('Unavailable', 'မရနိုင်ပါ'))
+                                : stock <= 0
+                                ? context.tr('Out of stock', 'လက်ကျန်မရှိ')
+                                : context.tr(
+                                    '$stock${unit.isEmpty ? '' : ' $unit'} in stock',
+                                    'လက်ကျန် $stock${unit.isEmpty ? '' : ' $unit'}',
+                                  ),
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(
+                                  color: orderable
+                                      ? colors.textMuted
+                                      : Theme.of(context).colorScheme.error,
+                                ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    FarmActionButton(
+                      label: context.tr('Buy', 'ဝယ်မည်'),
+                      icon: Icons.shopping_cart_checkout,
+                      expand: false,
+                      height: 44,
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      labelStyle: const TextStyle(fontSize: 13.5),
+                      onPressed: orderable ? onBuy : null,
+                    ),
+                  ],
+                ),
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -777,23 +730,22 @@ class _ErrorCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Card(
+    return FarmCard(
       color: scheme.errorContainer,
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(Icons.error_outline, color: scheme.onErrorContainer),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                message,
-                style: TextStyle(color: scheme.onErrorContainer),
-              ),
+      borderColor: scheme.error.withValues(alpha: 0.3),
+      padding: const EdgeInsets.all(12),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.error_outline, color: scheme.onErrorContainer),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              message,
+              style: TextStyle(color: scheme.onErrorContainer),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -805,92 +757,93 @@ class DiseaseResultCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     final colors = context.appColors;
     final healthy = result.isHealthy;
-    return Card(
-      color: healthy ? scheme.primaryContainer : scheme.errorContainer,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(
-                  healthy ? Icons.check_circle : Icons.warning_amber_rounded,
-                  color: healthy ? scheme.primary : scheme.error,
+    return FarmCard(
+      color: healthy ? colors.leafMist50 : colors.leafSurfaceAlt,
+      borderColor: healthy
+          ? colors.brandPrimary.withValues(alpha: 0.3)
+          : colors.borderSubtle,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              FarmIconBadge(
+                icon: healthy
+                    ? Icons.check_circle
+                    : Icons.warning_amber_rounded,
+                size: 38,
+                iconSize: 21,
+                radius: 12,
+                background: healthy ? colors.brandTint : colors.accentInfoTint,
+                foreground: healthy ? colors.brandPrimary : colors.accentInfo,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  healthy
+                      ? context.tr('Healthy plant', 'ကျန်းမာသောအပင်')
+                      : context.tr('Disease detected', 'ရောဂါတွေ့ရှိသည်'),
+                  style: Theme.of(context).textTheme.titleMedium
+                      ?.copyWith(fontWeight: FontWeight.w600),
                 ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    healthy
-                        ? context.tr('Healthy plant', 'ကျန်းမာသောအပင်')
-                        : context.tr('Disease detected', 'ရောဂါတွေ့ရှိသည်'),
-                    style: Theme.of(context).textTheme.titleMedium
-                        ?.copyWith(fontWeight: FontWeight.w600),
-                  ),
+              ),
+              const SizedBox(width: 8),
+              FarmPill(
+                label: '${(result.confidence * 100).round()}%',
+                foreground: colors.brandPrimary,
+                background: colors.bgSurface,
+                borderColor: colors.borderSubtle,
+                labelStyle: Theme.of(context).textTheme.labelLarge?.copyWith(
+                  color: colors.brandPrimary,
+                  fontWeight: FontWeight.w600,
                 ),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: colors.bgSurface.withValues(alpha: 0.72),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Text(
-                    '${(result.confidence * 100).round()}%',
-                    style: Theme.of(context).textTheme.labelLarge
-                        ?.copyWith(fontWeight: FontWeight.w600),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            if (result.plant.isNotEmpty)
-              Text('${context.tr('Crop', 'သီးနှံ')}: ${result.plant}'),
-            if (result.disease.isNotEmpty)
-              Text('${context.tr('Disease', 'ရောဂါ')}: ${result.disease}'),
-            if (result.symptoms.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              for (final symptom in result.symptoms) Text('• $symptom'),
+              ),
             ],
-            if (result.treatment.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              Text(result.treatment),
-            ],
-            if (result.prevention.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              Text(result.prevention),
-            ],
-            if (result.medications.isNotEmpty) ...[
-              const SizedBox(height: 10),
-              for (final m in result.medications)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 3),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Padding(
-                        padding: EdgeInsets.only(top: 2),
-                        child: Icon(Icons.medication_outlined, size: 17),
-                      ),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Text(
-                          m.activeIngredient.isEmpty
-                              ? m.name
-                              : '${m.name} — ${m.activeIngredient}',
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-            ],
+          ),
+          const SizedBox(height: 10),
+          if (result.plant.isNotEmpty)
+            Text('${context.tr('Crop', 'သီးနှံ')}: ${result.plant}'),
+          if (result.disease.isNotEmpty)
+            Text('${context.tr('Disease', 'ရောဂါ')}: ${result.disease}'),
+          if (result.symptoms.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            for (final symptom in result.symptoms) Text('• $symptom'),
           ],
-        ),
+          if (result.treatment.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(result.treatment),
+          ],
+          if (result.prevention.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(result.prevention),
+          ],
+          if (result.medications.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            for (final m in result.medications)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 3),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Padding(
+                      padding: EdgeInsets.only(top: 2),
+                      child: Icon(Icons.medication_outlined, size: 17),
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        m.activeIngredient.isEmpty
+                            ? m.name
+                            : '${m.name} — ${m.activeIngredient}',
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ],
       ),
     );
   }

@@ -8,6 +8,7 @@ import '../../core/services/disease/disease_data_service.dart';
 import '../../core/services/shops/shop_order_repository.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/appwrite_file_image.dart';
+import '../../core/widgets/farm_ui_kit.dart';
 import '../../core/widgets/product_buy_sheet.dart';
 
 class OrdersScreen extends ConsumerWidget {
@@ -76,7 +77,6 @@ class _OrdersBodyState extends ConsumerState<_OrdersBody> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.appColors;
     return RefreshIndicator(
       onRefresh: () async {
         _reload();
@@ -95,45 +95,20 @@ class _OrdersBodyState extends ConsumerState<_OrdersBody> {
                     physics: const AlwaysScrollableScrollPhysics(),
                     padding: const EdgeInsets.all(16),
                     children: [
-                      Card(
-                        child: Padding(
-                          padding: const EdgeInsets.all(20),
-                          child: Column(
-                            children: [
-                              Icon(
-                                Icons.cloud_off_outlined,
-                                size: 42,
-                                color: colors.textMuted,
-                              ),
-                              const SizedBox(height: 10),
-                              Text(
-                                context.tr(
-                                  'Could not load your orders.',
-                                  'သင့်အော်ဒါများကို မရယူနိုင်ပါ။',
-                                ),
-                                textAlign: TextAlign.center,
-                                style: Theme.of(context).textTheme.titleMedium,
-                              ),
-                              const SizedBox(height: 6),
-                              Text(
-                                context.tr(
-                                  'Check your connection and try again.',
-                                  'အင်တာနက် စစ်ဆေးပြီး ထပ်ကြိုးစားပါ။',
-                                ),
-                                textAlign: TextAlign.center,
-                                style: Theme.of(context).textTheme.bodySmall
-                                    ?.copyWith(color: colors.textMuted),
-                              ),
-                              const SizedBox(height: 14),
-                              FilledButton.icon(
-                                onPressed: _reload,
-                                icon: const Icon(Icons.refresh),
-                                label: Text(
-                                  context.tr('Try again', 'ထပ်စမ်းပါ'),
-                                ),
-                              ),
-                            ],
+                      FarmCard(
+                        padding: EdgeInsets.zero,
+                        child: FarmEmptyState(
+                          icon: Icons.cloud_off_outlined,
+                          title: context.tr(
+                            'Could not load your orders.',
+                            'သင့်အော်ဒါများကို မရယူနိုင်ပါ။',
                           ),
+                          subtitle: context.tr(
+                            'Check your connection and try again.',
+                            'အင်တာနက် စစ်ဆေးပြီး ထပ်ကြိုးစားပါ။',
+                          ),
+                          actionLabel: context.tr('Try again', 'ထပ်စမ်းပါ'),
+                          onAction: _reload,
                         ),
                       ),
                     ],
@@ -146,52 +121,23 @@ class _OrdersBodyState extends ConsumerState<_OrdersBody> {
                     padding: const EdgeInsets.all(16),
                     children: [
                       const SizedBox(height: 40),
-                      Card(
-                        child: Padding(
-                          padding: const EdgeInsets.all(24),
-                          child: Column(
-                            children: [
-                              Container(
-                                width: 72,
-                                height: 72,
-                                decoration: BoxDecoration(
-                                  color: colors.brandTint,
-                                  shape: BoxShape.circle,
-                                ),
-                                child: Icon(
-                                  Icons.receipt_long_outlined,
-                                  size: 34,
-                                  color: colors.brandPrimary,
-                                ),
-                              ),
-                              const SizedBox(height: 14),
-                              Text(
-                                context.tr('No orders yet', 'အော်ဒါ မရှိသေးပါ'),
-                                style: Theme.of(context).textTheme.titleMedium,
-                              ),
-                              const SizedBox(height: 6),
-                              Text(
-                                context.tr(
-                                  'Products you buy from shops will appear here.',
-                                  'ဆိုင်များမှ ဝယ်ယူသော ပစ္စည်းများကို ဤနေရာတွင် တွေ့နိုင်ပါသည်။',
-                                ),
-                                textAlign: TextAlign.center,
-                                style: Theme.of(context).textTheme.bodyMedium
-                                    ?.copyWith(color: colors.textMuted),
-                              ),
-                              const SizedBox(height: 16),
-                              FilledButton.icon(
-                                onPressed: _goBrowse,
-                                icon: const Icon(Icons.storefront_outlined),
-                                label: Text(
-                                  context.tr(
-                                    'Browse shops',
-                                    'ဆိုင်များ ကြည့်ရန်',
-                                  ),
-                                ),
-                              ),
-                            ],
+                      FarmCard(
+                        padding: EdgeInsets.zero,
+                        child: FarmEmptyState(
+                          icon: Icons.receipt_long_outlined,
+                          title: context.tr(
+                            'No orders yet',
+                            'အော်ဒါ မရှိသေးပါ',
                           ),
+                          subtitle: context.tr(
+                            'Products you buy from shops will appear here.',
+                            'ဆိုင်များမှ ဝယ်ယူသော ပစ္စည်းများကို ဤနေရာတွင် တွေ့နိုင်ပါသည်။',
+                          ),
+                          actionLabel: context.tr(
+                            'Browse shops',
+                            'ဆိုင်များ ကြည့်ရန်',
+                          ),
+                          onAction: _goBrowse,
                         ),
                       ),
                     ],
@@ -249,22 +195,20 @@ class _OrdersHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-    return Container(
+    return FarmCard(
+      color: colors.brandPrimary,
+      borderColor: colors.brandPrimary,
+      radius: 18,
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: colors.brandPrimary,
-        borderRadius: BorderRadius.circular(20),
-      ),
       child: Row(
         children: [
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.14),
-              borderRadius: BorderRadius.circular(13),
-            ),
-            child: const Icon(Icons.receipt_long_outlined, color: Colors.white),
+          FarmIconBadge(
+            icon: Icons.receipt_long_outlined,
+            size: 44,
+            iconSize: 22,
+            radius: 13,
+            background: Colors.white.withValues(alpha: 0.14),
+            foreground: Colors.white,
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -284,18 +228,19 @@ class _OrdersHeader extends StatelessWidget {
                 Text(
                   context.tr('Order history', 'အော်ဒါမှတ်တမ်း'),
                   style: Theme.of(context).textTheme.bodySmall
-                      ?.copyWith(color: Colors.white.withValues(alpha: 0.78)),
+                      ?.copyWith(color: Colors.white.withValues(alpha: 0.8)),
                 ),
               ],
             ),
           ),
+          const SizedBox(width: 8),
           Column(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Text(
                 context.tr('Total', 'စုစုပေါင်း'),
                 style: Theme.of(context).textTheme.labelSmall
-                    ?.copyWith(color: Colors.white.withValues(alpha: 0.78)),
+                    ?.copyWith(color: Colors.white.withValues(alpha: 0.8)),
               ),
               Text(
                 formatMmk(totalMmk),
@@ -333,151 +278,129 @@ class _OrderCard extends StatelessWidget {
     final dateLabel = created == null ? null : _formatDate(context, created);
     final status = _OrderStatusStyle.of(context, order.status);
 
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(13),
-                  child: SizedBox.square(
-                    dimension: 64,
-                    child: AppwriteFileImage(
-                      fileId: product?.imageFileId,
-                      remoteUrl: product?.photoUrl,
-                      placeholderIcon: Icons.inventory_2_outlined,
+    return FarmCard(
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(14),
+                child: SizedBox.square(
+                  dimension: 64,
+                  child: AppwriteFileImage(
+                    fileId: product?.imageFileId,
+                    remoteUrl: product?.photoUrl,
+                    placeholderIcon: Icons.inventory_2_outlined,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            product?.name ?? context.tr('Product', 'ပစ္စည်း'),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.titleSmall,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        FarmPill(
+                          label: status.label,
+                          foreground: status.foreground,
+                          background: status.background,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 9,
+                            vertical: 4,
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
+                    const SizedBox(height: 4),
+                    FarmInfoRow(
+                      icon: Icons.storefront_outlined,
+                      text: shopName,
+                      iconSize: 14,
+                      gap: 4,
+                      textStyle: Theme.of(context).textTheme.bodySmall
+                          ?.copyWith(color: colors.textMuted),
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            [
+                              '${order.quantity} ×',
+                              if (unit.isNotEmpty) unit,
+                              if (dateLabel != null) '• $dateLabel',
+                            ].join(' '),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(color: colors.textMuted),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          formatMmk(order.totalMmk),
+                          style: Theme.of(context).textTheme.titleSmall
+                              ?.copyWith(
+                                color: colors.accentHarvest,
+                                fontWeight: FontWeight.w600,
+                              ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(
-                            child: Text(
-                              product?.name ?? context.tr('Product', 'ပစ္စည်း'),
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: Theme.of(context).textTheme.titleSmall,
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 9,
-                              vertical: 4,
-                            ),
-                            decoration: BoxDecoration(
-                              color: status.background,
-                              borderRadius: BorderRadius.circular(9),
-                            ),
-                            child: Text(
-                              status.label,
-                              style: Theme.of(context).textTheme.labelSmall
-                                  ?.copyWith(
-                                    color: status.foreground,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 4),
-                      Row(
-                        children: [
-                          Icon(
-                            Icons.storefront_outlined,
-                            size: 14,
-                            color: colors.textMuted,
-                          ),
-                          const SizedBox(width: 4),
-                          Expanded(
-                            child: Text(
-                              shopName,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: Theme.of(context).textTheme.bodySmall
-                                  ?.copyWith(color: colors.textMuted),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              [
-                                '${order.quantity} ×',
-                                if (unit.isNotEmpty) unit,
-                                if (dateLabel != null) '• $dateLabel',
-                              ].join(' '),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: Theme.of(context).textTheme.bodySmall
-                                  ?.copyWith(color: colors.textMuted),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            formatMmk(order.totalMmk),
-                            style: Theme.of(context).textTheme.titleSmall
-                                ?.copyWith(
-                                  color: colors.accentInfo,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
+              ),
+            ],
+          ),
+          const Divider(height: 20),
+          Row(
+            children: [
+              Icon(Icons.phone_outlined, size: 14, color: colors.textMuted),
+              const SizedBox(width: 4),
+              Expanded(
+                child: Text(
+                  order.hasFarmerPhone
+                      ? order.farmerPhone!.trim()
+                      : context.tr(
+                          'Phone not recorded',
+                          'ဖုန်းနံပါတ် မမှတ်တမ်းတင်ရသေးပါ',
+                        ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(color: colors.textMuted),
                 ),
-              ],
-            ),
-            const Divider(height: 20),
-            Row(
-              children: [
-                Icon(Icons.phone_outlined, size: 14, color: colors.textMuted),
-                const SizedBox(width: 4),
-                Expanded(
+              ),
+              if (order.orderId.trim().isNotEmpty) ...[
+                const SizedBox(width: 8),
+                Flexible(
                   child: Text(
-                    order.hasFarmerPhone
-                        ? order.farmerPhone!.trim()
-                        : context.tr(
-                            'Phone not recorded',
-                            'ဖုန်းနံပါတ် မမှတ်တမ်းတင်ရသေးပါ',
-                          ),
+                    order.orderId.trim(),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.bodySmall
+                    textAlign: TextAlign.right,
+                    style: Theme.of(context).textTheme.labelSmall
                         ?.copyWith(color: colors.textMuted),
                   ),
                 ),
-                if (order.orderId.trim().isNotEmpty) ...[
-                  const SizedBox(width: 8),
-                  Flexible(
-                    child: Text(
-                      order.orderId.trim(),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.right,
-                      style: Theme.of(context).textTheme.labelSmall
-                          ?.copyWith(color: colors.textMuted),
-                    ),
-                  ),
-                ],
               ],
-            ),
-          ],
-        ),
+            ],
+          ),
+        ],
       ),
     );
   }
