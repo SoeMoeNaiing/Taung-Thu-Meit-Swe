@@ -78,8 +78,9 @@ class FarmHeroCard extends StatelessWidget {
     final accent = accentColor ?? colors.brandPrimary;
     return FarmCard(
       color: tintColor ?? colors.leafMist50,
-      borderColor: accent.withValues(alpha: 0.28),
-      radius: 18,
+      borderColor: accent.withValues(alpha: 0.22),
+      radius: FarmLayout.radiusHero,
+      padding: const EdgeInsets.all(18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -88,9 +89,9 @@ class FarmHeroCard extends StatelessWidget {
             children: [
               FarmIconBadge(
                 icon: icon,
-                size: 52,
-                iconSize: 28,
-                radius: 16,
+                size: 48,
+                iconSize: 26,
+                radius: 14,
                 background: iconBackground ?? accent,
                 foreground: iconForeground ?? Colors.white,
               ),
@@ -103,15 +104,20 @@ class FarmHeroCard extends StatelessWidget {
                     const SizedBox(height: 4),
                     Text(
                       subtitle,
-                      style: Theme.of(context).textTheme.bodySmall
-                          ?.copyWith(color: colors.textMuted),
+                      maxLines: 4,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: colors.textMuted,
+                        fontSize: 13.5,
+                        height: 1.42,
+                      ),
                     ),
                   ],
                 ),
               ),
             ],
           ),
-          if (action != null) ...[const SizedBox(height: 14), action!],
+          if (action != null) ...[const SizedBox(height: 16), action!],
         ],
       ),
     );
@@ -182,13 +188,13 @@ class FarmSectionHeader extends StatelessWidget {
       children: [
         FarmIconBadge(
           icon: icon,
-          size: 32,
-          iconSize: 17,
-          radius: 10,
+          size: 28,
+          iconSize: 15,
+          radius: 9,
           background: iconBackground ?? colors.leafMist50,
           foreground: iconColor ?? colors.brandPrimary,
         ),
-        const SizedBox(width: 8),
+        const SizedBox(width: FarmLayout.gapSm),
         Expanded(
           child: Text(
             title,
@@ -233,7 +239,7 @@ class FarmTipBanner extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
         color: background ?? colors.leafSurfaceAlt,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(FarmLayout.radiusChip),
         border: Border.all(color: borderColor ?? colors.borderSubtle, width: 1),
       ),
       child: Row(
@@ -241,9 +247,9 @@ class FarmTipBanner extends StatelessWidget {
         children: [
           FarmIconBadge(
             icon: icon,
-            size: 30,
-            iconSize: 17,
-            radius: 9,
+            size: 28,
+            iconSize: 15,
+            radius: 8,
             background: tone.withValues(alpha: 0.12),
             foreground: tone,
           ),
@@ -266,8 +272,8 @@ class FarmTipBanner extends StatelessWidget {
                   text,
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: colors.textMain,
-                    fontSize: 13.5,
-                    height: 1.4,
+                    fontSize: 13.2,
+                    height: 1.38,
                   ),
                 ),
               ],
@@ -455,7 +461,7 @@ class FarmPill extends StatelessWidget {
     this.background,
     this.borderColor,
     this.labelStyle,
-    this.padding = const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+    this.padding = const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
   });
 
   final String label;

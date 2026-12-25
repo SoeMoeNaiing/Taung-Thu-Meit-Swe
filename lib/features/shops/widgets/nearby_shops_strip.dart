@@ -74,7 +74,7 @@ class NearbyShopsStrip extends ConsumerWidget {
               );
             }
             return SizedBox(
-              height: 96,
+              height: 84,
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
                 itemCount: visible.length,
@@ -91,7 +91,7 @@ class NearbyShopsStrip extends ConsumerWidget {
             );
           },
           loading: () => SizedBox(
-            height: 96,
+            height: 84,
             child: Align(
               alignment: Alignment.centerLeft,
               child: SizedBox(
@@ -157,7 +157,7 @@ class _NearbyShopCard extends StatelessWidget {
     ].join(' · ');
 
     return SizedBox(
-      width: 196,
+      width: 184,
       child: Material(
         key: Key('nearby_shop_${item.shop.id}'),
         color: colors.leafSurfaceAlt,

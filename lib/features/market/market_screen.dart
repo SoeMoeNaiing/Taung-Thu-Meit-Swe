@@ -47,22 +47,22 @@ class MarketBanner extends StatelessWidget {
     final t = context.tr;
     final colors = context.appColors;
     return FarmCard(
-      color: colors.brandPrimary,
-      borderColor: colors.brandPrimary,
-      radius: 20,
-      padding: const EdgeInsets.all(18),
+      color: colors.leafMist50,
+      borderColor: colors.brandPrimary.withValues(alpha: 0.16),
+      radius: FarmLayout.radiusHero,
+      padding: const EdgeInsets.all(16),
       onTap: onTap,
       child: Row(
         children: [
           FarmIconBadge(
             icon: Icons.agriculture_rounded,
-            size: 46,
-            iconSize: 27,
-            radius: 14,
-            background: colors.accentHarvest.withValues(alpha: 0.2),
-            foreground: colors.accentHarvestTint,
+            size: 44,
+            iconSize: 24,
+            radius: 13,
+            background: colors.accentHarvestTint,
+            foreground: colors.accentHarvest,
           ),
-          const SizedBox(width: 14),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -71,12 +71,12 @@ class MarketBanner extends StatelessWidget {
                   sell
                       ? t('Sell your harvest', 'သီးနှံရောင်းမည်')
                       : t('Farmers’ market', 'တောင်သူဈေးကွက်'),
-                  style: const TextStyle(
-                    color: Colors.white,
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    color: colors.textMain,
                     fontWeight: FontWeight.w600,
-                    fontSize: 19,
                   ),
                 ),
+                const SizedBox(height: 2),
                 Text(
                   sell
                       ? '၁ တင်း = ၁၅ ပိဿာ'
@@ -84,16 +84,25 @@ class MarketBanner extends StatelessWidget {
                           'Browse crops or sell yours',
                           'သီးနှံများ ဝယ်ယူရန်၊ ရောင်းချရန်',
                         ),
-                  style: TextStyle(color: Colors.white.withValues(alpha: 0.84)),
+                  style: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(color: colors.textMuted),
                 ),
               ],
             ),
           ),
           const SizedBox(width: 8),
-          CircleAvatar(
-            backgroundColor: colors.accentHarvest,
-            foregroundColor: Colors.white,
-            child: Icon(sell ? Icons.add : Icons.arrow_forward),
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: colors.brandPrimary,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(
+              sell ? Icons.add : Icons.arrow_forward,
+              color: Colors.white,
+              size: 20,
+            ),
           ),
         ],
       ),

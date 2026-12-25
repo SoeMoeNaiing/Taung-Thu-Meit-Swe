@@ -124,6 +124,20 @@ class AppColors extends ThemeExtension<AppColors> {
   }
 }
 
+/// Shared spacing and shape tokens for pixel-consistent layouts.
+abstract final class FarmLayout {
+  static const double gutter = 16;
+  static const double gapXs = 4;
+  static const double gapSm = 8;
+  static const double gapMd = 12;
+  static const double gapLg = 16;
+  static const double gapXl = 24;
+  static const double radiusCard = 16;
+  static const double radiusHero = 18;
+  static const double radiusButton = 14;
+  static const double radiusChip = 12;
+}
+
 extension AppColorsContext on BuildContext {
   AppColors get appColors =>
       Theme.of(this).extension<AppColors>() ?? AppColors.light;
@@ -216,6 +230,14 @@ class AppTheme {
         elevation: 0,
         scrolledUnderElevation: 0,
         surfaceTintColor: Colors.transparent,
+        toolbarHeight: 60,
+        titleTextStyle: TextStyle(
+          color: colors.textMain,
+          fontFamily: fontFamily,
+          fontFamilyFallback: fontFallback,
+          fontSize: 17,
+          fontWeight: FontWeight.w600,
+        ),
         shape: Border(bottom: BorderSide(color: colors.borderSubtle, width: 1)),
       ),
       cardTheme: CardThemeData(
@@ -289,7 +311,7 @@ class AppTheme {
           fontSize: 13.5,
           fontWeight: FontWeight.w600,
         ),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
         checkmarkColor: colors.brandPrimary,
       ),
       dividerTheme: DividerThemeData(
@@ -383,6 +405,8 @@ class AppTheme {
       listTileTheme: ListTileThemeData(
         iconColor: colors.brandPrimary,
         textColor: colors.textMain,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+        minVerticalPadding: 8,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       ),
     );

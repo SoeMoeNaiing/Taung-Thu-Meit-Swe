@@ -221,10 +221,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               onPressed: () =>
                   ref.read(localeControllerProvider.notifier).toggleLocale(),
               style: OutlinedButton.styleFrom(
-                minimumSize: const Size(54, 36),
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-                side: BorderSide(
-                  color: colors.brandPrimary.withValues(alpha: 0.35),
+                foregroundColor: colors.brandPrimary,
+                backgroundColor: colors.leafMist50,
+                minimumSize: const Size(0, 50),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
                 ),
               ),
               child: Text(
@@ -606,7 +607,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Container(
-                padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+                padding: const EdgeInsets.fromLTRB(14, 10, 12, 10),
                 decoration: BoxDecoration(
                   color: colors.leafMist50,
                   border: Border(
@@ -617,9 +618,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   children: [
                     FarmIconBadge(
                       icon: Icons.location_on,
-                      size: 34,
-                      iconSize: 18,
-                      radius: 10,
+                      size: 28,
+                      iconSize: 15,
+                      radius: 9,
                       background: colors.brandTint,
                       foreground: colors.brandPrimary,
                     ),
@@ -633,6 +634,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         style: Theme.of(context).textTheme.labelLarge?.copyWith(
                           color: colors.textMain,
                           fontWeight: FontWeight.w600,
+                          fontSize: 13.5,
                         ),
                       ),
                     ),
@@ -649,18 +651,24 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         onTap: () => ref
                             .read(farmLocationControllerProvider.notifier)
                             .reopenSetup(),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 8,
-                          ),
-                          child: Text(
-                            l10n.changeLocationButton,
-                            style: Theme.of(context).textTheme.labelSmall
-                                ?.copyWith(
-                                  color: colors.brandPrimary,
-                                  fontWeight: FontWeight.w600,
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(minHeight: 44),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  l10n.changeLocationButton,
+                                  style: Theme.of(context).textTheme.labelSmall
+                                      ?.copyWith(
+                                        color: colors.brandPrimary,
+                                        fontWeight: FontWeight.w600,
+                                        fontSize: 12.5,
+                                      ),
                                 ),
+                              ],
+                            ),
                           ),
                         ),
                       ),
@@ -683,9 +691,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                               children: [
                                 FarmIconBadge(
                                   icon: _weatherIcon(snap.weatherCode),
-                                  size: 40,
-                                  iconSize: 22,
-                                  radius: 12,
+                                  size: 38,
+                                  iconSize: 20,
+                                  radius: 11,
                                   foreground: colors.accentInfo,
                                   background: colors.accentInfoTint,
                                 ),
@@ -700,7 +708,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                         style: Theme.of(context)
                                             .textTheme
                                             .titleLarge
-                                            ?.copyWith(color: colors.textMain),
+                                            ?.copyWith(
+                                              color: colors.textMain,
+                                              fontSize: 19,
+                                            ),
                                       ),
                                       Text(
                                         _weatherLabel(l10n, snap.weatherCode),
@@ -721,11 +732,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                               ],
                             ),
                             if (tips.isNotEmpty) ...[
-                              const SizedBox(height: 14),
+                              const SizedBox(height: 16),
                               _buildWeatherTipsHeading(context, colors),
                               const SizedBox(height: 8),
                               for (var i = 0; i < tips.length; i++) ...[
-                                if (i > 0) const SizedBox(height: 6),
+                                if (i > 0) const SizedBox(height: 8),
                                 _WeatherTipRow(
                                   icon: _tipIcon(tips[i].tone),
                                   color: _tipColor(context, tips[i].tone),
@@ -762,15 +773,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         ],
                       ),
                     ),
-                    const SizedBox(height: 12),
-                    const Divider(height: 1),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 16),
                     NearbyShopsStrip(
                       onShopTap: (_) => setState(() => _selectedIndex = 1),
                     ),
-                    const SizedBox(height: 12),
-                    const Divider(height: 1),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 16),
                     _buildQuickActions(context, colors),
                   ],
                 ),
@@ -918,9 +925,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 children: [
                   FarmIconBadge(
                     icon: Icons.record_voice_over,
-                    size: 40,
-                    iconSize: 22,
-                    radius: 12,
+                    size: 38,
+                    iconSize: 20,
+                    radius: 11,
                     foreground: colors.brandPrimary,
                     background: colors.brandTint,
                   ),
@@ -977,9 +984,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       ?.copyWith(color: colors.textMuted),
                 ),
               ],
-              const SizedBox(height: 12),
+              const SizedBox(height: 14),
               SizedBox(
-                height: 58,
+                height: 56,
                 child: FilledButton.icon(
                   key: const Key('voice_talker_button'),
                   style: FilledButton.styleFrom(
@@ -1375,7 +1382,7 @@ class _QuickAction extends StatelessWidget {
         key: actionKey,
         onTap: onTap,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 78),
+          constraints: const BoxConstraints(minHeight: 76),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
             child: Column(
@@ -1383,10 +1390,10 @@ class _QuickAction extends StatelessWidget {
               children: [
                 FarmIconBadge(
                   icon: icon,
-                  size: 32,
-                  iconSize: 18,
+                  size: 30,
+                  iconSize: 17,
                   radius: 10,
-                  background: foreground.withValues(alpha: 0.13),
+                  background: foreground.withValues(alpha: 0.12),
                   foreground: foreground,
                 ),
                 const SizedBox(height: 6),
@@ -1397,9 +1404,9 @@ class _QuickAction extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: Theme.of(context).textTheme.labelMedium?.copyWith(
                     color: colors.textMain,
-                    fontWeight: FontWeight.w500,
-                    fontSize: 12.5,
-                    height: 1.25,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 12,
+                    height: 1.22,
                   ),
                 ),
               ],

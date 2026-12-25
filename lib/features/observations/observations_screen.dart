@@ -408,19 +408,18 @@ class _RecordsSummary extends StatelessWidget {
     ].join(' · ');
 
     return FarmCard(
-      color: colors.brandPrimary,
-      borderColor: colors.brandPrimary,
-      radius: 16,
+      color: colors.leafMist50,
+      borderColor: colors.borderSubtle,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       child: Row(
         children: [
           FarmIconBadge(
             icon: Icons.menu_book_rounded,
-            size: 36,
-            iconSize: 19,
-            radius: 11,
-            background: Colors.white.withValues(alpha: 0.16),
-            foreground: Colors.white,
+            size: 34,
+            iconSize: 18,
+            radius: 10,
+            background: colors.brandTint,
+            foreground: colors.brandPrimary,
           ),
           const SizedBox(width: 10),
           Expanded(
@@ -430,7 +429,7 @@ class _RecordsSummary extends StatelessWidget {
                 Text(
                   context.tr('Farm records', 'လယ်ယာမှတ်တမ်း'),
                   style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                    color: Colors.white,
+                    color: colors.textMain,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -438,7 +437,7 @@ class _RecordsSummary extends StatelessWidget {
                 Text(
                   counts,
                   style: Theme.of(context).textTheme.bodySmall
-                      ?.copyWith(color: Colors.white.withValues(alpha: 0.86)),
+                      ?.copyWith(color: colors.textMuted),
                 ),
               ],
             ),

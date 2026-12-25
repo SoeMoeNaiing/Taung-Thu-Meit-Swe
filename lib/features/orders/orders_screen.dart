@@ -196,19 +196,19 @@ class _OrdersHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.appColors;
     return FarmCard(
-      color: colors.brandPrimary,
-      borderColor: colors.brandPrimary,
-      radius: 18,
-      padding: const EdgeInsets.all(16),
+      color: colors.leafMist50,
+      borderColor: colors.borderSubtle,
+      radius: FarmLayout.radiusHero,
+      padding: const EdgeInsets.all(14),
       child: Row(
         children: [
           FarmIconBadge(
             icon: Icons.receipt_long_outlined,
-            size: 44,
-            iconSize: 22,
-            radius: 13,
-            background: Colors.white.withValues(alpha: 0.14),
-            foreground: Colors.white,
+            size: 40,
+            iconSize: 20,
+            radius: 12,
+            background: colors.brandTint,
+            foreground: colors.brandPrimary,
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -221,14 +221,14 @@ class _OrdersHeader extends StatelessWidget {
                     'အော်ဒါ $count ခု',
                   ),
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    color: Colors.white,
+                    color: colors.textMain,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
                 Text(
                   context.tr('Order history', 'အော်ဒါမှတ်တမ်း'),
                   style: Theme.of(context).textTheme.bodySmall
-                      ?.copyWith(color: Colors.white.withValues(alpha: 0.8)),
+                      ?.copyWith(color: colors.textMuted),
                 ),
               ],
             ),
@@ -240,12 +240,12 @@ class _OrdersHeader extends StatelessWidget {
               Text(
                 context.tr('Total', 'စုစုပေါင်း'),
                 style: Theme.of(context).textTheme.labelSmall
-                    ?.copyWith(color: Colors.white.withValues(alpha: 0.8)),
+                    ?.copyWith(color: colors.textMuted),
               ),
               Text(
                 formatMmk(totalMmk),
                 style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                  color: Colors.white,
+                  color: colors.accentHarvest,
                   fontWeight: FontWeight.w600,
                 ),
               ),

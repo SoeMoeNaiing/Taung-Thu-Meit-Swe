@@ -399,11 +399,11 @@ class _ShopsTabState extends ConsumerState<ShopsTab> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 12),
                   const ShopsWeatherBanner(),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 12),
                   _buildModeToggle(context, catalog),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 12),
                   TextField(
                     controller: _searchController,
                     onChanged: (_) => setState(() {}),
@@ -762,7 +762,7 @@ class _ModeButton extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 54),
+            constraints: const BoxConstraints(minHeight: 52),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
               child: Row(
@@ -819,7 +819,7 @@ class _ProductListCard extends StatelessWidget {
 
     return FarmCard(
       key: Key('product_card_${product.id}'),
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -832,7 +832,7 @@ class _ProductListCard extends StatelessWidget {
                 ClipRRect(
                   borderRadius: BorderRadius.circular(14),
                   child: SizedBox.square(
-                    dimension: 96,
+                    dimension: 90,
                     child: Stack(
                       fit: StackFit.expand,
                       children: [
