@@ -547,6 +547,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Showing nearest regional shops for your area.'**
   String get noShopsInArea;
+
+  /// No description provided for @settingsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get settingsTitle;
+
+  /// No description provided for @settingsRecoveryHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Use this code on another phone to bring your records, scans, orders and posts.'**
+  String get settingsRecoveryHelp;
+
+  /// No description provided for @settingsRestoreHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the 6-char code shown on your other phone.'**
+  String get settingsRestoreHelp;
+
+  /// No description provided for @settingsSyncTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync & data'**
+  String get settingsSyncTitle;
+
+  /// No description provided for @settingsLocationTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Location'**
+  String get settingsLocationTitle;
+
+  /// No description provided for @settingsLanguageTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Language'**
+  String get settingsLanguageTitle;
+
+  /// No description provided for @settingsAboutTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'About'**
+  String get settingsAboutTitle;
+
+  /// No description provided for @settingsAboutSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Taung Thu Meit Swe — offline farm companion'**
+  String get settingsAboutSubtitle;
+
+  /// No description provided for @settingsChangeLanguage.
+  ///
+  /// In en, this message translates to:
+  /// **'Change language'**
+  String get settingsChangeLanguage;
+
+  /// No description provided for @settingsVersionLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Version {version} ({build})'**
+  String settingsVersionLabel(String version, String build);
 }
 
 class _AppLocalizationsDelegate

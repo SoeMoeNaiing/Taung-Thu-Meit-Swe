@@ -256,4 +256,38 @@ class AppLocalizationsMy extends AppLocalizations {
   @override
   String get noShopsInArea =>
       'သင့်ဒေသနှင့် အနီးစပ်ဆုံး ဆိုင်များကို ပြသထားပါသည်။';
+
+  @override
+  String get settingsTitle => 'ဆက်တင်များ';
+
+  @override
+  String get settingsRecoveryHelp =>
+      'ဤကုဒ်ကို အခြားဖုန်းတွင် ထည့်၍ မှတ်တမ်း၊ စစ်ဆေးမှု၊ အော်ဒါနှင့် ပို့စ်များကို ရယူနိုင်ပါသည်။';
+
+  @override
+  String get settingsRestoreHelp =>
+      'အခြားဖုန်းတွင် ပြသထားသော ၆ လုံးကုဒ်ကို ရိုက်ထည့်ပါ။';
+
+  @override
+  String get settingsSyncTitle => 'ချိတ်ဆက်ခြင်းနှင့် ဒေတာ';
+
+  @override
+  String get settingsLocationTitle => 'တည်နေရာ';
+
+  @override
+  String get settingsLanguageTitle => 'ဘာသာစကား';
+
+  @override
+  String get settingsAboutTitle => 'အက်ပ်အကြောင်း';
+
+  @override
+  String get settingsAboutSubtitle => 'တောင်သူမိတ်ဆွေ — အော့ဖ်လိုင်းလယ်ယာအဖော်';
+
+  @override
+  String get settingsChangeLanguage => 'ဘာသာစကားပြောင်းရန်';
+
+  @override
+  String settingsVersionLabel(String version, String build) {
+    return 'ဗားရှင်း $version ($build)';
+  }
 }

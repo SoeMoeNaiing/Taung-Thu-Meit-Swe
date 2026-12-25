@@ -74,5 +74,15 @@
   "shopInStockBadge": "ပစ္စည်းရှိသည်",
   "shopOrderSuccess": "{shop} သို့ အမှာစာသိမ်းပြီးပါပြီ — အွန်လိုင်းရောက်လျှင် ပေးပို့ပါမည်။",
   "myOrdersTitle": "သင်မှာယူထားသော ဆေးဝါးများ",
-  "noShopsInArea": "သင့်ဒေသနှင့် အနီးစပ်ဆုံး ဆိုင်များကို ပြသထားပါသည်။"
+  "noShopsInArea": "သင့်ဒေသနှင့် အနီးစပ်ဆုံး ဆိုင်များကို ပြသထားပါသည်။",
+  "settingsTitle": "ဆက်တင်များ",
+  "settingsRecoveryHelp": "ဤကုဒ်ကို အခြားဖုန်းတွင် ထည့်၍ မှတ်တမ်း၊ စစ်ဆေးမှု၊ အော်ဒါနှင့် ပို့စ်များကို ရယူနိုင်ပါသည်။",
+  "settingsRestoreHelp": "အခြားဖုန်းတွင် ပြသထားသော ၆ လုံးကုဒ်ကို ရိုက်ထည့်ပါ။",
+  "settingsSyncTitle": "ချိတ်ဆက်ခြင်းနှင့် ဒေတာ",
+  "settingsLocationTitle": "တည်နေရာ",
+  "settingsLanguageTitle": "ဘာသာစကား",
+  "settingsAboutTitle": "အက်ပ်အကြောင်း",
+  "settingsAboutSubtitle": "တောင်သူမိတ်ဆွေ — အော့ဖ်လိုင်းလယ်ယာအဖော်",
+  "settingsChangeLanguage": "ဘာသာစကားပြောင်းရန်",
+  "settingsVersionLabel": "ဗားရှင်း {version} ({build})"
 }

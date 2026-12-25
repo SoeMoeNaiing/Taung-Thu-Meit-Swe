@@ -1,19 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:permission_handler/permission_handler.dart';
 import 'package:taung_thu_meit_swe/l10n/app_localizations.dart';
 
 import '../../core/i18n/l10n_ext.dart';
 import '../../core/i18n/locale_controller.dart';
-import '../../core/services/auth/session_provider.dart';
 import '../../core/services/location/device_location_service.dart';
-import '../../core/services/location/location_resolver.dart';
 import '../../core/services/location/location_provider.dart';
+import '../../core/services/location/location_resolver.dart';
 import '../../core/services/location/myanmar_locations.dart';
-import '../../core/services/recovery/recovery_code_provider.dart';
-import '../../core/services/sync/sync_provider.dart';
 import '../../core/services/weather/weather_advice_service.dart';
 import '../../core/services/weather/weather_provider.dart';
 import '../../core/theme/app_theme.dart';
@@ -42,19 +37,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   bool _gpsLoading = false;
   bool _gpsFallbackVisible = false;
 
-  // AI disease scan state
-  // Recovery & GPS state
-  bool _locationGranted = false;
-  final _restoreController = TextEditingController();
-  String? _restoreFeedback;
-  bool _restoreSuccess = false;
-
-  @override
-  void dispose() {
-    _restoreController.dispose();
-    super.dispose();
-  }
-
   Future<void> _useGpsOnFirstInstall() async {
     setState(() {
       _gpsLoading = true;
@@ -77,7 +59,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       if (!mounted) return;
       setState(() {
         _gpsLoading = false;
-        _locationGranted = true;
         _gpsFallbackVisible = false;
       });
     } else {
@@ -101,14 +82,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     });
   }
 
-  Future<void> _requestLocationPermission() async {
-    final status = await Permission.locationWhenInUse.request();
-    if (!mounted) return;
-    setState(() {
-      _locationGranted = status.isGranted;
-    });
-  }
-
   String _weatherLabel(AppLocalizations l10n, int code) {
     if (code >= 95) return l10n.weatherStorm;
     if (code >= 51) return l10n.weatherRain;
@@ -123,36 +96,117 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     return Icons.wb_sunny_outlined;
   }
 
-  Future<void> _handleRestore(AppLocalizations l10n) async {
-    final code = _restoreController.text.trim().toUpperCase();
-    if (code.length != 6) {
-      setState(() {
-        _restoreSuccess = false;
-        _restoreFeedback = l10n.restoreCodeNotFound;
-      });
-      return;
-    }
-
-    try {
-      final service = ref.read(recoveryCodeServiceProvider);
-      final userId = await service.restoreUserIdFromCode(code);
-      if (userId == null || userId.isEmpty) {
-        throw StateError('Recovery code not found on this device.');
-      }
-      await ref.read(currentUserIdProvider.notifier).setUserId(userId);
-      if (!mounted) return;
-      setState(() {
-        _restoreSuccess = true;
-        _restoreFeedback = l10n.restoreCodeSuccess;
-      });
-      _restoreController.clear();
-    } catch (_) {
-      if (!mounted) return;
-      setState(() {
-        _restoreSuccess = false;
-        _restoreFeedback = l10n.restoreCodeNotFound;
-      });
-    }
+  AppBar _buildAppBar(
+    BuildContext context,
+    AppLocalizations l10n,
+    AppColors colors,
+    bool isMyanmar,
+    bool isLockedToOnboarding,
+    int pendingCount, {
+    required bool compact,
+    required bool showPendingBadge,
+  }) {
+    return AppBar(
+      titleSpacing: 16,
+      title: Row(
+        children: [
+          Image.asset('assets/farmer.png', width: 46, height: 46),
+          const SizedBox(width: 10),
+          Flexible(
+            child: Text(
+              l10n.appTitle,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.titleMedium
+                  ?.copyWith(fontWeight: FontWeight.w600),
+            ),
+          ),
+        ],
+      ),
+      actions: [
+        if (!isLockedToOnboarding && pendingCount > 0 && showPendingBadge) ...[
+          Container(
+            margin: const EdgeInsets.symmetric(vertical: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            decoration: BoxDecoration(
+              color: colors.accentHarvestTint,
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.cloud_off, size: 14, color: colors.accentHarvest),
+                const SizedBox(width: 4),
+                Text(
+                  l10n.syncStatusPending(pendingCount),
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    color: colors.accentHarvest,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+        ],
+        Padding(
+          padding: const EdgeInsets.only(right: 2),
+          child: compact
+              ? Tooltip(
+                  message: isMyanmar ? 'ဘာသာစကားပြောင်းရန်' : 'Switch language',
+                  child: OutlinedButton(
+                    key: const Key('locale_toggle_button'),
+                    onPressed: () => ref
+                        .read(localeControllerProvider.notifier)
+                        .toggleLocale(),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: colors.brandPrimary,
+                      backgroundColor: colors.leafMist50,
+                      minimumSize: const Size(44, 44),
+                      padding: const EdgeInsets.all(10),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    child: Icon(
+                      Icons.translate_rounded,
+                      size: 20,
+                      color: colors.brandPrimary,
+                    ),
+                  ),
+                )
+              : OutlinedButton(
+                  key: const Key('locale_toggle_button'),
+                  onPressed: () => ref
+                      .read(localeControllerProvider.notifier)
+                      .toggleLocale(),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: colors.brandPrimary,
+                    backgroundColor: colors.leafMist50,
+                    minimumSize: const Size(0, 44),
+                    padding: const EdgeInsets.symmetric(horizontal: 9),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  child: Text(
+                    isMyanmar ? 'ဘာသာစကားပြောင်းရန်' : 'Switch language',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 12,
+                      color: colors.brandPrimary,
+                    ),
+                  ),
+                ),
+        ),
+        IconButton(
+          key: const Key('settings_button'),
+          tooltip: l10n.settingsTitle,
+          onPressed: () => context.pushNamed('settings'),
+          icon: Icon(Icons.settings_outlined, color: colors.brandPrimary),
+        ),
+        const SizedBox(width: 4),
+      ],
+    );
   }
 
   @override
@@ -170,75 +224,23 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         observationsAsync?.value?.where((o) => o.remoteId == null).length ?? 0;
 
     return Scaffold(
-      appBar: AppBar(
-        titleSpacing: 16,
-        title: Row(
-          children: [
-            Image.asset('assets/farmer.png', width: 46, height: 46),
-            const SizedBox(width: 10),
-            Flexible(
-              child: Text(
-                l10n.appTitle,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.titleMedium
-                    ?.copyWith(fontWeight: FontWeight.w600),
-              ),
-            ),
-          ],
+      appBar: PreferredSize(
+        preferredSize: const Size.fromHeight(60),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final compact = constraints.maxWidth < 420;
+            return _buildAppBar(
+              context,
+              l10n,
+              colors,
+              isMyanmar,
+              isLockedToOnboarding,
+              pendingCount,
+              compact: compact,
+              showPendingBadge: constraints.maxWidth >= 380,
+            );
+          },
         ),
-        actions: [
-          if (!isLockedToOnboarding &&
-              pendingCount > 0 &&
-              MediaQuery.sizeOf(context).width >= 380) ...[
-            Container(
-              margin: const EdgeInsets.symmetric(vertical: 10),
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: BoxDecoration(
-                color: colors.accentHarvestTint,
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.cloud_off, size: 14, color: colors.accentHarvest),
-                  const SizedBox(width: 4),
-                  Text(
-                    l10n.syncStatusPending(pendingCount),
-                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      color: colors.accentHarvest,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 8),
-          ],
-          Padding(
-            padding: const EdgeInsets.only(right: 12),
-            child: OutlinedButton(
-              key: const Key('locale_toggle_button'),
-              onPressed: () =>
-                  ref.read(localeControllerProvider.notifier).toggleLocale(),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: colors.brandPrimary,
-                backgroundColor: colors.leafMist50,
-                minimumSize: const Size(0, 50),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                ),
-              ),
-              child: Text(
-                isMyanmar ? 'ဘာသာစကားပြောင်းရန်' : 'Switch language',
-                style: TextStyle(
-                  fontWeight: FontWeight.w600,
-                  fontSize: 12.5,
-                  color: colors.brandPrimary,
-                ),
-              ),
-            ),
-          ),
-        ],
       ),
       body: LayoutBuilder(
         builder: (context, constraints) {
@@ -283,12 +285,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                               child: TabBarView(
                                 children: [
                                   const MarketScreen(onlyMine: true),
-                                  _buildRecordsTab(
-                                    context,
-                                    l10n,
-                                    colors,
-                                    pendingCount,
-                                  ),
+                                  const ObservationsScreen(showAppBar: false),
                                 ],
                               ),
                             ),
@@ -1096,233 +1093,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           );
         },
       ),
-    );
-  }
-
-  Widget _buildRecordsTab(
-    BuildContext context,
-    AppLocalizations l10n,
-    AppColors colors,
-    int pendingCount,
-  ) {
-    final codeAsync = ref.watch(currentRecoveryCodeProvider);
-    final syncState = ref.watch(syncActionControllerProvider);
-
-    return NestedScrollView(
-      headerSliverBuilder: (context, innerBoxIsScrolled) => [
-        SliverToBoxAdapter(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-            child: Card(
-              child: ExpansionTile(
-                leading: const Icon(Icons.settings_outlined),
-                title: Text(
-                  Localizations.localeOf(context).languageCode == 'my'
-                      ? 'အကောင့်၊ တည်နေရာနှင့် ချိတ်ဆက်မှု'
-                      : 'Account, location and sync',
-                ),
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        codeAsync.when(
-                          data: (code) => Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 10,
-                            ),
-                            decoration: BoxDecoration(
-                              color: colors.brandTint,
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        l10n.recoveryCodeLabel,
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .labelMedium
-                                            ?.copyWith(
-                                              color: colors.brandPrimary,
-                                            ),
-                                      ),
-                                      Text(
-                                        code,
-                                        key: const Key('recovery_code_value'),
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .titleLarge
-                                            ?.copyWith(
-                                              color: colors.brandPrimary,
-                                              fontWeight: FontWeight.w600,
-                                              letterSpacing: 3,
-                                            ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                FilledButton.tonalIcon(
-                                  onPressed: () async {
-                                    await Clipboard.setData(
-                                      ClipboardData(text: code),
-                                    );
-                                    if (!context.mounted) return;
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      SnackBar(
-                                        content: Text(l10n.codeCopiedMessage),
-                                      ),
-                                    );
-                                  },
-                                  icon: const Icon(Icons.copy, size: 16),
-                                  label: Text(l10n.copyCodeButton),
-                                ),
-                              ],
-                            ),
-                          ),
-                          loading: () => const LinearProgressIndicator(),
-                          error: (_, _) => const SizedBox.shrink(),
-                        ),
-                        const SizedBox(height: 12),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: TextField(
-                                key: const Key('restore_code_input'),
-                                controller: _restoreController,
-                                textCapitalization:
-                                    TextCapitalization.characters,
-                                maxLength: 6,
-                                decoration: InputDecoration(
-                                  labelText: l10n.restoreCodeHint,
-                                  counterText: '',
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            SizedBox(
-                              height: 52,
-                              child: FilledButton(
-                                key: const Key('restore_code_button'),
-                                onPressed: () => _handleRestore(l10n),
-                                child: Text(l10n.restoreCodeButton),
-                              ),
-                            ),
-                          ],
-                        ),
-                        if (_restoreFeedback != null) ...[
-                          const SizedBox(height: 6),
-                          Text(
-                            _restoreFeedback!,
-                            style: TextStyle(
-                              color: _restoreSuccess
-                                  ? colors.brandPrimary
-                                  : colors.accentHarvest,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
-                        const SizedBox(height: 12),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: OutlinedButton.icon(
-                                key: const Key('sync_now_button'),
-                                onPressed: syncState.isLoading
-                                    ? null
-                                    : () async {
-                                        final synced = await ref
-                                            .read(
-                                              syncActionControllerProvider
-                                                  .notifier,
-                                            )
-                                            .syncNow();
-                                        if (!context.mounted) return;
-                                        ScaffoldMessenger.of(
-                                          context,
-                                        ).showSnackBar(
-                                          SnackBar(
-                                            content: Text(
-                                              ref
-                                                      .read(
-                                                        syncActionControllerProvider,
-                                                      )
-                                                      .hasError
-                                                  ? l10n.syncFailedMessage
-                                                  : l10n.syncCompletedMessage(
-                                                      synced,
-                                                    ),
-                                            ),
-                                          ),
-                                        );
-                                      },
-                                icon: const Icon(Icons.sync, size: 18),
-                                label: Text(l10n.syncNowButton),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            OutlinedButton.icon(
-                              onPressed: _requestLocationPermission,
-                              icon: Icon(
-                                _locationGranted
-                                    ? Icons.gps_fixed
-                                    : Icons.my_location,
-                                size: 18,
-                                color: _locationGranted
-                                    ? colors.brandPrimary
-                                    : colors.accentInfo,
-                              ),
-                              label: Text(l10n.checkLocationPermission),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                _locationGranted
-                                    ? l10n.locationGrantedLabel
-                                    : l10n.locationNeededLabel,
-                                style: Theme.of(context).textTheme.bodySmall
-                                    ?.copyWith(color: colors.textMuted),
-                              ),
-                            ),
-                            TextButton.icon(
-                              key: const Key('change_location_button'),
-                              onPressed: () async {
-                                await ref
-                                    .read(
-                                      farmLocationControllerProvider.notifier,
-                                    )
-                                    .reopenSetup();
-                                if (!mounted) return;
-                                setState(() => _selectedIndex = 0);
-                              },
-                              icon: const Icon(
-                                Icons.edit_location_alt,
-                                size: 18,
-                              ),
-                              label: Text(l10n.changeLocationButton),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ],
-      body: const ObservationsScreen(showAppBar: false),
     );
   }
 }

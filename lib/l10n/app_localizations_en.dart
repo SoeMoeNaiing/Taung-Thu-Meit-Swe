@@ -250,4 +250,39 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get noShopsInArea => 'Showing nearest regional shops for your area.';
+
+  @override
+  String get settingsTitle => 'Settings';
+
+  @override
+  String get settingsRecoveryHelp =>
+      'Use this code on another phone to bring your records, scans, orders and posts.';
+
+  @override
+  String get settingsRestoreHelp =>
+      'Enter the 6-char code shown on your other phone.';
+
+  @override
+  String get settingsSyncTitle => 'Sync & data';
+
+  @override
+  String get settingsLocationTitle => 'Location';
+
+  @override
+  String get settingsLanguageTitle => 'Language';
+
+  @override
+  String get settingsAboutTitle => 'About';
+
+  @override
+  String get settingsAboutSubtitle =>
+      'Taung Thu Meit Swe — offline farm companion';
+
+  @override
+  String get settingsChangeLanguage => 'Change language';
+
+  @override
+  String settingsVersionLabel(String version, String build) {
+    return 'Version $version ($build)';
+  }
 }

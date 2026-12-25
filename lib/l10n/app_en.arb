@@ -109,5 +109,25 @@
     }
   },
   "myOrdersTitle": "Your medication orders",
-  "noShopsInArea": "Showing nearest regional shops for your area."
+  "noShopsInArea": "Showing nearest regional shops for your area.",
+  "settingsTitle": "Settings",
+  "settingsRecoveryHelp": "Use this code on another phone to bring your records, scans, orders and posts.",
+  "settingsRestoreHelp": "Enter the 6-char code shown on your other phone.",
+  "settingsSyncTitle": "Sync & data",
+  "settingsLocationTitle": "Location",
+  "settingsLanguageTitle": "Language",
+  "settingsAboutTitle": "About",
+  "settingsAboutSubtitle": "Taung Thu Meit Swe — offline farm companion",
+  "settingsChangeLanguage": "Change language",
+  "settingsVersionLabel": "Version {version} ({build})",
+  "@settingsVersionLabel": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      },
+      "build": {
+        "type": "String"
+      }
+    }
+  }
 }

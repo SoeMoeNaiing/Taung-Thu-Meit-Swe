@@ -5,6 +5,7 @@ import '../../features/home/home_screen.dart';
 import '../../features/observations/observations_screen.dart';
 import '../../features/disease/disease_screen.dart';
 import '../../features/orders/orders_screen.dart';
+import '../../features/settings/settings_screen.dart';
 
 final appRouterProvider = Provider<GoRouter>((ref) {
   return GoRouter(
@@ -29,6 +30,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: '/orders',
         name: 'orders',
         builder: (context, state) => const OrdersScreen(),
+      ),
+      GoRoute(
+        path: '/settings',
+        name: 'settings',
+        builder: (context, state) => const SettingsScreen(),
       ),
     ],
   );
