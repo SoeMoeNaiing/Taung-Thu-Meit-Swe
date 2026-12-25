@@ -1,10 +1,13 @@
+import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:record/record.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/services/voice/offline_model_manager.dart';
 import '../../core/services/voice/voice_audio_player.dart';
 
 import '../../core/services/weather/weather_provider.dart';
@@ -19,6 +22,81 @@ final voiceBackendProvider = Provider<VoiceAssistantBackend>((ref) {
   return VoiceAssistantBackend(mode: VoiceBackendMode.offline);
 });
 
+const Map<String, int> _fallbackVoiceModelBytes = {
+  'nara-sar': 449902513,
+  'nara-mini-v1': 190044774,
+  'gemma-3-4b-it-q4': 2489758112,
+};
+
+/// Human readable byte size used by the model download panel.
+String formatVoiceBytes(int bytes) {
+  if (bytes <= 0) return '0 MB';
+  const kb = 1024;
+  const mb = 1024 * 1024;
+  const gb = 1024 * 1024 * 1024;
+  if (bytes < kb) return '$bytes B';
+  if (bytes < mb) return '${(bytes / kb).toStringAsFixed(0)} KB';
+  if (bytes < gb) {
+    final value = bytes / mb;
+    return value >= 100
+        ? '${value.toStringAsFixed(0)} MB'
+        : '${value.toStringAsFixed(1)} MB';
+  }
+  return '${(bytes / gb).toStringAsFixed(2)} GB';
+}
+
+/// Download progress for one offline voice model bundle.
+class VoiceModelProgress {
+  const VoiceModelProgress({
+    required this.key,
+    required this.downloadedBytes,
+    required this.totalBytes,
+    required this.ready,
+  });
+
+  final String key;
+  final int downloadedBytes;
+  final int totalBytes;
+  final bool ready;
+
+  double get fraction {
+    if (totalBytes <= 0) return ready ? 1 : 0;
+    return (downloadedBytes / totalBytes).clamp(0.0, 1.0);
+  }
+
+  int get percent => (fraction * 100).round();
+
+  int get remainingBytes {
+    final left = totalBytes - downloadedBytes;
+    return left < 0 ? 0 : left;
+  }
+
+  VoiceModelProgress copyWith({
+    int? downloadedBytes,
+    int? totalBytes,
+    bool? ready,
+  }) {
+    return VoiceModelProgress(
+      key: key,
+      downloadedBytes: downloadedBytes ?? this.downloadedBytes,
+      totalBytes: totalBytes ?? this.totalBytes,
+      ready: ready ?? this.ready,
+    );
+  }
+}
+
+List<VoiceModelProgress> _initialVoiceModels() {
+  return [
+    for (final key in kRequiredVoiceModelKeys)
+      VoiceModelProgress(
+        key: key,
+        downloadedBytes: 0,
+        totalBytes: _fallbackVoiceModelBytes[key] ?? 0,
+        ready: false,
+      ),
+  ];
+}
+
 class VoiceAssistantState {
   const VoiceAssistantState({
     this.phase = VoiceAssistantPhase.idle,
@@ -30,6 +108,9 @@ class VoiceAssistantState {
     this.downloadedBytes = 0,
     this.downloadTotalBytes = 0,
     this.downloadModel = '',
+    this.isDownloadPaused = false,
+    this.downloadStatusLoaded = false,
+    this.models = const [],
   });
 
   final VoiceAssistantPhase phase;
@@ -41,6 +122,36 @@ class VoiceAssistantState {
   final int downloadedBytes;
   final int downloadTotalBytes;
   final String downloadModel;
+  final bool isDownloadPaused;
+  final bool downloadStatusLoaded;
+  final List<VoiceModelProgress> models;
+
+  bool get allModelsDownloaded =>
+      models.isNotEmpty && models.every((model) => model.ready);
+
+  bool get isDownloaded => isInitialized || allModelsDownloaded;
+
+  bool get hasPartialDownload =>
+      models.any((model) => !model.ready && model.downloadedBytes > 0);
+
+  int get totalModelBytes =>
+      models.fold<int>(0, (sum, model) => sum + model.totalBytes);
+
+  int get totalDownloadedBytes =>
+      models.fold<int>(0, (sum, model) => sum + model.downloadedBytes);
+
+  int get remainingDownloadBytes {
+    final remaining = totalModelBytes - totalDownloadedBytes;
+    return remaining < 0 ? 0 : remaining;
+  }
+
+  double get downloadFraction {
+    final total = totalModelBytes;
+    if (total <= 0) return 0;
+    return (totalDownloadedBytes / total).clamp(0.0, 1.0);
+  }
+
+  int get downloadPercent => (downloadFraction * 100).round();
 
   VoiceAssistantState copyWith({
     VoiceAssistantPhase? phase,
@@ -52,6 +163,9 @@ class VoiceAssistantState {
     int? downloadedBytes,
     int? downloadTotalBytes,
     String? downloadModel,
+    bool? isDownloadPaused,
+    bool? downloadStatusLoaded,
+    List<VoiceModelProgress>? models,
     bool clearError = false,
   }) {
     return VoiceAssistantState(
@@ -64,6 +178,9 @@ class VoiceAssistantState {
       downloadedBytes: downloadedBytes ?? this.downloadedBytes,
       downloadTotalBytes: downloadTotalBytes ?? this.downloadTotalBytes,
       downloadModel: downloadModel ?? this.downloadModel,
+      isDownloadPaused: isDownloadPaused ?? this.isDownloadPaused,
+      downloadStatusLoaded: downloadStatusLoaded ?? this.downloadStatusLoaded,
+      models: models ?? this.models,
     );
   }
 }
@@ -73,6 +190,9 @@ class VoiceAssistantController extends Notifier<VoiceAssistantState> {
   AudioRecorder? _recorder;
   bool _handlingMic = false;
   bool _isInitializing = false;
+  bool _downloading = false;
+  bool _pauseRequested = false;
+  Future<void>? _downloadFuture;
 
   @override
   VoiceAssistantState build() {
@@ -80,10 +200,213 @@ class VoiceAssistantController extends Notifier<VoiceAssistantState> {
     ref.onDispose(() {
       _recorder?.dispose();
     });
-    return const VoiceAssistantState();
+    // Check installed models from disk without touching the network.
+    Future<void>.microtask(() {
+      if (ref.mounted) unawaited(refreshDownloadStatus());
+    });
+    return VoiceAssistantState(models: _initialVoiceModels());
   }
 
-  /// Initialize offline models. Call this on app startup or when entering voice screen.
+  /// Re-read on-device model status (fast: verified files use a size/mtime
+  /// marker and partial `.part` files contribute to progress).
+  Future<void> refreshDownloadStatus() async {
+    if (_downloading) return;
+    try {
+      final statuses = await ref
+          .read(voiceBackendProvider)
+          .getOfflineDownloadStatus();
+      if (!ref.mounted || _downloading) return;
+      final byKey = {for (final status in statuses) status.key: status};
+      final models = <VoiceModelProgress>[];
+      for (final key in kRequiredVoiceModelKeys) {
+        final status = byKey[key];
+        if (status == null) {
+          models.add(
+            VoiceModelProgress(
+              key: key,
+              downloadedBytes: 0,
+              totalBytes: _fallbackVoiceModelBytes[key] ?? 0,
+              ready: false,
+            ),
+          );
+          continue;
+        }
+        models.add(
+          VoiceModelProgress(
+            key: key,
+            downloadedBytes: status.downloadedBytes,
+            totalBytes: status.totalBytes > 0
+                ? status.totalBytes
+                : (_fallbackVoiceModelBytes[key] ?? 0),
+            ready: status.ready,
+          ),
+        );
+      }
+      final total = models.fold<int>(0, (sum, m) => sum + m.totalBytes);
+      final downloaded = models.fold<int>(
+        0,
+        (sum, m) => sum + m.downloadedBytes,
+      );
+      final allReady = models.every((m) => m.ready);
+      state = state.copyWith(
+        models: models,
+        downloadedBytes: downloaded,
+        downloadTotalBytes: total,
+        downloadStatusLoaded: true,
+        isDownloadPaused: state.isDownloadPaused && !allReady,
+      );
+    } catch (_) {
+      if (!ref.mounted || _downloading) return;
+      // Manifest fallback sizes keep the download UI usable even if storage
+      // status cannot be read right now.
+      state = state.copyWith(downloadStatusLoaded: true);
+    }
+  }
+
+  void _applyDownloadProgress(String key, int received, int total) {
+    if (!ref.mounted) return;
+    final next = <VoiceModelProgress>[];
+    var found = false;
+    for (final model in state.models) {
+      if (model.key == key) {
+        found = true;
+        final totalBytes = total > 0 ? total : model.totalBytes;
+        final downloaded = totalBytes > 0
+            ? received.clamp(0, totalBytes)
+            : received;
+        next.add(
+          model.copyWith(
+            downloadedBytes: downloaded,
+            totalBytes: totalBytes,
+            ready: totalBytes > 0 && downloaded >= totalBytes,
+          ),
+        );
+      } else {
+        next.add(model);
+      }
+    }
+    if (!found) {
+      final totalBytes = total > 0
+          ? total
+          : (_fallbackVoiceModelBytes[key] ?? 0);
+      final downloaded = totalBytes > 0
+          ? received.clamp(0, totalBytes)
+          : received;
+      next.add(
+        VoiceModelProgress(
+          key: key,
+          downloadedBytes: downloaded,
+          totalBytes: totalBytes,
+          ready: totalBytes > 0 && downloaded >= totalBytes,
+        ),
+      );
+    }
+    final totalAll = next.fold<int>(0, (sum, m) => sum + m.totalBytes);
+    final downloadedAll = next.fold<int>(
+      0,
+      (sum, m) => sum + m.downloadedBytes,
+    );
+    state = state.copyWith(
+      models: next,
+      downloadModel: key,
+      downloadedBytes: downloadedAll,
+      downloadTotalBytes: totalAll,
+      downloadStatusLoaded: true,
+    );
+  }
+
+  /// Explicitly start (or continue) downloading all required voice models.
+  /// Existing verified files and `.part` files are reused instead of being
+  /// downloaded again.
+  Future<void> startDownload() async {
+    if (_downloading) return;
+    if (state.allModelsDownloaded) {
+      await refreshDownloadStatus();
+      if (state.allModelsDownloaded) return;
+    }
+    final future = _runDownload();
+    _downloadFuture = future;
+    await future;
+  }
+
+  Future<void> _runDownload() async {
+    if (_downloading) return;
+    _downloading = true;
+    _pauseRequested = false;
+    state = state.copyWith(
+      phase: VoiceAssistantPhase.initializing,
+      isDownloading: true,
+      isDownloadPaused: false,
+      initProgress: 0,
+      clearError: true,
+    );
+    var paused = false;
+    var failed = false;
+    try {
+      final backend = ref.read(voiceBackendProvider);
+      await backend.downloadOfflineModels((model, received, total) {
+        if (_pauseRequested) return;
+        _applyDownloadProgress(model, received, total);
+      });
+    } on ModelDownloadPaused {
+      paused = true;
+    } catch (e) {
+      failed = true;
+      debugPrint('Voice model download failed: $e');
+    } finally {
+      _downloading = false;
+      _downloadFuture = null;
+    }
+    if (!ref.mounted) return;
+    if (paused) {
+      state = state.copyWith(
+        isDownloading: false,
+        isDownloadPaused: true,
+        phase: VoiceAssistantPhase.idle,
+        initProgress: 0,
+      );
+    } else if (failed) {
+      state = state.copyWith(
+        isDownloading: false,
+        isDownloadPaused: false,
+        phase: VoiceAssistantPhase.idle,
+        initProgress: 0,
+        errorText:
+            'Could not download AI models. Check your connection and resume.',
+      );
+    } else {
+      state = state.copyWith(
+        isDownloading: false,
+        isDownloadPaused: false,
+        phase: VoiceAssistantPhase.idle,
+        initProgress: 0,
+      );
+    }
+    await refreshDownloadStatus();
+    if (paused && ref.mounted) {
+      state = state.copyWith(isDownloadPaused: true);
+    }
+  }
+
+  /// Pause the active download; partial `.part` files stay on disk.
+  Future<void> pauseDownload() async {
+    if (!_downloading) return;
+    _pauseRequested = true;
+    state = state.copyWith(isDownloadPaused: true);
+    ref.read(voiceBackendProvider).pauseOfflineDownloads();
+    final future = _downloadFuture;
+    if (future != null) await future;
+  }
+
+  /// Continue a paused or interrupted download from the saved byte offset.
+  Future<void> resumeDownload() async {
+    if (_downloading) return;
+    state = state.copyWith(isDownloadPaused: false, clearError: true);
+    await startDownload();
+  }
+
+  /// Initialize offline models runtime. Models must already be downloaded;
+  /// this never starts a download implicitly.
   Future<void> initializeOfflineModels() async {
     if (state.isInitialized || _isInitializing) return;
 
@@ -97,17 +420,14 @@ class VoiceAssistantController extends Notifier<VoiceAssistantState> {
     try {
       final backend = ref.read(voiceBackendProvider);
       if (!await backend.areOfflineModelsReady()) {
-        state = state.copyWith(isDownloading: true);
-        await backend.downloadOfflineModels((model, received, total) {
-          if (!ref.mounted) return;
-          state = state.copyWith(
-            downloadModel: model,
-            downloadedBytes: received,
-            downloadTotalBytes: total,
-          );
-        });
         if (!ref.mounted) return;
-        state = state.copyWith(isDownloading: false);
+        state = state.copyWith(
+          phase: VoiceAssistantPhase.idle,
+          initProgress: 0.0,
+          isInitialized: false,
+          errorText: 'Download the AI voice models first.',
+        );
+        return;
       }
       await backend.initializeOfflineModels((progress) {
         if (!ref.mounted) return;
@@ -125,7 +445,6 @@ class VoiceAssistantController extends Notifier<VoiceAssistantState> {
         phase: VoiceAssistantPhase.idle,
         initProgress: 0.0,
         isInitialized: false,
-        isDownloading: false,
         errorText: 'Failed to initialize models: $e',
       );
     } finally {
@@ -140,7 +459,8 @@ class VoiceAssistantController extends Notifier<VoiceAssistantState> {
     }
     if (_handlingMic ||
         state.phase == VoiceAssistantPhase.initializing ||
-        state.phase == VoiceAssistantPhase.thinking) {
+        state.phase == VoiceAssistantPhase.thinking ||
+        state.isDownloading) {
       return;
     }
     _handlingMic = true;
@@ -154,6 +474,17 @@ class VoiceAssistantController extends Notifier<VoiceAssistantState> {
           );
         }
         if (!state.isInitialized) {
+          if (!state.downloadStatusLoaded) {
+            await refreshDownloadStatus();
+          }
+          if (!state.isDownloaded) {
+            if (ref.mounted) {
+              state = state.copyWith(
+                errorText: 'Download the AI voice models first.',
+              );
+            }
+            return;
+          }
           await initializeOfflineModels();
           if (!state.isInitialized) return;
         }

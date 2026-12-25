@@ -314,14 +314,35 @@ class _OrderCard extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(width: 8),
-                        FarmPill(
-                          label: status.label,
-                          foreground: status.foreground,
-                          background: status.background,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 9,
-                            vertical: 4,
-                          ),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            FarmPill(
+                              label: status.label,
+                              foreground: status.foreground,
+                              background: status.background,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 9,
+                                vertical: 4,
+                              ),
+                            ),
+                            if (order.queued) ...[
+                              const SizedBox(height: 4),
+                              FarmPill(
+                                label: context.tr(
+                                  'Pending sync',
+                                  'အော့ဖ်လိုင်း',
+                                ),
+                                icon: Icons.cloud_off_outlined,
+                                foreground: colors.accentHarvest,
+                                background: colors.accentHarvestTint,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 9,
+                                  vertical: 4,
+                                ),
+                              ),
+                            ],
+                          ],
                         ),
                       ],
                     ),

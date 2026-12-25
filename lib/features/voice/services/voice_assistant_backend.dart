@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:dio/dio.dart';
 import 'package:path/path.dart' as p;
 import 'package:taung_thu_meit_swe/core/config/voice_assistant_config.dart';
+import 'package:taung_thu_meit_swe/core/services/voice/offline_model_manager.dart';
 import 'package:taung_thu_meit_swe/core/services/voice/offline_voice_pipeline.dart';
 
 /// Response from the voice assistant backend.
@@ -223,6 +224,16 @@ class VoiceAssistantBackend {
   /// Get download status of offline models.
   Future<Map<String, bool>> getOfflineModelStatus() async {
     return _offlinePipeline.getModelStatus();
+  }
+
+  /// Detailed per-model download progress, including resumable `.part` files.
+  Future<List<ModelDownloadStatus>> getOfflineDownloadStatus() {
+    return _offlinePipeline.getDownloadStatus();
+  }
+
+  /// Pause active offline model downloads, keeping partial files for resume.
+  void pauseOfflineDownloads() {
+    _offlinePipeline.pauseDownloads();
   }
 
   String _offlineGuidance({required String question, required bool isBurmese}) {

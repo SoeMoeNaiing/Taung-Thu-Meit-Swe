@@ -7,6 +7,7 @@ import '../../core/services/auth/session_provider.dart';
 import '../../core/services/database/app_database.dart';
 import '../../core/services/database/database_providers.dart';
 import '../../core/services/database/observation_repository.dart';
+import '../../core/services/sync/sync_hooks.dart';
 
 /// Keeps one live database subscription per repository/user while Riverpod
 /// listeners come and go. This avoids repeated query teardown/creation when
@@ -131,6 +132,7 @@ class ObservationsController extends AsyncNotifier<void> {
       if (ref.mounted) {
         state = const AsyncData<void>(null);
       }
+      requestSync(ref, const SyncRequest(observations: true));
       return true;
     } catch (e, stack) {
       if (!ref.mounted) return false;

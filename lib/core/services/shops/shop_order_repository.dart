@@ -1,11 +1,16 @@
 import 'package:appwrite/appwrite.dart';
+import 'package:appwrite/models.dart' as models;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../config/appwrite_config.dart';
+import '../../i18n/shared_preferences_provider.dart';
+import '../auth/auth_providers.dart';
 import '../disease/disease_data_service.dart';
-import 'farmer_phone.dart';
 import '../location/myanmar_locations.dart';
-import '../sync/sync_provider.dart';
+import '../sync/offline_sync_status.dart';
+import '../sync/sync_hooks.dart';
+import 'farmer_phone.dart';
+import 'shop_order_local_store.dart';
 
 class OrderRow {
   final String id;
@@ -20,6 +25,7 @@ class OrderRow {
   final String? farmerPhone;
   final String? regionId;
   final String? townId;
+  final bool queued;
 
   bool get hasFarmerPhone => (farmerPhone ?? '').trim().isNotEmpty;
 
@@ -36,9 +42,14 @@ class OrderRow {
     this.farmerPhone,
     this.regionId,
     this.townId,
+    this.queued = false,
   });
 
-  factory OrderRow.fromRow(Map<String, dynamic> d, String rowId) {
+  factory OrderRow.fromRow(
+    Map<String, dynamic> d,
+    String rowId, {
+    bool queued = false,
+  }) {
     return OrderRow(
       id: rowId,
       orderId: (d['order_id'] as String?) ?? '',
@@ -52,6 +63,7 @@ class OrderRow {
       farmerPhone: d['farmer_phone'] as String?,
       regionId: d['region_id'] as String?,
       townId: d['town_id'] as String?,
+      queued: queued,
     );
   }
 }
@@ -73,6 +85,7 @@ class PlacedOrder {
     required this.quantity,
     required this.totalMmk,
     required this.unitPrice,
+    this.queued = false,
   });
 
   final String rowId;
@@ -80,11 +93,35 @@ class PlacedOrder {
   final int quantity;
   final int totalMmk;
   final double unitPrice;
+  final bool queued;
 }
 
 class ShopOrderRepository {
-  ShopOrderRepository(this._tables);
+  ShopOrderRepository(
+    this._tables, {
+    ShopOrderLocalStore? localStore,
+    void Function()? onLocalChange,
+    void Function()? onSyncRequested,
+  }) : _localStore = localStore,
+       _onLocalChange = onLocalChange,
+       _onSyncRequested = onSyncRequested;
+
   final TablesDB _tables;
+  final ShopOrderLocalStore? _localStore;
+  final void Function()? _onLocalChange;
+  final void Function()? _onSyncRequested;
+
+  void _notifyLocalChange() {
+    try {
+      _onLocalChange?.call();
+    } catch (_) {}
+  }
+
+  void _requestSync() {
+    try {
+      _onSyncRequested?.call();
+    } catch (_) {}
+  }
 
   /// Backwards-compatible helper returning the created order row id.
   Future<String> placeOrder({
@@ -110,6 +147,10 @@ class ShopOrderRepository {
   /// read product inside the transaction → validate stock & status →
   /// decrement stock → insert `shop_orders` row → commit. Any failure rolls
   /// the whole transaction back so stock and orders never drift apart.
+  ///
+  /// When a [ShopOrderLocalStore] is attached and the network is unavailable,
+  /// the order is queued locally with a deterministic row/order id and synced
+  /// automatically once connectivity returns.
   Future<PlacedOrder> placeOrderReceipt({
     required String userId,
     required Shop shop,
@@ -139,14 +180,127 @@ class ShopOrderRepository {
       );
     }
 
+    final now = DateTime.now().toUtc();
+    final attempt = ID.unique();
+    final rowId = deterministicRowId('shop_order', '$uid|$attempt');
+    final orderId =
+        'ORD-${now.millisecondsSinceEpoch}-${rowId.substring(0, 8)}';
+    final createdAt = now.toIso8601String();
+    final regionId = location?.regionId ?? '';
+    final townId = location?.townId ?? '';
+    final store = _localStore;
+    final localPrice = product.price;
+
+    try {
+      final placed = await _commitOrder(
+        uid: uid,
+        shopId: shop.id,
+        productId: product.id,
+        quantity: quantity,
+        rowId: rowId,
+        orderId: orderId,
+        farmerPhone: phone,
+        regionId: regionId,
+        townId: townId,
+        createdAt: createdAt,
+        fallbackUnitPrice: localPrice,
+      );
+      if (store != null) {
+        final savedRow = OrderRow(
+          id: rowId,
+          orderId: orderId,
+          ownerUserId: uid,
+          shopId: shop.id,
+          itemId: product.id,
+          quantity: quantity,
+          totalMmk: placed.totalMmk,
+          status: 'pending',
+          createdAt: createdAt,
+          farmerPhone: phone,
+          regionId: regionId,
+          townId: townId,
+        );
+        try {
+          await store.upsertCache(uid, savedRow);
+        } catch (_) {}
+        _notifyLocalChange();
+      }
+      return placed;
+    } catch (error) {
+      if (store != null &&
+          isOfflineNetworkError(error) &&
+          localPrice != null &&
+          localPrice >= 0) {
+        final total = (localPrice * quantity).round();
+        final queued = OrderRow(
+          id: rowId,
+          orderId: orderId,
+          ownerUserId: uid,
+          shopId: shop.id,
+          itemId: product.id,
+          quantity: quantity,
+          totalMmk: total,
+          status: 'pending',
+          createdAt: createdAt,
+          farmerPhone: phone,
+          regionId: regionId,
+          townId: townId,
+          queued: true,
+        );
+        try {
+          await store.enqueue(uid, queued);
+          await store.upsertCache(uid, queued);
+        } catch (_) {
+          throw error;
+        }
+        _notifyLocalChange();
+        _requestSync();
+        return PlacedOrder(
+          rowId: rowId,
+          orderId: orderId,
+          quantity: quantity,
+          totalMmk: total,
+          unitPrice: localPrice,
+          queued: true,
+        );
+      }
+      rethrow;
+    }
+  }
+
+  Future<PlacedOrder> _commitOrder({
+    required String uid,
+    required String shopId,
+    required String productId,
+    required int quantity,
+    required String rowId,
+    required String orderId,
+    required String farmerPhone,
+    required String regionId,
+    required String townId,
+    required String createdAt,
+    double? fallbackUnitPrice,
+    int? fixedTotal,
+  }) async {
     final transaction = await _tables.createTransaction();
     try {
-      final current = await _tables.getRow(
-        databaseId: AppwriteConfig.databaseId,
-        tableId: kProductsTableId,
-        rowId: product.id,
-        transactionId: transaction.$id,
-      );
+      final models.Row current;
+      try {
+        current = await _tables.getRow(
+          databaseId: AppwriteConfig.databaseId,
+          tableId: kProductsTableId,
+          rowId: productId,
+          transactionId: transaction.$id,
+        );
+      } on AppwriteException catch (error) {
+        if (error.code == 404) {
+          throw const OrderException(
+            'unavailable',
+            'This product is no longer available.',
+          );
+        }
+        rethrow;
+      }
       final data = current.data;
       final status = (data['status'] as String?)?.trim();
       final approval = (data['approvalStatus'] as String?)?.trim();
@@ -170,7 +324,7 @@ class ShopOrderRepository {
       }
       if (liveShopId != null &&
           liveShopId.isNotEmpty &&
-          liveShopId != shop.id) {
+          liveShopId != shopId) {
         throw const OrderException(
           'shop_changed',
           'This product now belongs to a different shop. Refresh and retry.',
@@ -184,24 +338,36 @@ class ShopOrderRepository {
               : 'Only $liveStock left in stock.',
         );
       }
-      final unitPrice = livePrice ?? product.price;
-      if (unitPrice == null || unitPrice < 0) {
-        throw const OrderException(
-          'invalid_price',
-          'This product has no valid price yet.',
-        );
+
+      final int total;
+      final double receiptUnitPrice;
+      if (fixedTotal != null) {
+        if (livePrice != null && livePrice < 0) {
+          throw const OrderException(
+            'invalid_price',
+            'This product has no valid price yet.',
+          );
+        }
+        total = fixedTotal;
+        receiptUnitPrice = quantity > 0 ? total / quantity : 0;
+      } else {
+        final unitPrice = livePrice ?? fallbackUnitPrice;
+        if (unitPrice == null || unitPrice < 0) {
+          throw const OrderException(
+            'invalid_price',
+            'This product has no valid price yet.',
+          );
+        }
+        total = (unitPrice * quantity).round();
+        receiptUnitPrice = unitPrice;
       }
 
       final remaining = liveStock - quantity;
-      final now = DateTime.now().toUtc();
-      final orderId =
-          'ORD-${now.millisecondsSinceEpoch}-${uid.hashCode.abs() % 1000}';
-      final total = (unitPrice * quantity).round();
 
       await _tables.updateRow(
         databaseId: AppwriteConfig.databaseId,
         tableId: kProductsTableId,
-        rowId: product.id,
+        rowId: productId,
         data: {'stock': remaining},
         transactionId: transaction.$id,
       );
@@ -209,20 +375,20 @@ class ShopOrderRepository {
       final row = await _tables.createRow(
         databaseId: AppwriteConfig.databaseId,
         tableId: AppwriteConfig.shopOrdersCollectionId,
-        rowId: ID.unique(),
+        rowId: rowId,
         transactionId: transaction.$id,
         data: {
           'order_id': orderId,
           'owner_user_id': uid,
-          'shop_id': shop.id,
-          'item_id': product.id,
+          'shop_id': shopId,
+          'item_id': productId,
           'quantity': quantity,
           'total_mmk': total,
           'status': 'pending',
-          'created_at': now.toIso8601String(),
-          'farmer_phone': phone,
-          'region_id': location?.regionId ?? '',
-          'town_id': location?.townId ?? '',
+          'created_at': createdAt,
+          'farmer_phone': farmerPhone,
+          'region_id': regionId,
+          'town_id': townId,
         },
       );
 
@@ -235,7 +401,7 @@ class ShopOrderRepository {
         orderId: orderId,
         quantity: quantity,
         totalMmk: total,
-        unitPrice: unitPrice,
+        unitPrice: receiptUnitPrice,
       );
     } catch (error) {
       try {
@@ -251,33 +417,236 @@ class ShopOrderRepository {
   }
 
   Future<List<OrderRow>> listForUser(String userId, {int limit = 50}) async {
-    final res = await _tables.listRows(
-      databaseId: AppwriteConfig.databaseId,
-      tableId: AppwriteConfig.shopOrdersCollectionId,
-      queries: [
-        Query.equal('owner_user_id', [userId]),
-        Query.orderDesc('created_at'),
-        Query.limit(limit),
-      ],
-    );
-    return res.rows.map((r) => OrderRow.fromRow(r.data, r.$id)).toList();
+    final uid = userId.trim();
+    final storeKey = uid.isEmpty ? userId : uid;
+    final store = _localStore;
+    try {
+      final res = await _tables.listRows(
+        databaseId: AppwriteConfig.databaseId,
+        tableId: AppwriteConfig.shopOrdersCollectionId,
+        queries: [
+          Query.equal('owner_user_id', [userId]),
+          Query.orderDesc('created_at'),
+          Query.limit(limit),
+        ],
+      );
+      final serverRows = res.rows
+          .map((r) => OrderRow.fromRow(r.data, r.$id))
+          .toList(growable: false);
+      if (store == null) return serverRows;
+      try {
+        await store.writeCache(storeKey, serverRows);
+      } catch (_) {}
+      final merged = _mergeOrders(serverRows, store.readQueue(storeKey));
+      return merged.take(limit).toList(growable: false);
+    } catch (error) {
+      if (store != null && isOfflineNetworkError(error)) {
+        final queued = store.readQueue(storeKey);
+        final queuedIds = {for (final row in queued) row.id};
+        final cached = store
+            .readCache(storeKey)
+            .where((row) => !queuedIds.contains(row.id))
+            .toList(growable: false);
+        final merged = _mergeOrders(cached, queued);
+        return merged.take(limit).toList(growable: false);
+      }
+      rethrow;
+    }
   }
 
   Future<List<OrderRow>> listForUserAtShop(String userId, String shopId) async {
-    final res = await _tables.listRows(
-      databaseId: AppwriteConfig.databaseId,
-      tableId: AppwriteConfig.shopOrdersCollectionId,
-      queries: [
-        Query.equal('owner_user_id', [userId]),
-        Query.equal('shop_id', [shopId]),
-        Query.orderDesc('created_at'),
-        Query.limit(20),
-      ],
-    );
-    return res.rows.map((r) => OrderRow.fromRow(r.data, r.$id)).toList();
+    final uid = userId.trim();
+    final storeKey = uid.isEmpty ? userId : uid;
+    final store = _localStore;
+    try {
+      final res = await _tables.listRows(
+        databaseId: AppwriteConfig.databaseId,
+        tableId: AppwriteConfig.shopOrdersCollectionId,
+        queries: [
+          Query.equal('owner_user_id', [userId]),
+          Query.equal('shop_id', [shopId]),
+          Query.orderDesc('created_at'),
+          Query.limit(20),
+        ],
+      );
+      final serverRows = res.rows
+          .map((r) => OrderRow.fromRow(r.data, r.$id))
+          .toList(growable: false);
+      if (store == null) return serverRows;
+      for (final row in serverRows) {
+        try {
+          await store.upsertCache(storeKey, row);
+        } catch (_) {}
+      }
+      final queued = store
+          .readQueue(storeKey)
+          .where((row) => row.shopId == shopId)
+          .toList(growable: false);
+      final merged = _mergeOrders(serverRows, queued);
+      return merged.take(20).toList(growable: false);
+    } catch (error) {
+      if (store != null && isOfflineNetworkError(error)) {
+        final queued = store
+            .readQueue(storeKey)
+            .where((row) => row.shopId == shopId)
+            .toList(growable: false);
+        final queuedIds = {for (final row in queued) row.id};
+        final cached = store
+            .readCache(storeKey)
+            .where(
+              (row) => row.shopId == shopId && !queuedIds.contains(row.id),
+            )
+            .toList(growable: false);
+        final merged = _mergeOrders(cached, queued);
+        return merged.take(20).toList(growable: false);
+      }
+      rethrow;
+    }
+  }
+
+  List<OrderRow> _mergeOrders(
+    List<OrderRow> serverRows,
+    List<OrderRow> queued,
+  ) {
+    final byId = {for (final row in serverRows) row.id: row};
+    final combined = <OrderRow>[];
+    for (final row in queued) {
+      if (byId.containsKey(row.id)) continue;
+      combined.add(row);
+    }
+    combined.addAll(serverRows);
+    combined.sort((a, b) {
+      final ad = DateTime.tryParse(a.createdAt ?? '');
+      final bd = DateTime.tryParse(b.createdAt ?? '');
+      if (ad == null && bd == null) return 0;
+      if (ad == null) return 1;
+      if (bd == null) return -1;
+      return bd.compareTo(ad);
+    });
+    return combined;
+  }
+}
+
+/// Syncs locally queued offline orders in the background. Kept as an
+/// extension so the public [ShopOrderRepository] interface stays unchanged.
+extension ShopOrderSyncExtension on ShopOrderRepository {
+  Future<int> syncPending(String userId) async {
+    final store = _localStore;
+    if (store == null) return 0;
+    final uid = userId.trim();
+    final storeKey = uid.isEmpty ? userId : uid;
+    final queued = List<OrderRow>.of(store.readQueue(storeKey));
+    var synced = 0;
+    Object? firstError;
+    StackTrace? firstStack;
+
+    for (final order in queued) {
+      final owner = order.ownerUserId.trim().isEmpty
+          ? storeKey
+          : order.ownerUserId.trim();
+      try {
+        // If the deterministic row already exists, the previous attempt
+        // committed the order even if its response was lost.
+        try {
+          final existing = await _tables.getRow(
+            databaseId: AppwriteConfig.databaseId,
+            tableId: AppwriteConfig.shopOrdersCollectionId,
+            rowId: order.id,
+          );
+          final serverRow = OrderRow.fromRow(existing.data, existing.$id);
+          await store.removeQueued(storeKey, order.id);
+          await store.upsertCache(storeKey, serverRow);
+          synced++;
+          _notifyLocalChange();
+          continue;
+        } on AppwriteException catch (error) {
+          if (error.code != 404) rethrow;
+        }
+
+        final createdAt = (order.createdAt ?? '').trim().isEmpty
+            ? DateTime.now().toUtc().toIso8601String()
+            : order.createdAt!;
+        final receipt = await _commitOrder(
+          uid: owner,
+          shopId: order.shopId,
+          productId: order.itemId,
+          quantity: order.quantity,
+          rowId: order.id,
+          orderId: order.orderId,
+          farmerPhone: order.farmerPhone ?? '',
+          regionId: order.regionId ?? '',
+          townId: order.townId ?? '',
+          createdAt: createdAt,
+          fixedTotal: order.totalMmk,
+        );
+        final saved = OrderRow(
+          id: order.id,
+          orderId: order.orderId,
+          ownerUserId: owner,
+          shopId: order.shopId,
+          itemId: order.itemId,
+          quantity: order.quantity,
+          totalMmk: receipt.totalMmk,
+          status: order.status.trim().isEmpty ? 'pending' : order.status,
+          createdAt: createdAt,
+          farmerPhone: order.farmerPhone,
+          regionId: order.regionId,
+          townId: order.townId,
+        );
+        await store.removeQueued(storeKey, order.id);
+        await store.upsertCache(storeKey, saved);
+        synced++;
+        _notifyLocalChange();
+      } on AppwriteException catch (error) {
+        if (error.code == 409) {
+          await store.removeQueued(storeKey, order.id);
+          await store.upsertCache(
+            storeKey,
+            OrderRow(
+              id: order.id,
+              orderId: order.orderId,
+              ownerUserId: owner,
+              shopId: order.shopId,
+              itemId: order.itemId,
+              quantity: order.quantity,
+              totalMmk: order.totalMmk,
+              status: order.status.trim().isEmpty ? 'pending' : order.status,
+              createdAt: order.createdAt,
+              farmerPhone: order.farmerPhone,
+              regionId: order.regionId,
+              townId: order.townId,
+            ),
+          );
+          synced++;
+          _notifyLocalChange();
+        } else {
+          firstError ??= error;
+          firstStack ??= StackTrace.current;
+        }
+      } catch (error, stack) {
+        firstError ??= error;
+        firstStack ??= stack;
+      }
+    }
+
+    if (firstError != null) {
+      Error.throwWithStackTrace(firstError, firstStack ?? StackTrace.current);
+    }
+    return synced;
   }
 }
 
 final shopOrderRepositoryProvider = Provider<ShopOrderRepository>((ref) {
-  return ShopOrderRepository(ref.watch(appwriteTablesDbProvider));
+  final prefs = ref.watch(sharedPreferencesProvider);
+  final store = ShopOrderLocalStore(prefs: prefs);
+  return ShopOrderRepository(
+    ref.watch(appwriteTablesDbProvider),
+    localStore: store,
+    onLocalChange: () {
+      try {
+        ref.read(syncRevisionProvider.notifier).bump();
+      } catch (_) {}
+    },
+    onSyncRequested: () => requestSync(ref, const SyncRequest(orders: true)),
+  );
 });

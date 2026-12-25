@@ -654,6 +654,7 @@ class MarketListingCard extends ConsumerWidget {
     final repo = ref.watch(marketProvider);
     final isOwnPost = repo.owns(row);
     final dry = data['condition'] == 'dry';
+    final pending = data['_pending'] == true;
     final unit = data['price_unit'] == 'tin' ? Unit.tin : Unit.viss;
     final seller = data['seller_name'];
     final place = context.marketLocation(data);
@@ -722,21 +723,39 @@ class MarketListingCard extends ConsumerWidget {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    FarmPill(
-                      label: dry ? t('Dry', 'အခြောက်') : t('Wet', 'အစို'),
-                      icon: dry
-                          ? Icons.wb_sunny_outlined
-                          : Icons.water_drop_outlined,
-                      foreground: dry
-                          ? colors.accentHarvest
-                          : colors.accentInfo,
-                      background: dry
-                          ? colors.accentHarvestTint
-                          : colors.accentInfoTint,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 6,
-                      ),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        FarmPill(
+                          label: dry ? t('Dry', 'အခြောက်') : t('Wet', 'အစို'),
+                          icon: dry
+                              ? Icons.wb_sunny_outlined
+                              : Icons.water_drop_outlined,
+                          foreground: dry
+                              ? colors.accentHarvest
+                              : colors.accentInfo,
+                          background: dry
+                              ? colors.accentHarvestTint
+                              : colors.accentInfoTint,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 6,
+                          ),
+                        ),
+                        if (pending) ...[
+                          const SizedBox(height: 4),
+                          FarmPill(
+                            label: t('Pending sync', 'အော့ဖ်လိုင်း'),
+                            icon: Icons.cloud_upload_outlined,
+                            foreground: colors.accentInfo,
+                            background: colors.accentInfoTint,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 5,
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
                   ],
                 ),

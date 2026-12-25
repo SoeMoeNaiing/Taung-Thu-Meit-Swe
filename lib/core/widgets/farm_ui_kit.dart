@@ -1,6 +1,226 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../theme/app_theme.dart';
+
+/// Gives any tappable control a subtle press-down scale and light haptic so
+/// buttons feel responsive. Uses [Listener] so it never competes with the
+/// child's tap/InkWell gesture recognizers.
+class FarmPressable extends StatefulWidget {
+  const FarmPressable({
+    super.key,
+    required this.child,
+    this.enabled = true,
+    this.pressedScale = 0.97,
+    this.haptic = true,
+  });
+
+  final Widget child;
+  final bool enabled;
+  final double pressedScale;
+  final bool haptic;
+
+  @override
+  State<FarmPressable> createState() => _FarmPressableState();
+}
+
+class _FarmPressableState extends State<FarmPressable> {
+  bool _down = false;
+
+  void _setDown(bool value) {
+    if (!widget.enabled || _down == value) return;
+    setState(() => _down = value);
+  }
+
+  @override
+  void didUpdateWidget(covariant FarmPressable oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!widget.enabled && _down) _down = false;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Listener(
+      onPointerDown: (_) {
+        if (!widget.enabled) return;
+        _setDown(true);
+        if (widget.haptic) {
+          HapticFeedback.selectionClick();
+        }
+      },
+      onPointerUp: (_) => _setDown(false),
+      onPointerCancel: (_) => _setDown(false),
+      child: AnimatedScale(
+        scale: _down ? widget.pressedScale : 1,
+        duration: Duration(milliseconds: _down ? 80 : 150),
+        curve: _down ? Curves.easeOut : Curves.easeOutBack,
+        child: widget.child,
+      ),
+    );
+  }
+}
+
+/// Two-option language switch (My / Eng) with an animated sliding thumb.
+class FarmLanguageToggle extends StatefulWidget {
+  const FarmLanguageToggle({
+    super.key,
+    required this.localeCode,
+    required this.onChanged,
+    this.expand = false,
+    this.height = 44,
+  });
+
+  final String localeCode;
+  final ValueChanged<String> onChanged;
+  final bool expand;
+  final double height;
+
+  @override
+  State<FarmLanguageToggle> createState() => _FarmLanguageToggleState();
+}
+
+class _FarmLanguageToggleState extends State<FarmLanguageToggle> {
+  double? _tapX;
+
+  bool get _isMyanmar => widget.localeCode == 'my';
+
+  void _selectAt(double x, double width) {
+    final halfway = width / 2;
+    // A tap on the middle divider flips to the other language instead of
+    // feeling unresponsive.
+    final next = (x - halfway).abs() < 4
+        ? (_isMyanmar ? 'en' : 'my')
+        : (x < halfway ? 'my' : 'en');
+    if (next != widget.localeCode) {
+      HapticFeedback.selectionClick();
+      widget.onChanged(next);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    return Semantics(
+      button: true,
+      label: context.isMyanmarLabel ? 'မြန်မာ / English' : 'My / Eng',
+      child: FarmPressable(
+        pressedScale: 0.96,
+        haptic: false,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final width = widget.expand
+                ? constraints.maxWidth
+                : constraints.constrainWidth(104);
+            return GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTapDown: (details) => _tapX = details.localPosition.dx,
+              onTapUp: (details) {
+                final x = _tapX ?? details.localPosition.dx;
+                _tapX = null;
+                _selectAt(x, width);
+              },
+              onTapCancel: () => _tapX = null,
+              child: SizedBox(
+                width: width,
+                height: widget.height,
+                child: Container(
+                  padding: const EdgeInsets.all(3),
+                  decoration: BoxDecoration(
+                    color: colors.leafMist50,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: colors.borderSubtle),
+                  ),
+                  child: Stack(
+                    children: [
+                      AnimatedAlign(
+                        alignment: _isMyanmar
+                            ? Alignment.centerLeft
+                            : Alignment.centerRight,
+                        duration: const Duration(milliseconds: 240),
+                        curve: Curves.easeOutCubic,
+                        child: FractionallySizedBox(
+                          widthFactor: 0.5,
+                          heightFactor: 1,
+                          child: Container(
+                            decoration: BoxDecoration(
+                              color: colors.brandPrimary,
+                              borderRadius: BorderRadius.circular(11),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: colors.shadowSoft,
+                                  blurRadius: 6,
+                                  offset: const Offset(0, 2),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                      Row(
+                        children: [
+                          _LanguageSegment(
+                            label: 'My',
+                            selected: _isMyanmar,
+                            height: widget.height - 6,
+                          ),
+                          _LanguageSegment(
+                            label: 'Eng',
+                            selected: !_isMyanmar,
+                            height: widget.height - 6,
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+extension on BuildContext {
+  bool get isMyanmarLabel =>
+      Localizations.maybeLocaleOf(this)?.languageCode == 'my';
+}
+
+class _LanguageSegment extends StatelessWidget {
+  const _LanguageSegment({
+    required this.label,
+    required this.selected,
+    required this.height,
+  });
+
+  final String label;
+  final bool selected;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    return Expanded(
+      child: SizedBox(
+        height: height,
+        child: Center(
+          child: AnimatedDefaultTextStyle(
+            duration: const Duration(milliseconds: 180),
+            curve: Curves.easeOut,
+            style: TextStyle(
+              color: selected ? Colors.white : colors.brandPrimary,
+              fontSize: 12.5,
+              fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+              letterSpacing: selected ? 0.2 : 0,
+            ),
+            child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 /// Shared surface for the app: white card, soft leaf border, large radius.
 class FarmCard extends StatelessWidget {
@@ -40,10 +260,13 @@ class FarmCard extends StatelessWidget {
       shape: shape,
       child: onTap == null
           ? Padding(padding: padding, child: child)
-          : InkWell(
-              onTap: onTap,
-              borderRadius: BorderRadius.circular(radius),
-              child: Padding(padding: padding, child: child),
+          : FarmPressable(
+              pressedScale: 0.985,
+              child: InkWell(
+                onTap: onTap,
+                borderRadius: BorderRadius.circular(radius),
+                child: Padding(padding: padding, child: child),
+              ),
             ),
     );
   }
@@ -446,7 +669,7 @@ class FarmActionButton extends StatelessWidget {
     return SizedBox(
       height: minHeight,
       width: expand ? double.infinity : null,
-      child: button,
+      child: FarmPressable(enabled: onPressed != null, child: button),
     );
   }
 }

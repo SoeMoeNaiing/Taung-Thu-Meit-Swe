@@ -11,6 +11,7 @@ import '../services/disease/disease_data_service.dart';
 import '../services/location/location_provider.dart';
 import '../services/shops/farmer_phone.dart';
 import '../services/shops/shop_order_repository.dart';
+import '../services/sync/sync_hooks.dart';
 import '../theme/app_theme.dart';
 import 'appwrite_file_image.dart';
 import 'farm_ui_kit.dart';
@@ -68,6 +69,7 @@ class _ProductBuySheetState extends ConsumerState<_ProductBuySheet> {
   int _quantity = 1;
   bool _busy = false;
   bool _placed = false;
+  bool _queued = false;
   String? _error;
   String? _orderId;
   int _placedTotal = 0;
@@ -192,13 +194,21 @@ class _ProductBuySheetState extends ConsumerState<_ProductBuySheet> {
             farmerPhone: phone,
             quantity: _quantity,
           );
-      await ref
-          .read(sharedPreferencesProvider)
-          .setString(kFarmerPhonePrefsKey, phone);
+      final prefs = ref.read(sharedPreferencesProvider);
+      final previousPhone = (prefs.getString(kFarmerPhonePrefsKey) ?? '')
+          .trim();
+      await prefs.setString(kFarmerPhonePrefsKey, phone);
+      if (phone != previousPhone) {
+        markProfileChangedFromWidget(ref);
+      }
+      if (placed.queued) {
+        requestSyncFromWidget(ref, const SyncRequest(orders: true));
+      }
       if (!mounted) return;
       setState(() {
         _busy = false;
         _placed = true;
+        _queued = placed.queued;
         _orderId = placed.orderId;
         _placedQuantity = placed.quantity;
         _placedTotal = placed.totalMmk;
@@ -508,26 +518,40 @@ class _ProductBuySheetState extends ConsumerState<_ProductBuySheet> {
         const SizedBox(height: 12),
         Center(
           child: FarmIconBadge(
-            icon: Icons.check_rounded,
+            icon: _queued ? Icons.cloud_off_rounded : Icons.check_rounded,
             size: 68,
             iconSize: 38,
             radius: 20,
-            background: colors.brandTint,
-            foreground: colors.brandPrimary,
+            background: _queued
+                ? colors.accentHarvestTint
+                : colors.brandTint,
+            foreground: _queued
+                ? colors.accentHarvest
+                : colors.brandPrimary,
           ),
         ),
         const SizedBox(height: 14),
         Text(
-          context.tr('Order placed!', 'အော်ဒါ တင်ပြီးပါပြီ!'),
+          _queued
+              ? context.tr(
+                  'Order saved offline',
+                  'အော့ဖ်လိုင်းတွင် အော်ဒါ သိမ်းပြီးပါပြီ',
+                )
+              : context.tr('Order placed!', 'အော်ဒါ တင်ပြီးပါပြီ!'),
           textAlign: TextAlign.center,
           style: Theme.of(context).textTheme.titleLarge,
         ),
         const SizedBox(height: 6),
         Text(
-          context.tr(
-            'The shop will confirm your order. Stock has been updated.',
-            'ဆိုင်မှ အော်ဒါကို အတည်ပြုပါမည်။ လက်ကျန်ကို နုတ်ပြီးပါပြီ။',
-          ),
+          _queued
+              ? context.tr(
+                  'Your order will be sent to the shop automatically when you are back online.',
+                  'အင်တာနက် ပြန်ရသောအခါ အော်ဒါကို ဆိုင်သို့ အလိုအလျောက် ပို့ပေးပါမည်။',
+                )
+              : context.tr(
+                  'The shop will confirm your order. Stock has been updated.',
+                  'ဆိုင်မှ အော်ဒါကို အတည်ပြုပါမည်။ လက်ကျန်ကို နုတ်ပြီးပါပြီ။',
+                ),
           textAlign: TextAlign.center,
           style: Theme.of(context).textTheme.bodyMedium
               ?.copyWith(color: colors.textMuted),

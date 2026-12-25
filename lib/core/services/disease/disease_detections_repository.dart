@@ -3,7 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../config/appwrite_config.dart';
 import '../ai/disease_detector.dart';
-import '../sync/sync_provider.dart';
+import '../auth/auth_providers.dart';
+import '../sync/sync_hooks.dart';
 
 class DiseaseDetectionsRepository {
   DiseaseDetectionsRepository(this._tablesDb);
@@ -15,14 +16,25 @@ class DiseaseDetectionsRepository {
     required DiseaseDetection detection,
     required String userId,
     required String imageName,
+    String? localKey,
   }) async {
-    final row = await _tablesDb.createRow(
-      databaseId: AppwriteConfig.databaseId,
-      tableId: _table,
-      rowId: ID.unique(),
-      data: detection.toAppwriteRow(userId: userId, imageName: imageName),
-    );
-    return row.$id;
+    final key = localKey?.trim() ?? '';
+    final rowId = key.isEmpty
+        ? ID.unique()
+        : deterministicRowId('disease_detection', '$userId:$key');
+    try {
+      final row = await _tablesDb.createRow(
+        databaseId: AppwriteConfig.databaseId,
+        tableId: _table,
+        rowId: rowId,
+        data: detection.toAppwriteRow(userId: userId, imageName: imageName),
+      );
+      return row.$id;
+    } on AppwriteException catch (error) {
+      // A retried upload with the same deterministic row id is already saved.
+      if (error.code == 409) return rowId;
+      rethrow;
+    }
   }
 
   Future<List<DiseaseDetection>> listForUser(String userId) async {

@@ -14,10 +14,10 @@ import '../../core/services/auth/session_provider.dart';
 import '../../core/services/disease/ai_logs_repository.dart';
 import '../../core/services/disease/scan_history.dart';
 import '../../core/services/disease/disease_data_service.dart';
-import '../../core/services/disease/disease_detections_repository.dart';
 import '../../core/services/location/device_location_service.dart';
 import '../../core/services/location/location_resolver.dart';
 import '../../core/services/location/location_provider.dart';
+import '../../core/services/sync/sync_hooks.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/appwrite_file_image.dart';
 import '../../core/widgets/farm_ui_kit.dart';
@@ -81,7 +81,6 @@ class _DiseaseScreenState extends ConsumerState<DiseaseScreen> {
     final history = ref.read(scanHistoryProvider);
     final refresh = ref.read(_refreshScansProvider);
     final logs = ref.read(aiLogsRepositoryProvider);
-    final cloud = ref.read(diseaseDetectionsRepositoryProvider);
     final imageName = p.basename(image.path);
     final my = context.isMyanmar;
     setState(() {
@@ -132,18 +131,12 @@ class _DiseaseScreenState extends ConsumerState<DiseaseScreen> {
       try {
         await history.save(userId, result, File(image.path));
         refresh(local: true);
+        requestSyncFromWidget(ref, const SyncRequest(scans: true));
       } catch (_) {
         message = my
             ? 'ဓာတ်ပုံနှင့် ရလဒ်ကို ဖုန်းတွင် မသိမ်းနိုင်ပါ။'
             : 'Could not save this photo and result on your phone.';
       }
-      unawaited(
-        cloud
-            .create(detection: result, userId: userId, imageName: imageName)
-            .then<void>((_) {
-              refresh(local: false);
-            }, onError: (Object _) {}),
-      );
     }
     if (!mounted) return;
     setState(() {

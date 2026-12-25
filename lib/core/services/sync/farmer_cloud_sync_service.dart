@@ -13,12 +13,11 @@ typedef FarmerLocalProfileReader = Future<FarmerProfileData> Function(
 typedef FarmerRestoredProfileApplier = Future<void> Function(
   FarmerProfileData profile,
 );
+typedef FarmerOutboxSyncer = Future<void> Function(String userId);
 
 /// Full cross-device sync for a farmer:
-///   profile row (code/location/phone/locale) + observations (push & pull).
-///
-/// Scans, orders and market listings are already stored in Appwrite keyed by
-/// the farmer user id, so switching to the restored user id surfaces them.
+///   profile row (code/location/phone/locale) + observations (push & pull) +
+///   local scan / market / order outboxes.
 class FarmerCloudSyncService {
   FarmerCloudSyncService({
     required this.tablesDb,
@@ -27,6 +26,9 @@ class FarmerCloudSyncService {
     required this.observationSyncService,
     required this.readLocalProfile,
     required this.applyRestoredProfile,
+    this.syncScans,
+    this.syncMarket,
+    this.syncOrders,
     this.databaseId = AppwriteConfig.databaseId,
     this.profilesTableId = 'farmer_profiles',
     this.observationsTableId = AppwriteConfig.observationsTableId,
@@ -39,6 +41,9 @@ class FarmerCloudSyncService {
   final ObservationSyncService observationSyncService;
   final FarmerLocalProfileReader readLocalProfile;
   final FarmerRestoredProfileApplier applyRestoredProfile;
+  final FarmerOutboxSyncer? syncScans;
+  final FarmerOutboxSyncer? syncMarket;
+  final FarmerOutboxSyncer? syncOrders;
   final String databaseId;
   final String profilesTableId;
   final String observationsTableId;
@@ -60,6 +65,24 @@ class FarmerCloudSyncService {
     );
     final pushed = await runner.syncPendingForUser(userId);
     await pullObservations(userId);
+    Object? firstError;
+    StackTrace? firstStack;
+    Future<void> run(FarmerOutboxSyncer? syncer) async {
+      if (syncer == null) return;
+      try {
+        await syncer(userId);
+      } catch (error, stack) {
+        firstError ??= error;
+        firstStack ??= stack;
+      }
+    }
+
+    await run(syncScans);
+    await run(syncMarket);
+    await run(syncOrders);
+    if (firstError != null) {
+      Error.throwWithStackTrace(firstError!, firstStack!);
+    }
     return pushed;
   }
 

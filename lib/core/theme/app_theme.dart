@@ -216,6 +216,44 @@ class AppTheme {
       ),
     );
 
+    WidgetStateProperty<Color?> pressOverlay(
+      Color color, {
+      double pressed = 0.14,
+    }) {
+      return WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.pressed)) {
+          return color.withValues(alpha: pressed);
+        }
+        if (states.contains(WidgetState.hovered) ||
+            states.contains(WidgetState.focused)) {
+          return color.withValues(alpha: 0.07);
+        }
+        return null;
+      });
+    }
+
+    const pressAnimation = Duration(milliseconds: 150);
+
+    final filledStyle =
+        FilledButton.styleFrom(
+          backgroundColor: colors.brandPrimary,
+          foregroundColor: Colors.white,
+          minimumSize: const Size(0, 54),
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+        ).merge(
+          ButtonStyle(
+            animationDuration: pressAnimation,
+            overlayColor: pressOverlay(Colors.white, pressed: 0.2),
+            elevation: WidgetStateProperty.resolveWith(
+              (states) => states.contains(WidgetState.pressed) ? 1 : 0,
+            ),
+            shadowColor: WidgetStatePropertyAll(colors.shadowSoft),
+          ),
+        );
+
     return ThemeData(
       useMaterial3: true,
       colorScheme: baseScheme,
@@ -224,6 +262,9 @@ class AppTheme {
       fontFamilyFallback: fontFallback,
       textTheme: textTheme,
       extensions: const [colors],
+      splashFactory: InkRipple.splashFactory,
+      splashColor: colors.brandPrimary.withValues(alpha: 0.10),
+      highlightColor: colors.brandPrimary.withValues(alpha: 0.06),
       appBarTheme: AppBarTheme(
         backgroundColor: colors.bgSurface,
         foregroundColor: colors.textMain,
@@ -251,37 +292,51 @@ class AppTheme {
           side: BorderSide(color: colors.borderSubtle, width: 1),
         ),
       ),
-      filledButtonTheme: FilledButtonThemeData(
-        style: FilledButton.styleFrom(
-          backgroundColor: colors.brandPrimary,
-          foregroundColor: Colors.white,
-          minimumSize: const Size(0, 54),
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-          ),
-        ),
-      ),
+      filledButtonTheme: FilledButtonThemeData(style: filledStyle),
       outlinedButtonTheme: OutlinedButtonThemeData(
-        style: OutlinedButton.styleFrom(
-          foregroundColor: colors.brandPrimary,
-          minimumSize: const Size(0, 52),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          side: BorderSide(color: colors.borderSubtle, width: 1.2),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-          ),
-        ),
+        style:
+            OutlinedButton.styleFrom(
+              foregroundColor: colors.brandPrimary,
+              minimumSize: const Size(0, 52),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              side: BorderSide(color: colors.borderSubtle, width: 1.2),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+            ).merge(
+              ButtonStyle(
+                animationDuration: pressAnimation,
+                overlayColor: pressOverlay(colors.brandPrimary),
+              ),
+            ),
       ),
       textButtonTheme: TextButtonThemeData(
-        style: TextButton.styleFrom(
-          foregroundColor: colors.brandPrimary,
-          minimumSize: const Size(0, 44),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
-        ),
+        style:
+            TextButton.styleFrom(
+              foregroundColor: colors.brandPrimary,
+              minimumSize: const Size(0, 44),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ).merge(
+              ButtonStyle(
+                animationDuration: pressAnimation,
+                overlayColor: pressOverlay(colors.brandPrimary, pressed: 0.12),
+              ),
+            ),
+      ),
+      iconButtonTheme: IconButtonThemeData(
+        style:
+            IconButton.styleFrom(
+              foregroundColor: colors.brandPrimary,
+              minimumSize: const Size(44, 44),
+            ).merge(
+              ButtonStyle(
+                animationDuration: pressAnimation,
+                overlayColor: pressOverlay(colors.brandPrimary, pressed: 0.12),
+              ),
+            ),
       ),
       segmentedButtonTheme: SegmentedButtonThemeData(
         style: ButtonStyle(
@@ -289,6 +344,8 @@ class AppTheme {
           shape: WidgetStatePropertyAll(
             RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
           ),
+          animationDuration: pressAnimation,
+          overlayColor: pressOverlay(colors.brandPrimary, pressed: 0.10),
         ),
       ),
       chipTheme: ChipThemeData(
@@ -313,6 +370,8 @@ class AppTheme {
         ),
         padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
         checkmarkColor: colors.brandPrimary,
+        pressElevation: 1,
+        elevation: 0,
       ),
       dividerTheme: DividerThemeData(
         color: colors.borderSubtle,

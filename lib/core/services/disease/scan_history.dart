@@ -11,10 +11,46 @@ import '../ai/disease_detector.dart';
 import '../auth/session_provider.dart';
 import 'disease_detections_repository.dart';
 
+class ScanSyncMetadata {
+  const ScanSyncMetadata({
+    required this.localKey,
+    this.remoteId,
+    this.synced = false,
+    this.imageName = '',
+  });
+
+  final String localKey;
+  final String? remoteId;
+  final bool synced;
+  final String imageName;
+
+  bool get isPending => !synced;
+
+  factory ScanSyncMetadata.fromJson(Map<String, dynamic> json) {
+    final rawRemote = (json['remoteId'] as String?)?.trim();
+    return ScanSyncMetadata(
+      localKey: (json['localKey'] as String?) ?? '',
+      remoteId: rawRemote == null || rawRemote.isEmpty ? null : rawRemote,
+      synced: json['synced'] == true,
+      imageName: (json['imageName'] as String?) ?? '',
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'localKey': localKey,
+    if (remoteId != null && remoteId!.isNotEmpty) 'remoteId': remoteId,
+    'synced': synced,
+    'imageName': imageName,
+  };
+}
+
 class ScanRecord {
-  const ScanRecord(this.result, [this.photo]);
+  const ScanRecord(this.result, [this.photo, this.metadata]);
   final DiseaseDetection result;
   final File? photo;
+  final ScanSyncMetadata? metadata;
+
+  bool get isPending => metadata?.isPending ?? false;
 }
 
 class ScanHistory {
@@ -32,20 +68,32 @@ class ScanHistory {
     );
   }
 
-  Future<void> save(String userId, DiseaseDetection result, File source) async {
+  Future<ScanSyncMetadata> save(
+    String userId,
+    DiseaseDetection result,
+    File source,
+  ) async {
     final dir = await _folder(userId);
     await dir.create(recursive: true);
     final id = result.createdAt.microsecondsSinceEpoch;
-    final stem = p.join(dir.path, '$id');
+    final localKey = '$id';
+    final stem = p.join(dir.path, localKey);
+    final imageName = p.basename(source.path);
     // Picker files can be evicted. Commit the metadata only after copying the photo.
     await source.copy('$stem.photo');
+    final metadata = ScanSyncMetadata(
+      localKey: localKey,
+      imageName: imageName,
+    );
     final data =
-        result.toAppwriteRow(userId: userId, imageName: p.basename(source.path))
+        result.toAppwriteRow(userId: userId, imageName: imageName)
           ..remove('rawResponse')
-          ..['symptoms'] = result.symptoms;
+          ..['symptoms'] = result.symptoms
+          ..['_sync'] = metadata.toJson();
     final temp = await File('$stem.tmp')
         .writeAsString(jsonEncode(data), flush: true);
     await temp.rename('$stem.json');
+    return metadata;
   }
 
   Future<List<ScanRecord>> read(String userId) async {
@@ -60,7 +108,13 @@ class ScanHistory {
         if (data['userId'] != userId) continue;
         final result = DiseaseDetection.fromAppwrite(data, '');
         final photo = File(p.setExtension(item.path, '.photo'));
-        scans.add(ScanRecord(result, await photo.exists() ? photo : null));
+        final rawSync = data['_sync'];
+        final metadata = rawSync is Map
+            ? ScanSyncMetadata.fromJson(Map<String, dynamic>.from(rawSync))
+            : null;
+        scans.add(
+          ScanRecord(result, await photo.exists() ? photo : null, metadata),
+        );
       } on FormatException {
         continue;
       } on FileSystemException {
@@ -70,6 +124,48 @@ class ScanHistory {
       }
     }
     return scans;
+  }
+
+  Future<List<ScanRecord>> pendingForUser(String userId) async {
+    final records = await read(userId);
+    return records.where((record) => record.isPending).toList(growable: false);
+  }
+
+  Future<int> pendingCount(String userId) async {
+    return (await pendingForUser(userId)).length;
+  }
+
+  Future<void> markSynced(
+    String userId,
+    String localKey, {
+    String? remoteId,
+  }) async {
+    final dir = await _folder(userId);
+    final file = File(p.join(dir.path, '$localKey.json'));
+    if (!await file.exists()) return;
+    try {
+      final data =
+          jsonDecode(await file.readAsString()) as Map<String, dynamic>;
+      final rawSync = data['_sync'];
+      final current = rawSync is Map
+          ? ScanSyncMetadata.fromJson(Map<String, dynamic>.from(rawSync))
+          : ScanSyncMetadata(localKey: localKey);
+      final updated = ScanSyncMetadata(
+        localKey: localKey,
+        remoteId: remoteId ?? current.remoteId,
+        synced: true,
+        imageName: current.imageName,
+      );
+      data['_sync'] = updated.toJson();
+      final temp = await File(
+        p.join(dir.path, '$localKey.tmp'),
+      ).writeAsString(jsonEncode(data), flush: true);
+      await temp.rename(file.path);
+    } on FormatException {
+      return;
+    } on FileSystemException {
+      return;
+    }
   }
 }
 

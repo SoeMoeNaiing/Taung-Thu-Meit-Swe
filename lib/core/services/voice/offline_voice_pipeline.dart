@@ -125,10 +125,10 @@ class OfflineVoicePipeline {
   /// Check if all models are downloaded.
   Future<bool> areModelsAvailable() async {
     final manager = OfflineModelManager.instance;
-    final asr = await manager.isModelAvailable('nara-sar');
-    final llm = await manager.isModelAvailable(OfflineLlmService.modelKey);
-    final tts = await manager.isModelAvailable('nara-mini-v1');
-    return asr && llm && tts;
+    for (final key in kRequiredVoiceModelKeys) {
+      if (!await manager.isModelAvailable(key)) return false;
+    }
+    return true;
   }
 
   /// Get download status for all models.
@@ -141,33 +141,35 @@ class OfflineVoicePipeline {
     return status;
   }
 
-  /// Download all required models.
-  /// [onProgress] receives (modelKey, progress) where progress is 0.0-1.0
+  /// Detailed per-model byte progress for the required voice bundles.
+  Future<List<ModelDownloadStatus>> getDownloadStatus() {
+    return OfflineModelManager.instance.downloadStatus();
+  }
+
+  /// Ask active downloads to stop after flushing their `.part` files.
+  void pauseDownloads() {
+    OfflineModelManager.instance.pauseDownloads();
+  }
+
+  /// Download all required models. Progress is reported as
+  /// (modelKey, downloadedBytes, totalBytes) for each bundle. Throws
+  /// [ModelDownloadPaused] when the user pauses; partial `.part` files are
+  /// preserved for a later resume.
   Future<void> downloadAllModels(Function(String, int, int)? onProgress) async {
     final manager = OfflineModelManager.instance;
     final models = await manager.models;
 
-    for (final entry in models.entries.where(
-      (entry) =>
-          entry.key == 'nara-sar' ||
-          entry.key == OfflineLlmService.modelKey ||
-          entry.key == 'nara-mini-v1',
-    )) {
-      final key = entry.key;
-      final info = entry.value;
+    for (final key in kRequiredVoiceModelKeys) {
+      final info = models[key];
+      if (info == null) continue;
       final totalSize = info.files.fold<int>(
         0,
         (sum, f) => sum + (f.sizeBytes ?? 0),
       );
-      int totalReceived = 0;
-
       await manager.getModelPathWithProgress(key, (received, total) {
-        totalReceived = received;
         final expected = totalSize > 0 ? totalSize : total;
-        onProgress?.call(key, totalReceived, expected);
+        onProgress?.call(key, received, expected);
       });
-
-      // Report completion for this model
       onProgress?.call(key, totalSize, totalSize);
     }
   }

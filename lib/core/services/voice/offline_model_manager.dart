@@ -1,15 +1,62 @@
-/// Downloads complete model bundles into separate repository directories.
+/// Downloads complete model bundles into separate repository directories,
+/// with resumable HTTP range downloads, pause/resume and fast verification.
 library;
 
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
+
+/// The offline voice assistant needs these three bundles to run fully offline.
+const List<String> kRequiredVoiceModelKeys = [
+  'nara-sar',
+  'nara-mini-v1',
+  'gemma-3-4b-it-q4',
+];
+
+/// Thrown when the user pauses an in-progress download. The `.part` file is
+/// kept so the next download continues from the same byte offset.
+class ModelDownloadPaused implements Exception {
+  const ModelDownloadPaused(this.modelKey);
+
+  final String modelKey;
+
+  @override
+  String toString() => 'Download paused: $modelKey';
+}
+
+/// Snapshot of one model's on-device download progress.
+class ModelDownloadStatus {
+  const ModelDownloadStatus({
+    required this.key,
+    required this.downloadedBytes,
+    required this.totalBytes,
+    required this.ready,
+    required this.partialBytes,
+  });
+
+  final String key;
+  final int downloadedBytes;
+  final int totalBytes;
+  final bool ready;
+  final int partialBytes;
+
+  double get fraction {
+    if (totalBytes <= 0) return ready ? 1 : 0;
+    return (downloadedBytes / totalBytes).clamp(0.0, 1.0);
+  }
+}
+
+class _DownloadHandle {
+  bool pauseRequested = false;
+  Future<void> Function()? onPause;
+}
 
 class OfflineModelManager {
   OfflineModelManager._();
@@ -26,6 +73,7 @@ class OfflineModelManager {
   http.Client? _client;
   Map<String, ModelInfo>? _models;
   final Map<String, Future<String>> _pending = {};
+  final Map<String, _DownloadHandle> _active = {};
 
   Future<Map<String, ModelInfo>> get models async {
     if (_models != null) return _models!;
@@ -59,38 +107,82 @@ class OfflineModelManager {
 
   Future<String> getModelPath(String key) => _pending.putIfAbsent(
     key,
-    () => _getModelPath(key).whenComplete(() {
+    () => _runDownload(key, null).whenComplete(() {
       _pending.remove(key);
     }),
   );
 
-  /// Download model with progress updates (bytes received / total bytes).
+  /// Download a model with progress updates for the whole model bundle
+  /// (bytes received / total bytes across all its files).
   Future<String> getModelPathWithProgress(
     String key,
     void Function(int received, int total)? onProgress,
   ) => _pending.putIfAbsent(
     key,
-    () => _getModelPathWithProgress(key, onProgress).whenComplete(() {
+    () => _runDownload(key, onProgress).whenComplete(() {
       _pending.remove(key);
     }),
   );
 
-  Future<String> _getModelPath(String key) async {
-    return _getModelPathWithProgress(key, null);
+  Future<String> _runDownload(
+    String key,
+    void Function(int received, int total)? onProgress,
+  ) {
+    final handle = _DownloadHandle();
+    _active[key] = handle;
+    return _getModelPathWithProgress(key, onProgress, handle).whenComplete(() {
+      if (identical(_active[key], handle)) _active.remove(key);
+    });
   }
+
+  /// Requests all active downloads (or one specific model) to pause. The
+  /// partial `.part` file is kept; the in-flight future throws
+  /// [ModelDownloadPaused].
+  void pauseDownloads([String? key]) {
+    for (final entry in _active.entries) {
+      if (key != null && entry.key != key) continue;
+      final handle = entry.value;
+      if (handle.pauseRequested) continue;
+      handle.pauseRequested = true;
+      final callback = handle.onPause;
+      if (callback != null) unawaited(callback());
+    }
+  }
+
+  bool isDownloading(String key) => _pending.containsKey(key);
 
   Future<String> _getModelPathWithProgress(
     String key,
     void Function(int received, int total)? onProgress,
+    _DownloadHandle handle,
   ) async {
     final info = (await models)[key];
     if (info == null) throw ArgumentError('Unknown model: $key');
     final directory = Directory(p.join((await _directory).path, key));
+    final totalModel = info.files.fold<int>(
+      0,
+      (sum, file) => sum + (file.sizeBytes ?? 0),
+    );
+    var completedBytes = 0;
     for (final artifact in info.files) {
+      if (handle.pauseRequested) throw ModelDownloadPaused(key);
       final file = File(p.join(directory.path, artifact.path));
-      if (!await _valid(file, artifact)) {
-        await _download(info, artifact, file, onProgress);
+      if (await _valid(file, artifact, cacheMarker: true)) {
+        completedBytes += artifact.sizeBytes ?? await file.length();
+        onProgress?.call(completedBytes, totalModel);
+        continue;
       }
+      await _download(
+        info,
+        artifact,
+        file,
+        handle,
+        onProgress: onProgress,
+        baseBytes: completedBytes,
+        totalModelBytes: totalModel,
+      );
+      completedBytes += artifact.sizeBytes ?? await file.length();
+      onProgress?.call(completedBytes, totalModel);
     }
     return p.join(directory.path, info.files.first.path);
   }
@@ -100,90 +192,326 @@ class OfflineModelManager {
     return p.join((await _directory).path, key);
   }
 
-  Future<bool> _valid(File file, ModelArtifact artifact) async {
-    if (!await file.exists()) return false;
+  Future<bool> _valid(
+    File file,
+    ModelArtifact artifact, {
+    bool cacheMarker = false,
+  }) async {
+    if (!await file.exists()) {
+      await _clearMarker(file);
+      return false;
+    }
     final length = await file.length();
     // Empty __init__.py is legitimate. Never accept empty model weights.
+    if (artifact.sizeBytes != null && length != artifact.sizeBytes) {
+      await _clearMarker(file);
+      return false;
+    }
+    if (length == 0 && artifact.sizeBytes != 0) {
+      await _clearMarker(file);
+      return false;
+    }
+    final expectedHash = artifact.sha256Hex;
+    if (expectedHash == null) return true;
+
+    final marker = File('${file.path}.verified');
+    if (await marker.exists()) {
+      try {
+        final parts = (await marker.readAsString()).split(':');
+        final mtime = (await file.lastModified()).millisecondsSinceEpoch;
+        if (parts.length == 3 &&
+            parts[0] == '$length' &&
+            parts[1] == '$mtime' &&
+            parts[2] == expectedHash) {
+          return true;
+        }
+      } catch (_) {
+        // Ignore unreadable/stale markers and verify the real hash below.
+      }
+    }
+
+    final digest = await sha256.bind(file.openRead()).first;
+    if (digest.toString() != expectedHash) {
+      await _clearMarker(file);
+      return false;
+    }
+    if (cacheMarker) await _writeMarker(file, artifact);
+    return true;
+  }
+
+  /// Quick check used for download progress display. A previously verified
+  /// file is trusted via its marker; unverified files still require an exact
+  /// size match. Full integrity is confirmed before models are initialized.
+  Future<bool> _present(File file, ModelArtifact artifact) async {
+    if (!await file.exists()) return false;
+    final length = await file.length();
     if (artifact.sizeBytes != null && length != artifact.sizeBytes) {
       return false;
     }
     if (length == 0 && artifact.sizeBytes != 0) return false;
-    if (artifact.sha256Hex != null) {
-      final digest = await sha256.bind(file.openRead()).first;
-      if (digest.toString() != artifact.sha256Hex) return false;
+    final expectedHash = artifact.sha256Hex;
+    if (expectedHash == null) return true;
+    final marker = File('${file.path}.verified');
+    if (!await marker.exists()) return true;
+    try {
+      final parts = (await marker.readAsString()).split(':');
+      final mtime = (await file.lastModified()).millisecondsSinceEpoch;
+      return parts.length == 3 &&
+          parts[0] == '$length' &&
+          parts[1] == '$mtime' &&
+          parts[2] == expectedHash;
+    } catch (_) {
+      return true;
     }
-    return true;
+  }
+
+  Future<void> _writeMarker(File file, ModelArtifact artifact) async {
+    final hash = artifact.sha256Hex;
+    if (hash == null) return;
+    try {
+      final length = await file.length();
+      final mtime = (await file.lastModified()).millisecondsSinceEpoch;
+      await File('${file.path}.verified')
+          .writeAsString('$length:$mtime:$hash', flush: true);
+    } catch (_) {
+      // A marker is only a cache; failure just means the next verify re-hashes.
+    }
+  }
+
+  Future<void> _clearMarker(File file) async {
+    try {
+      final marker = File('${file.path}.verified');
+      if (await marker.exists()) await marker.delete();
+    } catch (_) {}
   }
 
   Future<void> _download(
     ModelInfo info,
     ModelArtifact artifact,
     File file,
-    void Function(int received, int total)? onProgress,
-  ) async {
+    _DownloadHandle handle, {
+    required void Function(int received, int total)? onProgress,
+    required int baseBytes,
+    required int totalModelBytes,
+  }) async {
     await file.parent.create(recursive: true);
     final partial = File('${file.path}.part');
-    final client = _client ?? http.Client();
-    final totalBytes = artifact.sizeBytes ?? 0;
-    try {
-      try {
-        final url = Uri.https(
-          'huggingface.co',
-          '/${info.huggingFaceRepo}/resolve/${info.revision}/${artifact.path}',
+    var existing = await partial.exists() ? await partial.length() : 0;
+
+    if (artifact.sizeBytes != null &&
+        existing > 0 &&
+        existing > artifact.sizeBytes!) {
+      await partial.delete();
+      existing = 0;
+    }
+    if (existing > 0 &&
+        artifact.sizeBytes != null &&
+        existing == artifact.sizeBytes) {
+      if (await _valid(partial, artifact)) {
+        await _commitPartial(partial, file, artifact);
+        onProgress?.call(
+          baseBytes + (artifact.sizeBytes ?? existing),
+          totalModelBytes,
         );
-        final response = await client
-            .send(http.Request('GET', url)..followRedirects = true)
-            .timeout(const Duration(seconds: 120));
-        if (response.statusCode != 200) {
-          await response.stream.drain<void>();
-          throw HttpException(
-            'Failed to download ${info.name}/${artifact.path}: '
-            'HTTP ${response.statusCode}',
-            uri: url,
-          );
-        }
-        final contentLength = response.contentLength ?? totalBytes;
-        int received = 0;
-        if (await partial.exists()) await partial.delete();
-        received = 0;
-        await response.stream
-            .transform(
-              _progressTransformer(contentLength, (r) {
-                received = r;
-                onProgress?.call(received, contentLength);
-              }),
-            )
-            .timeout(const Duration(minutes: 30))
-            .pipe(partial.openWrite());
-        if (!await _valid(partial, artifact)) {
-          throw StateError(
-            'Incomplete or corrupt download: ${info.name}/${artifact.path}. Retry setup.',
-          );
-        }
-        await partial.rename(file.path);
         return;
-      } catch (_) {
-        // Preserve an incomplete .part file for diagnosis. The next explicit
-        // retry starts cleanly; never silently restart a multi-GB download.
+      }
+      await partial.delete();
+      existing = 0;
+    }
+
+    final url = Uri.https(
+      'huggingface.co',
+      '/${info.huggingFaceRepo}/resolve/${info.revision}/${artifact.path}',
+    );
+
+    while (true) {
+      if (handle.pauseRequested) throw ModelDownloadPaused(info.name);
+      final client = _client ?? http.Client();
+      final ownsClient = _client == null;
+      final request = http.Request('GET', url)..followRedirects = true;
+      if (existing > 0) {
+        request.headers['Range'] = 'bytes=$existing-';
+      }
+      http.StreamedResponse response;
+      try {
+        handle.onPause = () async {
+          if (ownsClient) client.close();
+        };
+        response = await client
+            .send(request)
+            .timeout(const Duration(seconds: 120));
+      } catch (error) {
+        handle.onPause = null;
+        if (ownsClient) client.close();
+        if (handle.pauseRequested) throw ModelDownloadPaused(info.name);
         rethrow;
       }
-    } finally {
-      if (_client == null) client.close();
+
+      if (handle.pauseRequested) {
+        handle.onPause = null;
+        unawaited(response.stream.drain<void>().catchError((_) {}));
+        if (ownsClient) client.close();
+        throw ModelDownloadPaused(info.name);
+      }
+
+      if (response.statusCode == 416 && existing > 0) {
+        await response.stream.drain<void>().catchError((_) {});
+        handle.onPause = null;
+        if (ownsClient) client.close();
+        if (await _valid(partial, artifact)) {
+          await _commitPartial(partial, file, artifact);
+          onProgress?.call(
+            baseBytes + (artifact.sizeBytes ?? existing),
+            totalModelBytes,
+          );
+          return;
+        }
+        await partial.delete();
+        existing = 0;
+        continue;
+      }
+
+      if (response.statusCode == 206 && existing > 0) {
+        // Resume from the byte offset already on disk.
+      } else if (response.statusCode == 200) {
+        if (existing > 0) {
+          await partial.delete();
+          existing = 0;
+        }
+      } else {
+        final code = response.statusCode;
+        await response.stream.drain<void>().catchError((_) {});
+        handle.onPause = null;
+        if (ownsClient) client.close();
+        if (handle.pauseRequested) throw ModelDownloadPaused(info.name);
+        if (code == 404 ||
+            (code >= 400 && code < 500 && code != 408 && code != 429)) {
+          if (await partial.exists()) await partial.delete();
+        }
+        throw HttpException(
+          'Failed to download ${info.name}/${artifact.path}: HTTP $code',
+          uri: url,
+        );
+      }
+
+      final sink = partial.openWrite(
+        mode: existing > 0 ? FileMode.append : FileMode.write,
+      );
+      final done = Completer<void>();
+      var received = existing;
+      var stopped = false;
+      var sinkClosed = false;
+      late StreamSubscription<List<int>> subscription;
+
+      Future<void> closeSink() async {
+        if (sinkClosed) return;
+        sinkClosed = true;
+        try {
+          await sink.flush();
+        } catch (_) {}
+        try {
+          await sink.close();
+        } catch (_) {}
+      }
+
+      handle.onPause = () async {
+        if (stopped) return;
+        stopped = true;
+        await subscription.cancel();
+        await closeSink();
+        if (!done.isCompleted) {
+          done.completeError(ModelDownloadPaused(info.name));
+        }
+      };
+
+      final expectedTotal = existing + (response.contentLength ?? 0);
+      final progressTotal = totalModelBytes > 0
+          ? totalModelBytes
+          : (artifact.sizeBytes ?? expectedTotal);
+
+      subscription = response.stream.listen(
+        (chunk) {
+          if (stopped) return;
+          sink.add(chunk);
+          received += chunk.length;
+          onProgress?.call(baseBytes + received, progressTotal);
+        },
+        onDone: () async {
+          if (stopped) return;
+          await closeSink();
+          if (!done.isCompleted) done.complete();
+        },
+        onError: (Object error, StackTrace stack) async {
+          if (stopped) return;
+          stopped = true;
+          await closeSink();
+          if (!done.isCompleted) done.completeError(error, stack);
+        },
+        cancelOnError: true,
+      );
+
+      try {
+        await done.future;
+      } catch (error) {
+        handle.onPause = null;
+        if (ownsClient) client.close();
+        if (error is ModelDownloadPaused || handle.pauseRequested) {
+          // Keep `.part` so the next resume continues from this byte offset.
+          if (await partial.exists()) {
+            final partialLength = await partial.length();
+            if (partialLength > 0) {
+              onProgress?.call(
+                baseBytes +
+                    math.min(
+                      partialLength,
+                      artifact.sizeBytes ?? partialLength,
+                    ),
+                progressTotal,
+              );
+            }
+          }
+          throw ModelDownloadPaused(info.name);
+        }
+        // Network interruptions keep the partial file for resume.
+        rethrow;
+      }
+      handle.onPause = null;
+      if (ownsClient) client.close();
+
+      if (artifact.sizeBytes != null && received < artifact.sizeBytes!) {
+        await partial.delete();
+        throw StateError(
+          'Incomplete or corrupt download: ${info.name}/${artifact.path}. Retry setup.',
+        );
+      }
+      final length = await partial.length();
+      if (artifact.sizeBytes != null && length < artifact.sizeBytes!) {
+        await partial.delete();
+        throw StateError(
+          'Incomplete or corrupt download: ${info.name}/${artifact.path}. Retry setup.',
+        );
+      }
+      if (!await _valid(partial, artifact)) {
+        await partial.delete();
+        throw StateError(
+          'Incomplete or corrupt download: ${info.name}/${artifact.path}. Retry setup.',
+        );
+      }
+      await _commitPartial(partial, file, artifact);
+      onProgress?.call(baseBytes + length, progressTotal);
+      return;
     }
   }
 
-  static StreamTransformer<List<int>, List<int>> _progressTransformer(
-    int total,
-    void Function(int) onUpdate,
-  ) {
-    var received = 0;
-    return StreamTransformer.fromHandlers(
-      handleData: (data, sink) {
-        received += data.length;
-        onUpdate(received);
-        sink.add(data);
-      },
-    );
+  Future<void> _commitPartial(
+    File partial,
+    File file,
+    ModelArtifact artifact,
+  ) async {
+    await _clearMarker(file);
+    if (await file.exists()) await file.delete();
+    await partial.rename(file.path);
+    await _writeMarker(file, artifact);
   }
 
   Future<bool> isModelAvailable(String key) async {
@@ -191,11 +519,62 @@ class OfflineModelManager {
     if (info == null) return false;
     final directory = p.join((await _directory).path, key);
     for (final artifact in info.files) {
-      if (!await _valid(File(p.join(directory, artifact.path)), artifact)) {
+      if (!await _valid(
+        File(p.join(directory, artifact.path)),
+        artifact,
+        cacheMarker: true,
+      )) {
         return false;
       }
     }
     return true;
+  }
+
+  /// Detailed per-model byte progress, including resumable `.part` files.
+  Future<List<ModelDownloadStatus>> downloadStatus({
+    List<String> keys = kRequiredVoiceModelKeys,
+  }) async {
+    final infoMap = await models;
+    final directory = await _directory;
+    final result = <ModelDownloadStatus>[];
+    for (final key in keys) {
+      final info = infoMap[key];
+      if (info == null) continue;
+      var total = 0;
+      var downloaded = 0;
+      var partialBytes = 0;
+      var ready = true;
+      for (final artifact in info.files) {
+        final expected = artifact.sizeBytes ?? 0;
+        total += expected;
+        final file = File(p.join(directory.path, key, artifact.path));
+        if (await _present(file, artifact)) {
+          final length = await file.length();
+          downloaded += expected > 0 ? expected : length;
+          continue;
+        }
+        ready = false;
+        final part = File('${file.path}.part');
+        if (await part.exists()) {
+          final partLength = await part.length();
+          final counted = expected > 0
+              ? math.min(partLength, expected)
+              : partLength;
+          partialBytes += counted;
+          downloaded += counted;
+        }
+      }
+      result.add(
+        ModelDownloadStatus(
+          key: key,
+          downloadedBytes: downloaded,
+          totalBytes: total,
+          ready: ready,
+          partialBytes: partialBytes,
+        ),
+      );
+    }
+    return result;
   }
 }
 

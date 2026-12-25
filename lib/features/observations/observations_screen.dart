@@ -106,6 +106,7 @@ class _ObservationsScreenState extends ConsumerState<ObservationsScreen> {
         (notesAsync.isLoading && !notesAsync.hasValue);
 
     final pendingNotes = notes.where((n) => n.remoteId == null).length;
+    final pendingScans = scans.where((s) => s.isPending).length;
     final timeline = _buildTimeline(scans, notes);
     final filtered = _filterTimeline(timeline);
 
@@ -123,7 +124,7 @@ class _ObservationsScreenState extends ConsumerState<ObservationsScreen> {
                   _RecordsSummary(
                     scanCount: scans.length,
                     noteCount: notes.length,
-                    pendingCount: pendingNotes,
+                    pendingCount: pendingNotes + pendingScans,
                   ),
                   const SizedBox(height: 12),
                   Row(
@@ -573,6 +574,7 @@ class _ScanCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final result = scan.result;
     final colors = context.appColors;
     final date = result.createdAt.toLocal();
@@ -628,22 +630,42 @@ class _ScanCard extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    FarmPill(
-                      label: result.isHealthy
-                          ? context.tr('Healthy', 'ကျန်းမာ')
-                          : context.tr('Scan', 'စစ်ဆေးမှု'),
-                      foreground: result.isHealthy
-                          ? colors.brandPrimary
-                          : colors.accentInfo,
-                      background: result.isHealthy
-                          ? colors.brandTint
-                          : colors.accentInfoTint,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 3,
+                    Expanded(
+                      child: Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          FarmPill(
+                            label: result.isHealthy
+                                ? context.tr('Healthy', 'ကျန်းမာ')
+                                : context.tr('Scan', 'စစ်ဆေးမှု'),
+                            foreground: result.isHealthy
+                                ? colors.brandPrimary
+                                : colors.accentInfo,
+                            background: result.isHealthy
+                                ? colors.brandTint
+                                : colors.accentInfoTint,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
+                          ),
+                          if (scan.isPending)
+                            FarmPill(
+                              label: l10n.badgeOffline,
+                              icon: Icons.cloud_off_outlined,
+                              foreground: colors.accentHarvest,
+                              background: colors.accentHarvestTint,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 3,
+                              ),
+                            ),
+                        ],
                       ),
                     ),
-                    const Spacer(),
+                    const SizedBox(width: 6),
                     Text(
                       '${(result.confidence * 100).round()}%',
                       style: Theme.of(context).textTheme.labelSmall?.copyWith(

@@ -13,6 +13,8 @@ import '../../core/services/auth/session_provider.dart';
 import '../../core/services/disease/scan_history.dart';
 import '../../core/services/location/location_provider.dart';
 import '../../core/services/recovery/recovery_code_provider.dart';
+import '../../core/services/sync/pending_sync_provider.dart';
+import '../../core/services/sync/sync_hooks.dart';
 import '../../core/services/sync/sync_provider.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/farm_ui_kit.dart';
@@ -59,8 +61,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   Future<void> _syncProfileQuietly() async {
     final userId = ref.read(currentUserIdProvider);
     if (userId.isEmpty || userId == kFallbackGuestUserId) return;
+    final prefs = ref.read(sharedPreferencesProvider);
     try {
       await ref.read(farmerCloudSyncServiceProvider).syncProfile(userId);
+      await setProfileSyncDirty(prefs, false);
+      if (mounted) {
+        try {
+          ref.read(syncRevisionProvider.notifier).bump();
+        } catch (_) {}
+      }
     } catch (_) {
       // Best-effort profile sync; never block Settings on connectivity.
     }
@@ -153,6 +162,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final codeAsync = ref.watch(currentRecoveryCodeProvider);
     final syncState = ref.watch(syncActionControllerProvider);
     final locale = ref.watch(localeControllerProvider);
+    final observationsAsync = ref.watch(userObservationsStreamProvider);
+    final extraPendingAsync = ref.watch(extraPendingSyncCountProvider);
+    final pendingNotes =
+        observationsAsync.value?.where((o) => o.remoteId == null).length ?? 0;
+    final pendingTotal = pendingNotes + (extraPendingAsync.value ?? 0);
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.settingsTitle)),
@@ -161,7 +175,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         children: [
           _buildRecoveryCard(context, l10n, colors, codeAsync),
           const SizedBox(height: 14),
-          _buildSyncCard(context, l10n, colors, syncState),
+          _buildSyncCard(context, l10n, colors, syncState, pendingTotal),
           const SizedBox(height: 14),
           _buildLocationCard(context, l10n, colors),
           const SizedBox(height: 14),
@@ -289,7 +303,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     AppLocalizations l10n,
     AppColors colors,
     AsyncValue<int?> syncState,
+    int pendingTotal,
   ) {
+    final hasPending = pendingTotal > 0;
     return FarmCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -297,13 +313,28 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           FarmSectionHeader(
             icon: Icons.cloud_sync_outlined,
             title: l10n.settingsSyncTitle,
+            trailing: FarmPill(
+              label: hasPending
+                  ? l10n.syncStatusPending(pendingTotal)
+                  : l10n.syncStatusSynced,
+              icon: hasPending
+                  ? Icons.cloud_off_outlined
+                  : Icons.cloud_done_outlined,
+              foreground: hasPending
+                  ? colors.accentHarvest
+                  : colors.brandPrimary,
+              background: hasPending
+                  ? colors.accentHarvestTint
+                  : colors.brandTint,
+            ),
           ),
           const SizedBox(height: 10),
           Text(
             context.tr(
-              'Keep notes, scans, orders and posts safe on this device and in the cloud.',
-              'မှတ်စုများ၊ စစ်ဆေးမှုများ၊ အော်ဒါများနှင့် ပို့စ်များကို ဤစက်နှင့် အော့ဖ်လိုင်းတွင် လုံခြုံစွာ သိမ်းထားပါသည်။',
+              'Saved on this device first and synced automatically when online.',
+              'ဤစက်တွင် ဦးစွာသိမ်းပြီး အင်တာနက်ရသောအခါ အလိုအလျောက် ချိတ်ဆက်ပါမည်။',
             ),
+            key: const Key('settings_sync_status_text'),
             style: Theme.of(context).textTheme.bodySmall
                 ?.copyWith(color: colors.textMuted),
           ),
@@ -403,14 +434,27 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ),
           ),
           const SizedBox(height: 12),
-          FarmActionButton(
-            buttonKey: const Key('settings_locale_toggle'),
-            label: l10n.settingsChangeLanguage,
-            icon: Icons.language_rounded,
-            variant: FarmButtonVariant.outline,
-            height: 50,
-            onPressed: () =>
-                ref.read(localeControllerProvider.notifier).toggleLocale(),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  l10n.settingsChangeLanguage,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: colors.textMuted,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              FarmLanguageToggle(
+                key: const Key('settings_locale_toggle'),
+                localeCode: locale.languageCode,
+                height: 48,
+                onChanged: (code) => ref
+                    .read(localeControllerProvider.notifier)
+                    .setLocale(Locale(code)),
+              ),
+            ],
           ),
         ],
       ),

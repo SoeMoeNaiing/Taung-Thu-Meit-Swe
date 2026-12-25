@@ -8,14 +8,43 @@ import 'core/services/auth/auth_providers.dart';
 import 'core/services/sync/sync_provider.dart';
 import 'core/theme/app_theme.dart';
 
-class TaungThuMeitSweApp extends ConsumerWidget {
+class TaungThuMeitSweApp extends ConsumerStatefulWidget {
   const TaungThuMeitSweApp({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<TaungThuMeitSweApp> createState() => _TaungThuMeitSweAppState();
+}
+
+class _TaungThuMeitSweAppState extends ConsumerState<TaungThuMeitSweApp>
+    with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) return;
+    try {
+      ref.read(syncCoordinatorProvider).onResume();
+    } catch (_) {}
+  }
+
+  @override
+  Widget build(BuildContext context) {
     // Initialize the local farmer identity once per app launch.
     // Results propagate to currentUserIdProvider → downstream rebuilds.
     ref.watch(farmerIdentityBootstrapProvider);
+    // Keep the sync coordinator attached to local save events. Automatic
+    // syncing only starts once the bootstrap marks it started.
+    ref.watch(syncCoordinatorProvider);
     // Best-effort cloud registration/sync after identity is ready.
     ref.listen(farmerCloudBootstrapProvider, (_, _) {});
 
@@ -29,6 +58,8 @@ class TaungThuMeitSweApp extends ConsumerWidget {
       supportedLocales: AppLocalizations.supportedLocales,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       theme: AppTheme.light(languageCode: locale.languageCode),
+      themeAnimationDuration: const Duration(milliseconds: 260),
+      themeAnimationCurve: Curves.easeOutCubic,
       routerConfig: router,
     );
   }

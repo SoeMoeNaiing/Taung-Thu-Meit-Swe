@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../i18n/locale_controller.dart';
+import '../sync/sync_hooks.dart';
 import 'location_resolver.dart';
 import 'myanmar_locations.dart';
 
@@ -77,6 +78,7 @@ class FarmLocationController extends Notifier<FarmLocationState> {
   Future<void> selectRegionAndTown({
     required String regionId,
     required String townId,
+    bool sync = true,
   }) async {
     final prefs = ref.read(sharedPreferencesProvider);
     final region = regionById(regionId);
@@ -101,6 +103,7 @@ class FarmLocationController extends Notifier<FarmLocationState> {
       ),
       hasCompletedOnboarding: true,
     );
+    if (sync) markProfileChanged(ref);
   }
 
   /// Saves a GPS point. When [place] is provided (hybrid offline/online
@@ -110,6 +113,7 @@ class FarmLocationController extends Notifier<FarmLocationState> {
     required double lat,
     required double lng,
     ResolvedPlace? place,
+    bool sync = true,
   }) async {
     final prefs = ref.read(sharedPreferencesProvider);
     await prefs.setDouble(_kLatKey, lat);
@@ -155,6 +159,7 @@ class FarmLocationController extends Notifier<FarmLocationState> {
       ),
       hasCompletedOnboarding: true,
     );
+    if (sync) markProfileChanged(ref);
   }
 
   /// Applies farm location fields restored from the cloud profile.
@@ -237,21 +242,27 @@ class FarmLocationController extends Notifier<FarmLocationState> {
             : null);
     if (town != null && region != null) {
       final resolvedRegion = findRegionForTown(town.id) ?? region;
-      await selectRegionAndTown(regionId: resolvedRegion.id, townId: town.id);
+      await selectRegionAndTown(
+        regionId: resolvedRegion.id,
+        townId: town.id,
+        sync: false,
+      );
       return;
     }
     if (region != null && cleanedTownId.isEmpty) {
       await selectRegionAndTown(
         regionId: region.id,
         townId: region.towns.first.id,
+        sync: false,
       );
     }
   }
 
-  Future<void> markOnboardingCompleteWithoutChange() async {
+  Future<void> markOnboardingCompleteWithoutChange({bool sync = true}) async {
     final prefs = ref.read(sharedPreferencesProvider);
     await prefs.setBool(_kOnboardingDoneKey, true);
     state = state.copyWith(hasCompletedOnboarding: true);
+    if (sync) markProfileChanged(ref);
   }
 
   Future<void> reopenSetup() async {
