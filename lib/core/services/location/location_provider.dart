@@ -157,6 +157,97 @@ class FarmLocationController extends Notifier<FarmLocationState> {
     );
   }
 
+  /// Applies farm location fields restored from the cloud profile.
+  ///
+  /// Invalid or empty values are ignored so a partial profile never clears a
+  /// location already chosen on this phone.
+  Future<void> restoreProfile({
+    String? regionId,
+    String? townId,
+    bool isGps = false,
+    double? latitude,
+    double? longitude,
+    String? placeEn,
+    String? placeMy,
+  }) async {
+    final prefs = ref.read(sharedPreferencesProvider);
+
+    bool validCoordinate(double? value, double limit) =>
+        value != null && value.isFinite && value.abs() <= limit;
+
+    if (isGps &&
+        validCoordinate(latitude, 90) &&
+        validCoordinate(longitude, 180)) {
+      final lat = latitude!;
+      final lng = longitude!;
+      final nextRegionId = (regionId ?? '').trim();
+      final nextTownId = (townId ?? '').trim();
+      final nextPlaceEn = (placeEn ?? '').trim();
+      final nextPlaceMy = (placeMy ?? '').trim();
+
+      await prefs.setDouble(_kLatKey, lat);
+      await prefs.setDouble(_kLngKey, lng);
+      await prefs.setBool(_kIsGpsKey, true);
+      await prefs.setBool(_kOnboardingDoneKey, true);
+
+      if (nextRegionId.isNotEmpty) {
+        await prefs.setString(_kRegionIdKey, nextRegionId);
+      } else {
+        await prefs.remove(_kRegionIdKey);
+      }
+      if (nextTownId.isNotEmpty) {
+        await prefs.setString(_kTownIdKey, nextTownId);
+      } else {
+        await prefs.remove(_kTownIdKey);
+      }
+      if (nextPlaceEn.isNotEmpty) {
+        await prefs.setString(_kPlaceEnKey, nextPlaceEn);
+      } else {
+        await prefs.remove(_kPlaceEnKey);
+      }
+      if (nextPlaceMy.isNotEmpty) {
+        await prefs.setString(_kPlaceMyKey, nextPlaceMy);
+      } else {
+        await prefs.remove(_kPlaceMyKey);
+      }
+
+      state = FarmLocationState(
+        location: FarmLocation(
+          lat: lat,
+          lng: lng,
+          isGps: true,
+          regionId: nextRegionId.isEmpty ? null : nextRegionId,
+          townId: nextTownId.isEmpty ? null : nextTownId,
+          placeEn: nextPlaceEn.isEmpty ? null : nextPlaceEn,
+          placeMy: nextPlaceMy.isEmpty ? null : nextPlaceMy,
+        ),
+        hasCompletedOnboarding: true,
+      );
+      return;
+    }
+
+    final cleanedTownId = (townId ?? '').trim();
+    final cleanedRegionId = (regionId ?? '').trim();
+    final town = findTownById(cleanedTownId);
+    final region =
+        findRegionById(cleanedRegionId) ??
+        findRegionForTown(town?.id) ??
+        (town == null && cleanedTownId.isEmpty
+            ? findRegionById(cleanedRegionId)
+            : null);
+    if (town != null && region != null) {
+      final resolvedRegion = findRegionForTown(town.id) ?? region;
+      await selectRegionAndTown(regionId: resolvedRegion.id, townId: town.id);
+      return;
+    }
+    if (region != null && cleanedTownId.isEmpty) {
+      await selectRegionAndTown(
+        regionId: region.id,
+        townId: region.towns.first.id,
+      );
+    }
+  }
+
   Future<void> markOnboardingCompleteWithoutChange() async {
     final prefs = ref.read(sharedPreferencesProvider);
     await prefs.setBool(_kOnboardingDoneKey, true);

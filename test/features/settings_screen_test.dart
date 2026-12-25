@@ -13,6 +13,10 @@ import 'package:taung_thu_meit_swe/core/services/database/app_database.dart';
 import 'package:taung_thu_meit_swe/core/services/database/database_providers.dart';
 import 'package:taung_thu_meit_swe/core/services/database/drift_observation_repository.dart';
 import 'package:taung_thu_meit_swe/core/services/disease/scan_history.dart';
+import 'package:taung_thu_meit_swe/core/services/recovery/recovery_code_provider.dart';
+import 'package:taung_thu_meit_swe/core/services/recovery/recovery_code_service.dart';
+import 'package:taung_thu_meit_swe/core/services/sync/farmer_cloud_sync_service.dart';
+import 'package:taung_thu_meit_swe/core/services/sync/sync_provider.dart';
 import 'package:taung_thu_meit_swe/features/market/market_repository.dart';
 import 'package:taung_thu_meit_swe/core/services/shops/shop_catalog.dart';
 import 'package:taung_thu_meit_swe/core/services/shops/nearby_shops_service.dart';
@@ -26,6 +30,27 @@ class _TestUserIdNotifier extends CurrentUserIdNotifier {
 
   @override
   String build() => _id;
+}
+
+class _NoopCloudSyncService implements FarmerCloudSyncService {
+  final syncedProfiles = <String>[];
+
+  @override
+  Future<void> syncProfile(String userId) async {
+    syncedProfiles.add(userId);
+  }
+
+  @override
+  Future<int> syncNow(String userId) async => 0;
+
+  @override
+  Future<bool> restoreFromCloud(String userId) async => false;
+
+  @override
+  Future<int> pullObservations(String userId) async => 0;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 void main() {
@@ -56,6 +81,10 @@ void main() {
     });
     final prefs = await SharedPreferences.getInstance();
     final db = AppDatabase(NativeDatabase.memory());
+    final localRecovery = LocalRecoveryCodeService(
+      readString: (key) async => prefs.getString(key),
+      writeString: (key, value) => prefs.setString(key, value),
+    );
 
     await tester.pumpWidget(
       ProviderScope(
@@ -67,6 +96,11 @@ void main() {
           appDatabaseProvider.overrideWithValue(db),
           observationRepositoryProvider.overrideWithValue(
             DriftObservationRepository(db),
+          ),
+          farmerCloudBootstrapProvider.overrideWith((ref) async {}),
+          recoveryCodeServiceProvider.overrideWithValue(localRecovery),
+          farmerCloudSyncServiceProvider.overrideWithValue(
+            _NoopCloudSyncService(),
           ),
           userObservationsStreamProvider.overrideWith((_) => Stream.value([])),
           localScansProvider.overrideWith((ref) async => const []),

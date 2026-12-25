@@ -131,6 +131,7 @@ class DiseaseDetection {
       'isHealthy': isHealthy,
       'disease': disease,
       'confidence': confidence,
+      'symptoms': symptoms,
       'treatment': treatment,
       'prevention': prevention,
       'medications': jsonEncode(medications.map((m) => m.toJson()).toList()),

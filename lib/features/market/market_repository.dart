@@ -5,6 +5,7 @@ import 'package:appwrite/models.dart' as models;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/config/appwrite_config.dart';
+import '../../core/services/auth/session_provider.dart';
 
 String digits(String input) => input.trim().replaceAllMapped(
   RegExp('[၀-၉]'),
@@ -40,7 +41,9 @@ String number(num n) =>
 String weights(num viss) =>
     '${number(viss)} ပိဿာ  ≈  ${number(viss / 15)} တင်း';
 
-final marketProvider = Provider((ref) => MarketRepository());
+final marketProvider = Provider((ref) {
+  return MarketRepository(currentUserId: ref.watch(currentUserIdProvider));
+});
 final listingsProvider = FutureProvider.autoDispose(
   (ref) => ref.watch(marketProvider).list(),
 );
@@ -61,7 +64,33 @@ class MarketPage {
 String listingPhoto(models.Row row) =>
     row.data['photo_id'] as String? ?? row.$id;
 
+/// Ownership rule for produce listings:
+/// - New rows carry `owner_user_id`; it wins when both the row and current
+///   farmer identity are present.
+/// - Legacy rows (no owner field) fall back to the Appwrite anonymous-session
+///   row permission.
+bool isListingOwnedBy(
+  models.Row row, {
+  String? currentUserId,
+  String? sessionUserId,
+}) {
+  final owner = (row.data['owner_user_id'] as String?)?.trim();
+  final userId = currentUserId?.trim();
+  final hasFarmerIdentity =
+      userId != null && userId.isNotEmpty && userId != kFallbackGuestUserId;
+  if (owner != null && owner.isNotEmpty && hasFarmerIdentity) {
+    return owner == userId;
+  }
+  final session = sessionUserId?.trim();
+  return session != null &&
+      session.isNotEmpty &&
+      row.$permissions.contains(Permission.delete(Role.user(session)));
+}
+
 class MarketRepository {
+  MarketRepository({this.currentUserId});
+
+  final String? currentUserId;
   // Use only the farmer's session, independent of any legacy API key.
   final _client = Client()
     ..setEndpoint(AppwriteConfig.endpoint)
@@ -72,6 +101,13 @@ class MarketRepository {
       _table = 'produce_listings',
       _bucket = AppwriteConfig.shopsBucketId;
   String? _uid;
+
+  String? get _farmerUserId {
+    final id = currentUserId?.trim();
+    if (id == null || id.isEmpty || id == kFallbackGuestUserId) return null;
+    return id;
+  }
+
   Future<String> _session() async {
     final account = Account(_client);
     try {
@@ -83,8 +119,8 @@ class MarketRepository {
   }
 
   bool owns(models.Row row) =>
-      _uid != null &&
-      row.$permissions.contains(Permission.delete(Role.user(_uid!)));
+      isListingOwnedBy(row, currentUserId: currentUserId, sessionUserId: _uid);
+
   Future<List<models.Row>> list() async {
     await _session();
     final result = <models.Row>[];
@@ -145,6 +181,10 @@ class MarketRepository {
     if (existing != null && !owns(existing)) {
       throw StateError('Only the seller can edit this listing.');
     }
+    final payload = <String, dynamic>{
+      ...data,
+      if (_farmerUserId != null) 'owner_user_id': _farmerUserId,
+    };
     final id = existing?.$id ?? ID.unique();
     final newPhoto = existing == null ? id : ID.unique();
     if (bytes != null) {
@@ -163,7 +203,7 @@ class MarketRepository {
           databaseId: _db,
           tableId: _table,
           rowId: id,
-          data: data,
+          data: payload,
           permissions: [
             Permission.read(Role.users()),
             Permission.update(user),
@@ -175,7 +215,7 @@ class MarketRepository {
           databaseId: _db,
           tableId: _table,
           rowId: id,
-          data: {...data, if (bytes != null) 'photo_id': newPhoto},
+          data: {...payload, if (bytes != null) 'photo_id': newPhoto},
         );
       }
     } on AppwriteException catch (e) {

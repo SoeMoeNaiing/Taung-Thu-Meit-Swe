@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:taung_thu_meit_swe/app.dart';
 import 'package:taung_thu_meit_swe/core/i18n/locale_controller.dart';
+import 'package:taung_thu_meit_swe/core/services/sync/sync_provider.dart';
 
 void main() {
   testWidgets('toggles between Burmese (my) and English (en)', (tester) async {
@@ -12,7 +13,10 @@ void main() {
 
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          farmerCloudBootstrapProvider.overrideWith((ref) async {}),
+        ],
         child: const TaungThuMeitSweApp(),
       ),
     );

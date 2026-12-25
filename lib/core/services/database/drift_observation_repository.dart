@@ -75,6 +75,46 @@ class DriftObservationRepository implements ObservationRepository {
   }
 
   @override
+  Future<int> importRemoteObservations(
+    List<RemoteObservationInput> rows,
+  ) async {
+    if (rows.isEmpty) return 0;
+    var imported = 0;
+    await _db.transaction(() async {
+      for (final row in rows) {
+        final existing =
+            await (_db.select(_db.observations)
+                  ..where(
+                    (tbl) =>
+                        tbl.userId.equals(row.userId) &
+                        tbl.remoteId.equals(row.remoteId),
+                  )
+                  ..limit(1))
+                .getSingleOrNull();
+        if (existing != null) continue;
+        await _db
+            .into(_db.observations)
+            .insert(
+              ObservationsCompanion.insert(
+                remoteId: Value(row.remoteId),
+                userId: row.userId,
+                title: row.title,
+                body: row.body,
+                cropType: row.cropType,
+                lat: Value(row.lat),
+                lng: Value(row.lng),
+                createdAt: row.createdAt.toUtc(),
+                updatedAt: row.updatedAt.toUtc(),
+                synced: const Value(true),
+              ),
+            );
+        imported++;
+      }
+    });
+    return imported;
+  }
+
+  @override
   Future<int> reassignUser({
     required String fromUserId,
     required String toUserId,

@@ -17,6 +17,10 @@ final appwriteDatabasesProvider = Provider<Databases>((ref) {
   return Databases(ref.watch(appwriteClientProvider));
 });
 
+final appwriteTablesDbProvider = Provider<TablesDB>((ref) {
+  return TablesDB(ref.watch(appwriteClientProvider));
+});
+
 // Farmers are local identities, not Appwrite Auth users. Keep the existing
 // preference key so upgrading does not orphan previously saved observations.
 final farmerIdentityBootstrapProvider = FutureProvider<String>((ref) async {

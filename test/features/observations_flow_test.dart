@@ -9,6 +9,7 @@ import 'package:taung_thu_meit_swe/core/services/auth/session_provider.dart';
 import 'package:taung_thu_meit_swe/core/services/database/app_database.dart';
 import 'package:taung_thu_meit_swe/core/services/database/database_providers.dart';
 import 'package:taung_thu_meit_swe/core/services/database/drift_observation_repository.dart';
+import 'package:taung_thu_meit_swe/core/services/sync/sync_provider.dart';
 
 class _TestUserIdNotifier extends CurrentUserIdNotifier {
   _TestUserIdNotifier(this._id);
@@ -37,6 +38,7 @@ void main() {
           observationRepositoryProvider.overrideWithValue(
             DriftObservationRepository(db),
           ),
+          farmerCloudBootstrapProvider.overrideWith((ref) async {}),
         ],
         child: const TaungThuMeitSweApp(),
       ),

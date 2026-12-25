@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,11 +10,14 @@ import 'package:taung_thu_meit_swe/l10n/app_localizations.dart';
 import '../../core/i18n/l10n_ext.dart';
 import '../../core/i18n/locale_controller.dart';
 import '../../core/services/auth/session_provider.dart';
+import '../../core/services/disease/scan_history.dart';
 import '../../core/services/location/location_provider.dart';
 import '../../core/services/recovery/recovery_code_provider.dart';
 import '../../core/services/sync/sync_provider.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/farm_ui_kit.dart';
+import '../market/market_repository.dart';
+import '../observations/observations_controller.dart';
 
 /// Dedicated settings screen: recovery code, sync, location, language and
 /// app version live here instead of inside the Records tab.
@@ -27,15 +32,38 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   final _restoreController = TextEditingController();
   String? _restoreFeedback;
   bool _restoreSuccess = false;
+  bool _restoring = false;
   bool _locationGranted = false;
 
   late final Future<PackageInfo?> _packageInfo = PackageInfo.fromPlatform()
       .then<PackageInfo?>((info) => info, onError: (_) => null);
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      unawaited(_syncProfileQuietly());
+    });
+  }
+
+  @override
   void dispose() {
     _restoreController.dispose();
     super.dispose();
+  }
+
+  /// Uploads the latest location/phone/locale/code when Settings opens so the
+  /// code shown here can restore this farmer on another phone. Failures are
+  /// ignored because the app stays usable offline.
+  Future<void> _syncProfileQuietly() async {
+    final userId = ref.read(currentUserIdProvider);
+    if (userId.isEmpty || userId == kFallbackGuestUserId) return;
+    try {
+      await ref.read(farmerCloudSyncServiceProvider).syncProfile(userId);
+    } catch (_) {
+      // Best-effort profile sync; never block Settings on connectivity.
+    }
   }
 
   Future<void> _copyCode(String code, AppLocalizations l10n) async {
@@ -46,6 +74,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   Future<void> _handleRestore(AppLocalizations l10n) async {
+    if (_restoring) return;
     final code = _restoreController.text.trim().toUpperCase();
     if (code.length != 6) {
       setState(() {
@@ -55,6 +84,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       return;
     }
 
+    setState(() => _restoring = true);
     try {
       final service = ref.read(recoveryCodeServiceProvider);
       final userId = await service.restoreUserIdFromCode(code);
@@ -62,8 +92,19 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         throw StateError('Recovery code not found.');
       }
       await ref.read(currentUserIdProvider.notifier).setUserId(userId);
+      try {
+        await ref.read(farmerCloudSyncServiceProvider).restoreFromCloud(userId);
+      } catch (_) {
+        // Offline restore still switches identity using the cached mapping.
+      }
       if (!mounted) return;
+      ref.invalidate(currentRecoveryCodeProvider);
+      ref.invalidate(userObservationsStreamProvider);
+      ref.invalidate(localScansProvider);
+      ref.invalidate(cloudScansProvider);
+      ref.invalidate(listingsProvider);
       setState(() {
+        _restoring = false;
         _restoreSuccess = true;
         _restoreFeedback = l10n.restoreCodeSuccess;
       });
@@ -71,6 +112,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     } catch (_) {
       if (!mounted) return;
       setState(() {
+        _restoring = false;
         _restoreSuccess = false;
         _restoreFeedback = l10n.restoreCodeNotFound;
       });
@@ -223,7 +265,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             label: l10n.restoreCodeButton,
             icon: Icons.restore_rounded,
             height: 50,
-            onPressed: () => _handleRestore(l10n),
+            onPressed: _restoring ? null : () => _handleRestore(l10n),
           ),
           if (_restoreFeedback != null) ...[
             const SizedBox(height: 8),
