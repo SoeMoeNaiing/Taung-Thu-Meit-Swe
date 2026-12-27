@@ -110,3 +110,18 @@ and Android arm64 debug/release builds using cached dependencies. The normal
 preserving app data and the cached model.
 The final screen check also caught and corrected a stale Padauk loading label
 in both English and Burmese; it now names Gemma 3 4B.
+
+## Vision addendum (2026-12-27)
+
+Gemma 3 4B now also powers offline disease image analysis. The model manifest
+pins the matching f16 multimodal projector `mmproj-google_gemma-3-4b-it-f16.gguf`
+(851,251,104 bytes, SHA-256
+`8c0fb064b019a6972856aaae2c7e4792858af3ca4561be2dbf649123ba6c40cb`), making
+the cached Gemma bundle 3,341,009,216 bytes total. A single shared llama.cpp
+engine (`GemmaEngineService`, CPU, context 3,072) serves both text and vision;
+vision requests output at most 1,200 tokens at temperature 0.1 with thinking
+disabled and require the projector. No OpenRouter key or network access is
+required. If either file is missing, scanning fails with a localized
+`modelUnavailable` / `projectorMissing` message instead of downloading from
+the scan screen. The voice-specific timings above were measured with the
+earlier text-only 2,048-token configuration.

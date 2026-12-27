@@ -25,7 +25,7 @@ final voiceBackendProvider = Provider<VoiceAssistantBackend>((ref) {
 const Map<String, int> _fallbackVoiceModelBytes = {
   'nara-sar': 449902513,
   'nara-mini-v1': 190044774,
-  'gemma-3-4b-it-q4': 2489758112,
+  'gemma-3-4b-it-q4': 3341009216,
 };
 
 /// Human readable byte size used by the model download panel.

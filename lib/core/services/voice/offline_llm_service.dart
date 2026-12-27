@@ -1,23 +1,26 @@
+import 'dart:async';
+
 import 'package:llamadart/llamadart.dart';
 
 import 'farming_assistant_prompt.dart';
-import 'offline_model_manager.dart';
+import 'gemma_engine_service.dart';
 
 /// Local GGUF generation using bundled native runtimes on Linux and Android.
+/// It delegates to [GemmaEngineService] so voice text and vision detection
+/// share one loaded Gemma engine and projector.
 class OfflineLlmService {
-  OfflineLlmService._();
-  static final instance = OfflineLlmService._();
-  static const modelKey = 'gemma-3-4b-it-q4';
-  LlamaEngine? _engine;
-  bool get isInitialized => _engine != null;
+  OfflineLlmService._() : _engineService = GemmaEngineService.instance;
+
+  OfflineLlmService.forTesting(this._engineService);
+
+  static final OfflineLlmService instance = OfflineLlmService._();
+  static const String modelKey = GemmaEngineService.modelKey;
+
+  final GemmaEngineService _engineService;
+  bool get isInitialized => _engineService.isLoaded;
 
   Future<void> initialize({int nGpuLayers = 0}) async {
-    if (_engine != null) return;
-    final path = await OfflineModelManager.instance.getModelPath(modelKey);
-    _engine = await LlamaEngine.load(
-      LlamaModel(ModelSource.path(path)),
-      params: const ModelParams(contextSize: 2048, device: ComputeDevice.cpu),
-    );
+    await _engineService.ensureLoaded();
   }
 
   Future<String> generate({
@@ -26,42 +29,38 @@ class OfflineLlmService {
     int maxTokens = 256,
     List<(String, String)> history = const [],
   }) async {
-    if (_engine == null) await initialize();
-    final answer = await _engine!
-        .create(
-          [
+    await initialize();
+    final completion = await _engineService.complete(
+      messages: [
+        LlamaChatMessage.fromText(
+          role: LlamaChatRole.system,
+          text: farmingAssistantPrompt(isBurmese: isBurmese),
+        ),
+        ...history.expand(
+          (turn) => [
+            LlamaChatMessage.fromText(role: LlamaChatRole.user, text: turn.$1),
             LlamaChatMessage.fromText(
-              role: LlamaChatRole.system,
-              text: farmingAssistantPrompt(isBurmese: isBurmese),
+              role: LlamaChatRole.assistant,
+              text: turn.$2,
             ),
-            ...history.expand(
-              (turn) => [
-                LlamaChatMessage.fromText(
-                  role: LlamaChatRole.user,
-                  text: turn.$1,
-                ),
-                LlamaChatMessage.fromText(
-                  role: LlamaChatRole.assistant,
-                  text: turn.$2,
-                ),
-              ],
-            ),
-            LlamaChatMessage.fromText(role: LlamaChatRole.user, text: prompt),
           ],
-          enableThinking: false,
-          params: GenerationParams(maxTokens: maxTokens, temp: 0.3),
-        )
-        .text();
-    if (answer.trim().isEmpty) {
+        ),
+        LlamaChatMessage.fromText(role: LlamaChatRole.user, text: prompt),
+      ],
+      maxTokens: maxTokens,
+      temperature: 0.3,
+      enableThinking: false,
+    );
+    final answer = completion.text.trim();
+    if (answer.isEmpty) {
       throw StateError(
         'The language model returned no answer. Please try again.',
       );
     }
-    return answer.trim();
+    return answer;
   }
 
   void dispose() {
-    _engine?.dispose();
-    _engine = null;
+    unawaited(_engineService.dispose());
   }
 }

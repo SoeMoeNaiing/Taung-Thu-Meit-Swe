@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../config/appwrite_config.dart';
 import '../ai/detection_outcome.dart';
-import '../ai/openrouter_disease_detector.dart';
+import '../ai/gemma_disease_detector.dart';
 import '../sync/sync_provider.dart';
 
 class AiLogsRepository {
@@ -24,7 +24,7 @@ class AiLogsRepository {
         data: {
           'userId': userId,
           'imageName': imageName,
-          'model': OpenRouterDiseaseDetector.model,
+          'model': outcome.detection?.model ?? GemmaVisionDiseaseDetector.model,
           'httpStatus': outcome.httpStatus ?? 0,
           'finishReason': outcome.finishReason ?? '',
           'promptTokens': outcome.promptTokens ?? 0,
@@ -39,7 +39,9 @@ class AiLogsRepository {
           'createdAt': DateTime.now().toUtc().toIso8601String(),
         },
       );
-    } catch (e) {}
+    } catch (_) {
+      // Best-effort diagnostics logging; scans must not fail if logging does.
+    }
   }
 }
 

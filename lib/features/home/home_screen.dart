@@ -1192,8 +1192,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     : 'Models ready — tap to speak')
               : !allDownloaded
               ? (isMyanmar
-                    ? 'အသံသုံးရန် မော်ဒယ်များကို ဒေါင်းလုဒ်လုပ်ပါ'
-                    : 'Download models to use voice offline')
+                    ? 'အသံနှင့် ရောဂါစစ်ဆေးမှုကို အော့ဖ်လိုင်းသုံးရန် မော်ဒယ်များကို ဒေါင်းလုဒ်လုပ်ပါ'
+                    : 'Download models to use voice and disease scan offline')
               : l10n.voicePromptHint;
 
           return Column(
@@ -1254,8 +1254,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                         ? 'ဒေါင်းလုဒ် ရပ်ထားသည်'
                                         : 'Download paused')
                                   : (isMyanmar
-                                        ? 'အော့ဖ်လိုင်းအသံမော်ဒယ်များ'
-                                        : 'Offline AI voice models'),
+                                        ? 'အော့ဖ်လိုင်း AI မော်ဒယ်များ'
+                                        : 'Offline AI models'),
                               style: Theme.of(context).textTheme.titleSmall
                                   ?.copyWith(
                                     color: colors.textMain,
@@ -1640,8 +1640,8 @@ String _voiceModelLabel(String key, bool isMyanmar) {
           : 'Voice synthesis (Nara Mini)';
     case 'gemma-3-4b-it-q4':
       return isMyanmar
-          ? 'ဘာသာစကားမော်ဒယ် (Gemma 3 4B)'
-          : 'Language model (Gemma 3 4B)';
+          ? 'စာသားနှင့် ရူပါရုံမော်ဒယ် (Gemma 3 4B)'
+          : 'Text & vision model (Gemma 3 4B)';
     default:
       return key;
   }

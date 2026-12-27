@@ -137,6 +137,41 @@ fallbacks. This was fixed in the Phase 4 deployment.
   the Flutter order transaction falls back gracefully on ledger permission
   errors.
 
+## Phase 5 — offline Gemma vision (implemented)
+
+- **Model bundle:** `assets/voice/models.json` pins both the text model
+  `google_gemma-3-4b-it-Q4_K_M.gguf` (`role: "model"`, 2,489,758,112 bytes)
+  and the multimodal projector `mmproj-google_gemma-3-4b-it-f16.gguf`
+  (`role: "projector"`, 851,251,104 bytes, SHA-256
+  `8c0fb064b019a6972856aaae2c7e4792858af3ca4561be2dbf649123ba6c40cb`),
+  3,341,009,216 bytes total.
+- **Download manager:** `OfflineModelManager` resolves and verifies every
+  artifact in a bundle, exposes `ModelPaths` (model + projector),
+  `getModelPaths`, per-artifact `modelAvailability` without an implicit
+  download, and whole-bundle progress/status. `getModelPath` keeps the main
+  model file contract for text-only callers.
+- **Shared engine:** `GemmaEngineService` owns one lazily loaded CPU
+  llama.cpp engine (context 3,072) with the projector attached, shared by
+  voice replies (`OfflineLlmService` delegates to it) and offline image
+  analysis. Loading is deduplicated and failed loads are not cached.
+- **Offline vision:** `OfflineGemmaVisionService` checks availability before
+  loading, never downloads from the scan screen, distinguishes
+  `modelUnavailable`, `projectorMissing`, `visionUnsupported`,
+  `imageInvalid`, `emptyResponse`, `invalidJson` and `generationFailed`, and
+  sends `kPlantDoctorPrompt` + local image path via multimodal chat content
+  (`maxTokens: 1200`, temperature `0.1`, thinking disabled).
+- **Default detector:** `GemmaVisionDiseaseDetector` is the default
+  `diseaseDetectorProvider` (through `gemmaVisionServiceProvider`). It
+  validates images (≤ 15 MB), uses the shared plant-doctor prompt and robust
+  `extractPlantDoctorJson` extractor, requires expected plant-doctor fields,
+  and records stable `DetectionOutcome.errorCode` values so
+  `DiseaseScreen` can show localized errors (timeout raised to 180 s).
+- **Compatibility:** the OpenRouter detector remains optional compatibility
+  code using the same prompt/extractor; it is no longer wired as the default
+  and no API key is required. `AiLogsRepository` logs the detector model or
+  falls back to `gemma-3-4b-it-q4`; `tool/build_team_apk.py` no longer
+  requires or checks `OPENROUTER_API_KEY`.
+
 ## What this means for the plan
 
 1. Keep `knowledge_*` and `rate_limits` admin-only; do not open table
@@ -150,9 +185,9 @@ fallbacks. This was fixed in the Phase 4 deployment.
 4. Surface live features that are populated and useful: announcements,
    knowledge citations/medication suggestions, order history, and seller
    inventory status.
-5. Offline Gemma vision needs a matching `mmproj` projector. The current
-   manifest only has the text GGUF. A compatible projector exists in the same
-   Hugging Face repository/revision:
-   `mmproj-google_gemma-3-4b-it-f16.gguf`
+5. **Completed in Phase 5:** offline Gemma vision now ships the matching
+   `mmproj-google_gemma-3-4b-it-f16.gguf` projector in the manifest
    (851,251,104 bytes, SHA-256
-   `8c0fb064b019a6972856aaae2c7e4792858af3ca4561be2dbf649123ba6c40cb`).
+   `8c0fb064b019a6972856aaae2c7e4792858af3ca4561be2dbf649123ba6c40cb`) and
+   runs through the shared offline Gemma 3 4B engine with no OpenRouter key
+   requirement.

@@ -346,4 +346,141 @@ void main() {
     expect(status.single.partialBytes, 0);
     expect(status.single.fraction, 1.0);
   });
+
+  test('manifest distinguishes model and projector artifacts', () {
+    final explicit = ModelInfo.fromJson('gemma', {
+      'repo': 'repo',
+      'revision': 'rev',
+      'files': [
+        {'path': 'model.gguf', 'size': 10, 'role': 'model'},
+        {'path': 'mmproj-projector.gguf', 'size': 5, 'role': 'projector'},
+      ],
+    });
+    expect(explicit.modelArtifact?.path, 'model.gguf');
+    expect(explicit.projectorArtifact?.path, 'mmproj-projector.gguf');
+    expect(explicit.hasProjector, isTrue);
+
+    final inferred = ModelInfo.fromJson('gemma', {
+      'repo': 'repo',
+      'revision': 'rev',
+      'files': [
+        {'path': 'model.gguf', 'size': 10},
+        {'path': 'mmproj-inferred.gguf', 'size': 5},
+      ],
+    });
+    expect(inferred.modelArtifact?.path, 'model.gguf');
+    expect(inferred.projectorArtifact?.path, 'mmproj-inferred.gguf');
+  });
+
+  test(
+    'shipped Gemma bundle pins both text model and vision projector',
+    () async {
+      final manifest = jsonDecode(
+        await File('assets/voice/models.json').readAsString(),
+      ) as Map<String, dynamic>;
+      final gemma = ModelInfo.fromJson(
+        'gemma-3-4b-it-q4',
+        manifest['gemma-3-4b-it-q4'] as Map<String, dynamic>,
+      );
+      expect(gemma.modelArtifact?.path, 'google_gemma-3-4b-it-Q4_K_M.gguf');
+      expect(gemma.modelArtifact?.sizeBytes, 2489758112);
+      expect(
+        gemma.projectorArtifact?.path,
+        'mmproj-google_gemma-3-4b-it-f16.gguf',
+      );
+      expect(gemma.projectorArtifact?.sizeBytes, 851251104);
+      expect(
+        gemma.projectorArtifact?.sha256Hex,
+        '8c0fb064b019a6972856aaae2c7e4792858af3ca4561be2dbf649123ba6c40cb',
+      );
+      expect(
+        gemma.files.fold<int>(0, (sum, f) => sum + (f.sizeBytes ?? 0)),
+        3341009216,
+      );
+    },
+  );
+
+  test(
+    'projector bundle downloads both files and reports combined progress',
+    () async {
+      final modelBytes = utf8.encode('MODEL');
+      final projectorBytes = utf8.encode('PROJ!');
+      final requests = <String>[];
+      final manager = OfflineModelManager.forTesting(
+        directory: directory,
+        client: MockClient((request) async {
+          requests.add(request.url.path);
+          if (request.url.path.endsWith('mmproj.gguf')) {
+            return http.Response.bytes(projectorBytes, 200);
+          }
+          return http.Response.bytes(modelBytes, 200);
+        }),
+        models: {
+          'gemma-3-4b-it-q4': ModelInfo(
+            name: 'gemma-3-4b-it-q4',
+            huggingFaceRepo: 'repo',
+            revision: 'rev',
+            files: [
+              ModelArtifact(
+                path: 'model.gguf',
+                sizeBytes: modelBytes.length,
+                role: ModelArtifactRole.model,
+              ),
+              ModelArtifact(
+                path: 'mmproj.gguf',
+                sizeBytes: projectorBytes.length,
+                role: ModelArtifactRole.projector,
+              ),
+            ],
+          ),
+        },
+      );
+
+      final modelFile = File('${directory.path}/gemma-3-4b-it-q4/model.gguf');
+      await modelFile.parent.create(recursive: true);
+      await modelFile.writeAsBytes(modelBytes);
+
+      expect(await manager.isModelAvailable('gemma-3-4b-it-q4'), isFalse);
+      final partialAvailability = await manager.modelAvailability(
+        'gemma-3-4b-it-q4',
+      );
+      expect(partialAvailability.modelReady, isTrue);
+      expect(partialAvailability.projectorReady, isFalse);
+      expect(partialAvailability.ready, isFalse);
+      final before = (await manager.downloadStatus(keys: ['gemma-3-4b-it-q4']))
+          .single;
+      expect(before.ready, isFalse);
+      expect(before.totalBytes, modelBytes.length + projectorBytes.length);
+      expect(before.downloadedBytes, modelBytes.length);
+
+      final progress = <(int, int)>[];
+      final path = await manager.getModelPathWithProgress(
+        'gemma-3-4b-it-q4',
+        (received, total) => progress.add((received, total)),
+      );
+      expect(path, modelFile.path);
+      expect(requests, hasLength(1));
+      expect(requests.single, contains('mmproj.gguf'));
+      expect(progress.last, (
+        modelBytes.length + projectorBytes.length,
+        modelBytes.length + projectorBytes.length,
+      ));
+
+      final paths = await manager.getModelPaths('gemma-3-4b-it-q4');
+      expect(paths.modelPath, modelFile.path);
+      expect(
+        paths.projectorPath,
+        '${directory.path}/gemma-3-4b-it-q4/mmproj.gguf',
+      );
+      expect(paths.hasProjector, isTrue);
+      expect(await manager.isModelAvailable('gemma-3-4b-it-q4'), isTrue);
+      final after = (await manager.downloadStatus(keys: ['gemma-3-4b-it-q4']))
+          .single;
+      expect(after.ready, isTrue);
+      expect(after.totalBytes, before.totalBytes);
+      expect(after.downloadedBytes, before.totalBytes);
+      expect(after.fraction, 1.0);
+      expect(requests, hasLength(1));
+    },
+  );
 }

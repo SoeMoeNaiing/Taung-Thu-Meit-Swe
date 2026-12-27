@@ -1,4 +1,4 @@
-"""Build the internal Android APK with configured AI access and no Appwrite admin key."""
+"""Build the internal Android APK with no Appwrite admin key."""
 import argparse
 import base64
 import hashlib
@@ -12,9 +12,6 @@ root = Path(__file__).resolve().parents[1]
 team = root / 'build/team'
 team.mkdir(parents=True, exist_ok=True)
 config = json.loads((root / 'config/dart_defines.json').read_text())
-ai_key = config.get('OPENROUTER_API_KEY', '').strip()
-if not ai_key:
-    raise RuntimeError('Missing OPENROUTER_API_KEY in config/dart_defines.json')
 parser = argparse.ArgumentParser()
 parser.add_argument('--verify-only', action='store_true')
 parser.add_argument('--arm64', action='store_true')
@@ -45,11 +42,6 @@ with zipfile.ZipFile(apk) as archive:
         data = archive.read(item)
         if any(p in data for p in patterns):
             raise RuntimeError('Appwrite admin key found. Do not distribute this APK.')
-        if item.filename.endswith('/libapp.so'):
-            if ai_key.encode() not in data and ai_key.encode('utf-16-le') not in data:
-                raise RuntimeError('Missing configured OpenRouter key in ' + item.filename)
-            if b'OpenRouter API key' in data:
-                raise RuntimeError('Unexpected key prompt in ' + item.filename)
     for abi in abis:
         for lib in ('libapp.so', 'libsqlite3.so'):
             archive.getinfo(f'lib/{abi}/{lib}')

@@ -90,8 +90,15 @@
     "files": [
       {
         "path": "google_gemma-3-4b-it-Q4_K_M.gguf",
+        "role": "model",
         "size": 2489758112,
         "sha256": "4996030242583a40aa151ff93f49ed787ac8c25e4120c3ae4588b2e2a7d1ae94"
+      },
+      {
+        "path": "mmproj-google_gemma-3-4b-it-f16.gguf",
+        "role": "projector",
+        "size": 851251104,
+        "sha256": "8c0fb064b019a6972856aaae2c7e4792858af3ca4561be2dbf649123ba6c40cb"
       }
     ]
   }

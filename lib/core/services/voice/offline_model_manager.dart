@@ -31,6 +31,36 @@ class ModelDownloadPaused implements Exception {
   String toString() => 'Download paused: $modelKey';
 }
 
+/// On-disk locations for a downloaded model bundle. [projectorPath] is the
+/// multimodal projector GGUF when the bundle has one, such as Gemma 3 vision.
+class ModelPaths {
+  const ModelPaths({required this.modelPath, this.projectorPath});
+
+  final String modelPath;
+  final String? projectorPath;
+
+  bool get hasProjector => projectorPath != null;
+}
+
+/// Per-file installation state of a bundle without starting a download.
+class ModelAvailability {
+  const ModelAvailability({
+    required this.modelPath,
+    required this.modelReady,
+    this.projectorPath,
+    this.projectorReady = false,
+  });
+
+  final String modelPath;
+  final bool modelReady;
+  final String? projectorPath;
+  final bool projectorReady;
+
+  bool get hasProjector => projectorPath != null;
+
+  bool get ready => modelReady && (!hasProjector || projectorReady);
+}
+
 /// Snapshot of one model's on-device download progress.
 class ModelDownloadStatus {
   const ModelDownloadStatus({
@@ -72,7 +102,7 @@ class OfflineModelManager {
   Directory? _modelsDir;
   http.Client? _client;
   Map<String, ModelInfo>? _models;
-  final Map<String, Future<String>> _pending = {};
+  final Map<String, Future<ModelPaths>> _pending = {};
   final Map<String, _DownloadHandle> _active = {};
 
   Future<Map<String, ModelInfo>> get models async {
@@ -105,32 +135,42 @@ class OfflineModelManager {
     return _modelsDir!;
   }
 
-  Future<String> getModelPath(String key) => _pending.putIfAbsent(
+  /// Downloads (if needed) and resolves every file in a model bundle.
+  Future<ModelPaths> getModelPaths(String key) => _pending.putIfAbsent(
     key,
     () => _runDownload(key, null).whenComplete(() {
       _pending.remove(key);
     }),
   );
 
+  /// Downloads (if needed) and returns the main model file path. Keeps the
+  /// legacy first/model file contract for text-only callers.
+  Future<String> getModelPath(String key) async =>
+      (await getModelPaths(key)).modelPath;
+
   /// Download a model with progress updates for the whole model bundle
   /// (bytes received / total bytes across all its files).
   Future<String> getModelPathWithProgress(
     String key,
     void Function(int received, int total)? onProgress,
-  ) => _pending.putIfAbsent(
-    key,
-    () => _runDownload(key, onProgress).whenComplete(() {
-      _pending.remove(key);
-    }),
-  );
+  ) {
+    return _pending
+        .putIfAbsent(
+          key,
+          () => _runDownload(key, onProgress).whenComplete(() {
+            _pending.remove(key);
+          }),
+        )
+        .then((paths) => paths.modelPath);
+  }
 
-  Future<String> _runDownload(
+  Future<ModelPaths> _runDownload(
     String key,
     void Function(int received, int total)? onProgress,
   ) {
     final handle = _DownloadHandle();
     _active[key] = handle;
-    return _getModelPathWithProgress(key, onProgress, handle).whenComplete(() {
+    return _getModelPathsWithProgress(key, onProgress, handle).whenComplete(() {
       if (identical(_active[key], handle)) _active.remove(key);
     });
   }
@@ -151,7 +191,7 @@ class OfflineModelManager {
 
   bool isDownloading(String key) => _pending.containsKey(key);
 
-  Future<String> _getModelPathWithProgress(
+  Future<ModelPaths> _getModelPathsWithProgress(
     String key,
     void Function(int received, int total)? onProgress,
     _DownloadHandle handle,
@@ -184,7 +224,21 @@ class OfflineModelManager {
       completedBytes += artifact.sizeBytes ?? await file.length();
       onProgress?.call(completedBytes, totalModel);
     }
-    return p.join(directory.path, info.files.first.path);
+    return _resolvePaths(directory.path, info);
+  }
+
+  ModelPaths _resolvePaths(String directory, ModelInfo info) {
+    final model = info.modelArtifact;
+    final projector = info.projectorArtifact;
+    return ModelPaths(
+      modelPath: p.join(
+        directory,
+        model?.path ?? (info.files.isEmpty ? '' : info.files.first.path),
+      ),
+      projectorPath: projector == null
+          ? null
+          : p.join(directory, projector.path),
+    );
   }
 
   Future<String> getModelDirectory(String key) async {
@@ -514,20 +568,36 @@ class OfflineModelManager {
     await _writeMarker(file, artifact);
   }
 
-  Future<bool> isModelAvailable(String key) async {
+  Future<bool> isModelAvailable(String key) async =>
+      (await modelAvailability(key)).ready;
+
+  /// Checks each artifact of a bundle on disk without downloading anything.
+  /// Distinguishes a missing model file from a missing projector so vision
+  /// callers can show a clear error and the download panel can resume.
+  Future<ModelAvailability> modelAvailability(String key) async {
     final info = (await models)[key];
-    if (info == null) return false;
-    final directory = p.join((await _directory).path, key);
-    for (final artifact in info.files) {
-      if (!await _valid(
-        File(p.join(directory, artifact.path)),
-        artifact,
-        cacheMarker: true,
-      )) {
-        return false;
-      }
+    if (info == null) {
+      return const ModelAvailability(modelPath: '', modelReady: false);
     }
-    return true;
+    final directory = p.join((await _directory).path, key);
+    final model = info.modelArtifact;
+    final modelPath = p.join(directory, model?.path ?? '');
+    final modelReady =
+        model != null &&
+        await _valid(File(modelPath), model, cacheMarker: true);
+    final projector = info.projectorArtifact;
+    final projectorPath = projector == null
+        ? null
+        : p.join(directory, projector.path);
+    final projectorReady =
+        projector != null &&
+        await _valid(File(projectorPath!), projector, cacheMarker: true);
+    return ModelAvailability(
+      modelPath: modelPath,
+      modelReady: modelReady,
+      projectorPath: projectorPath,
+      projectorReady: projectorReady,
+    );
   }
 
   /// Detailed per-model byte progress, including resumable `.part` files.
@@ -578,6 +648,28 @@ class OfflineModelManager {
   }
 }
 
+enum ModelArtifactRole {
+  model,
+  projector;
+
+  static ModelArtifactRole parse(String? raw, {String? path}) {
+    final value = raw?.trim().toLowerCase();
+    if (value == 'projector' || value == 'mmproj' || value == 'vision') {
+      return projector;
+    }
+    if (value == 'model' || value == 'weights' || value == 'text') {
+      return model;
+    }
+    if (path != null && _looksLikeProjectorPath(path)) return projector;
+    return model;
+  }
+}
+
+bool _looksLikeProjectorPath(String path) {
+  final name = p.basename(path).toLowerCase();
+  return name.startsWith('mmproj') || name.contains('mmproj');
+}
+
 class ModelInfo {
   const ModelInfo({
     required this.name,
@@ -591,26 +683,52 @@ class ModelInfo {
         name: name,
         huggingFaceRepo: json['repo'] as String,
         revision: json['revision'] as String,
-        files: (json['files'] as List)
-            .map(
-              (value) => ModelArtifact(
-                path: value['path'] as String,
-                sizeBytes: value['size'] as int?,
-                sha256Hex: value['sha256'] as String?,
-              ),
-            )
-            .toList(),
+        files: (json['files'] as List).map((value) {
+          final path = value['path'] as String;
+          return ModelArtifact(
+            path: path,
+            sizeBytes: value['size'] as int?,
+            sha256Hex: value['sha256'] as String?,
+            role: ModelArtifactRole.parse(value['role'] as String?, path: path),
+          );
+        }).toList(),
       );
 
   final String name;
   final String huggingFaceRepo;
   final String revision;
   final List<ModelArtifact> files;
+
+  ModelArtifact? get modelArtifact {
+    for (final file in files) {
+      if (!file.isProjector) return file;
+    }
+    return files.isEmpty ? null : files.first;
+  }
+
+  ModelArtifact? get projectorArtifact {
+    for (final file in files) {
+      if (file.isProjector) return file;
+    }
+    return null;
+  }
+
+  bool get hasProjector => projectorArtifact != null;
 }
 
 class ModelArtifact {
-  const ModelArtifact({required this.path, this.sizeBytes, this.sha256Hex});
+  const ModelArtifact({
+    required this.path,
+    this.sizeBytes,
+    this.sha256Hex,
+    this.role = ModelArtifactRole.model,
+  });
+
   final String path;
   final int? sizeBytes;
   final String? sha256Hex;
+  final ModelArtifactRole role;
+
+  bool get isProjector =>
+      role == ModelArtifactRole.projector || _looksLikeProjectorPath(path);
 }

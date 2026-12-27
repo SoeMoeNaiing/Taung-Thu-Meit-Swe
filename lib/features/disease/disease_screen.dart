@@ -126,7 +126,12 @@ class _DiseaseScreenState extends ConsumerState<DiseaseScreen> {
       final detector = await ref.read(diseaseDetectorProvider.future);
       outcome = await detector
           .detect(image.path)
-          .timeout(const Duration(seconds: 45));
+          .timeout(const Duration(seconds: 180));
+    } on TimeoutException {
+      outcome = DetectionOutcome.failure(
+        error: 'Offline image analysis timed out. Please try again.',
+        errorCode: 'timeout',
+      );
     } catch (e) {
       outcome = DetectionOutcome.failure(error: e.toString());
     }
@@ -141,12 +146,15 @@ class _DiseaseScreenState extends ConsumerState<DiseaseScreen> {
     );
     final result = outcome.detection;
     String? message = outcome.error;
-    if (result == null &&
-        (outcome.httpStatus == 503 ||
-            (outcome.error?.contains('503') ?? false))) {
-      message = my
-          ? 'AI ဝန်ဆောင်မှု ယာယီမရနိုင်ပါ။ ခဏစောင့်ပြီး ဤဓာတ်ပုံဖြင့် ထပ်စမ်းပါ။'
-          : 'The AI service is temporarily busy. Wait a moment and retry this photo.';
+    if (result == null) {
+      if (outcome.httpStatus == 503 ||
+          (outcome.error?.contains('503') ?? false)) {
+        message = my
+            ? 'AI ဝန်ဆောင်မှု ယာယီမရနိုင်ပါ။ ခဏစောင့်ပြီး ဤဓာတ်ပုံဖြင့် ထပ်စမ်းပါ။'
+            : 'The AI service is temporarily busy. Wait a moment and retry this photo.';
+      } else {
+        message = _friendlyDetectionError(outcome, my) ?? message;
+      }
     }
     if (result != null) {
       try {
@@ -167,6 +175,45 @@ class _DiseaseScreenState extends ConsumerState<DiseaseScreen> {
     });
     if (result != null && !result.isHealthy) {
       unawaited(_loadKnowledge(result));
+    }
+  }
+
+  String? _friendlyDetectionError(DetectionOutcome outcome, bool my) {
+    switch (outcome.errorCode) {
+      case 'modelUnavailable':
+        return my
+            ? 'အော့ဖ်လိုင်း Gemma မော်ဒယ်ကို မဒေါင်းလုဒ်ရသေးပါ။ အော့ဖ်လိုင်းမော်ဒယ်များကို ဒေါင်းလုဒ်လုပ်ပြီး ထပ်စမ်းပါ။'
+            : 'The offline Gemma model is not downloaded. Download the offline AI models and try again.';
+      case 'projectorMissing':
+        return my
+            ? 'အော့ဖ်လိုင်း ရူပါရုံမော်ဒယ်ဖိုင် မပြည့်စုံပါ။ အော့ဖ်လိုင်းမော်ဒယ်များကို ဒေါင်းလုဒ်လုပ်ပြီး ထပ်စမ်းပါ။'
+            : 'The offline vision model file is missing. Download the offline AI models and try again.';
+      case 'visionUnsupported':
+        return my
+            ? 'ဤစက်ပစ္စည်းတွင် အော့ဖ်လိုင်း ဓာတ်ပုံစစ်ဆေးမှုကို မပံ့ပိုးပါ။'
+            : 'Offline image analysis is not supported on this device runtime.';
+      case 'generationFailed':
+        return my
+            ? 'အော့ဖ်လိုင်း ဓာတ်ပုံစစ်ဆေးမှု မအောင်မြင်ပါ။ ထပ်စမ်းပါ။'
+            : 'Offline image analysis failed. Please try again.';
+      case 'emptyResponse':
+        return my
+            ? 'မော်ဒယ်မှ အဖြေမရရှိပါ။ ထပ်စမ်းပါ။'
+            : 'The offline model returned no answer. Please try again.';
+      case 'invalidJson':
+        return my
+            ? 'မော်ဒယ်အဖြေကို ဖတ်၍မရပါ။ ထပ်စမ်းပါ။'
+            : 'The offline model answer could not be read. Please try again.';
+      case 'timeout':
+        return my
+            ? 'အော့ဖ်လိုင်း ဓာတ်ပုံစစ်ဆေးမှု အချိန်ကြာမြင့်လွန်းပါသည်။ ထပ်စမ်းပါ။'
+            : 'Offline image analysis timed out. Please try again.';
+      case 'imageInvalid':
+        return my
+            ? 'ဓာတ်ပုံကို ဖတ်၍မရပါ။ အခြားဓာတ်ပုံဖြင့် ထပ်စမ်းပါ။'
+            : 'This photo could not be read. Try another photo.';
+      default:
+        return null;
     }
   }
 

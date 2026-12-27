@@ -5,6 +5,7 @@ class DetectionOutcome {
     this.detection,
     this.rawContent,
     this.error,
+    this.errorCode,
     this.httpStatus,
     this.finishReason,
     this.promptTokens,
@@ -15,6 +16,9 @@ class DetectionOutcome {
   final DiseaseDetection? detection;
   final String? rawContent;
   final String? error;
+
+  /// Stable machine-readable failure code (for localizing offline errors).
+  final String? errorCode;
   final int? httpStatus;
   final String? finishReason;
   final int? promptTokens;
@@ -43,6 +47,7 @@ class DetectionOutcome {
 
   factory DetectionOutcome.failure({
     required String error,
+    String? errorCode,
     String? rawContent,
     int? httpStatus,
     String? finishReason,
@@ -51,6 +56,7 @@ class DetectionOutcome {
     int? reasoningTokens,
   }) => DetectionOutcome._(
     error: error,
+    errorCode: errorCode,
     rawContent: rawContent,
     httpStatus: httpStatus,
     finishReason: finishReason,

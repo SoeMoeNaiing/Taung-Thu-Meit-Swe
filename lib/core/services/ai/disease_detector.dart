@@ -17,10 +17,10 @@ class MedicationSuggestion {
 
   factory MedicationSuggestion.fromJson(Map<String, dynamic> j) =>
       MedicationSuggestion(
-        name: (j['name'] as String?) ?? '',
-        activeIngredient: (j['activeIngredient'] as String?) ?? '',
-        dosage: (j['dosage'] as String?) ?? '',
-        note: (j['note'] as String?) ?? '',
+        name: _asString(j['name']),
+        activeIngredient: _asString(j['activeIngredient']),
+        dosage: _asString(j['dosage']),
+        note: _asString(j['note']),
       );
 
   Map<String, dynamic> toJson() => {
@@ -66,19 +66,23 @@ class DiseaseDetection {
     final medsRaw = json['medications'];
     final symptomsRaw = json['symptoms'];
     return DiseaseDetection(
-      plant: (json['plant'] as String?) ?? '',
-      isHealthy: (json['isHealthy'] as bool?) ?? false,
-      disease: (json['disease'] as String?) ?? '',
-      confidence: ((json['confidence'] as num?) ?? 0).toDouble(),
+      plant: _asString(json['plant']),
+      isHealthy: _asBool(json['isHealthy']),
+      disease: _asString(json['disease']),
+      confidence: _asDouble(json['confidence']),
       symptoms: symptomsRaw is List
-          ? symptomsRaw.map((e) => e.toString()).toList()
+          ? symptomsRaw.map(_asString).where((e) => e.isNotEmpty).toList()
           : const [],
-      treatment: (json['treatment'] as String?) ?? '',
-      prevention: (json['prevention'] as String?) ?? '',
+      treatment: _asString(json['treatment']),
+      prevention: _asString(json['prevention']),
       medications: medsRaw is List
           ? medsRaw
-                .whereType<Map<String, dynamic>>()
-                .map(MedicationSuggestion.fromJson)
+                .whereType<Map>()
+                .map(
+                  (e) => MedicationSuggestion.fromJson(
+                    Map<String, dynamic>.from(e),
+                  ),
+                )
                 .toList()
           : const [],
       model: model,
@@ -144,6 +148,30 @@ class DiseaseDetection {
 
 abstract class DiseaseDetector {
   Future<DetectionOutcome> detect(String imagePath);
+}
+
+String _asString(Object? value) {
+  if (value == null) return '';
+  return value.toString().trim();
+}
+
+double _asDouble(Object? value) {
+  if (value is num) return value.toDouble();
+  if (value is String) return double.tryParse(value.trim()) ?? 0;
+  return 0;
+}
+
+bool _asBool(Object? value) {
+  if (value is bool) return value;
+  if (value is num) return value != 0;
+  if (value is String) {
+    final normalized = value.trim().toLowerCase();
+    return normalized == 'true' ||
+        normalized == 'yes' ||
+        normalized == '1' ||
+        normalized == 'ဟုတ်';
+  }
+  return false;
 }
 
 /// Kept so anything still importing the old interface compiles.
