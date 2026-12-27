@@ -231,6 +231,7 @@ class _DiseaseScreenState extends ConsumerState<DiseaseScreen> {
 
     return Scaffold(
       appBar: AppBar(
+        leading: Navigator.of(context).canPop() ? const FarmBackButton() : null,
         title: Text(context.tr('Disease scan', 'ရောဂါစစ်ဆေးခြင်း')),
         actions: [
           IconButton(
@@ -267,12 +268,12 @@ class _DiseaseScreenState extends ConsumerState<DiseaseScreen> {
           FilledButton.icon(
             onPressed: (_image == null || _busy) ? null : _detect,
             icon: _busy
-                ? const SizedBox(
+                ? SizedBox(
                     width: 18,
                     height: 18,
                     child: CircularProgressIndicator(
                       strokeWidth: 2,
-                      color: Colors.white,
+                      color: Theme.of(context).colorScheme.onPrimary,
                     ),
                   )
                 : const Icon(Icons.biotech),

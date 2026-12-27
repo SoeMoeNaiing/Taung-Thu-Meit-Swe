@@ -100,7 +100,7 @@ class MarketBanner extends StatelessWidget {
             ),
             child: Icon(
               sell ? Icons.add : Icons.arrow_forward,
-              color: Colors.white,
+              color: Theme.of(context).colorScheme.onPrimary,
               size: 20,
             ),
           ),
@@ -1135,6 +1135,9 @@ class _SellScreenState extends ConsumerState<SellScreen> {
       canPop: !busy,
       child: Scaffold(
         appBar: AppBar(
+          leading: Navigator.of(context).canPop()
+              ? const FarmBackButton()
+              : null,
           title: Text(
             editing
                 ? t('Edit listing', 'ကြော်ငြာ ပြင်ဆင်ရန်')

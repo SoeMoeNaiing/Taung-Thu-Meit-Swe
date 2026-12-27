@@ -19,6 +19,7 @@ class OrdersScreen extends ConsumerWidget {
     final userId = ref.watch(currentUserIdProvider);
     return Scaffold(
       appBar: AppBar(
+        leading: Navigator.of(context).canPop() ? const FarmBackButton() : null,
         title: Text(context.tr('My orders', 'ကျွန်ုပ်၏ အော်ဒါများ')),
       ),
       body: _OrdersBody(key: ValueKey(userId), userId: userId),

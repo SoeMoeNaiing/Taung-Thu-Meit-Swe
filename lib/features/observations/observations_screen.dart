@@ -86,7 +86,12 @@ class _ObservationsScreenState extends ConsumerState<ObservationsScreen> {
       final disabled = Center(child: Text(l10n.featureDisabled));
       if (!widget.showAppBar) return disabled;
       return Scaffold(
-        appBar: AppBar(title: Text(l10n.observationsTitle)),
+        appBar: AppBar(
+          leading: Navigator.of(context).canPop()
+              ? const FarmBackButton()
+              : null,
+          title: Text(l10n.observationsTitle),
+        ),
         body: disabled,
       );
     }
@@ -295,7 +300,10 @@ class _ObservationsScreenState extends ConsumerState<ObservationsScreen> {
     if (!widget.showAppBar) return content;
 
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.observationsTitle)),
+      appBar: AppBar(
+        leading: Navigator.of(context).canPop() ? const FarmBackButton() : null,
+        title: Text(l10n.observationsTitle),
+      ),
       body: content,
     );
   }
@@ -716,7 +724,10 @@ class _ScanDetailPage extends StatelessWidget {
         '${material.formatMediumDate(date)} · ${material.formatTimeOfDay(TimeOfDay.fromDateTime(date))}';
     final photo = scan.photo;
     return Scaffold(
-      appBar: AppBar(title: Text(my ? 'စစ်ဆေးမှုရလဒ်' : 'Scan result')),
+      appBar: AppBar(
+        leading: Navigator.of(context).canPop() ? const FarmBackButton() : null,
+        title: Text(my ? 'စစ်ဆေးမှုရလဒ်' : 'Scan result'),
+      ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
         children: [
@@ -1132,12 +1143,12 @@ class _NoteComposerSheetState extends ConsumerState<_NoteComposerSheet> {
                     ),
                   ),
                   icon: _saving
-                      ? const SizedBox(
+                      ? SizedBox(
                           width: 18,
                           height: 18,
                           child: CircularProgressIndicator(
                             strokeWidth: 2,
-                            color: Colors.white,
+                            color: Theme.of(context).colorScheme.onPrimary,
                           ),
                         )
                       : const Icon(Icons.save_outlined),

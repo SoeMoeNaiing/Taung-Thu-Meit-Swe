@@ -744,7 +744,9 @@ class _ModeButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-    final foreground = selected ? Colors.white : colors.brandPrimary;
+    final foreground = selected
+        ? Theme.of(context).colorScheme.onPrimary
+        : colors.brandPrimary;
     return Semantics(
       button: true,
       selected: selected,

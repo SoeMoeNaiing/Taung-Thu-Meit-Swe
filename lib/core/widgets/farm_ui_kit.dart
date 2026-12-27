@@ -1,3 +1,5 @@
+import 'dart:ui' show ImageFilter;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -201,6 +203,7 @@ class _LanguageSegment extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
+    final onPrimary = Theme.of(context).colorScheme.onPrimary;
     return Expanded(
       child: SizedBox(
         height: height,
@@ -209,7 +212,7 @@ class _LanguageSegment extends StatelessWidget {
             duration: const Duration(milliseconds: 180),
             curve: Curves.easeOut,
             style: TextStyle(
-              color: selected ? Colors.white : colors.brandPrimary,
+              color: selected ? onPrimary : colors.brandPrimary,
               fontSize: 12.5,
               fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
               letterSpacing: selected ? 0.2 : 0,
@@ -272,6 +275,319 @@ class FarmCard extends StatelessWidget {
   }
 }
 
+/// Root backdrop with soft ambient radial lights. Place behind glass surfaces
+/// so dark-mode cards pick up a subtle mint/amber glow without hurting contrast.
+class FarmAmbientBackground extends StatelessWidget {
+  const FarmAmbientBackground({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            Color.lerp(colors.bgPage, colors.ambientGlowA, 0.35) ??
+                colors.bgPage,
+            colors.bgPage,
+            Color.lerp(colors.bgPage, colors.ambientGlowB, 0.20) ??
+                colors.bgPage,
+          ],
+          stops: const [0, 0.45, 1],
+        ),
+      ),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          IgnorePointer(
+            child: Stack(
+              children: [
+                Positioned(
+                  top: -96,
+                  right: -80,
+                  child: _AmbientGlow(color: colors.ambientGlowA, size: 280),
+                ),
+                Positioned(
+                  top: 280,
+                  left: -120,
+                  child: _AmbientGlow(color: colors.ambientGlowB, size: 260),
+                ),
+              ],
+            ),
+          ),
+          child,
+        ],
+      ),
+    );
+  }
+}
+
+class _AmbientGlow extends StatelessWidget {
+  const _AmbientGlow({required this.color, required this.size});
+
+  final Color color;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: RadialGradient(colors: [color, color.withValues(alpha: 0)]),
+      ),
+    );
+  }
+}
+
+/// Translucent blurred surface layered over [FarmAmbientBackground]. Use for
+/// hero-adjacent cards; dense lists should keep using [FarmCard] for contrast.
+class FarmGlassSurface extends StatelessWidget {
+  const FarmGlassSurface({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsets.all(16),
+    this.margin = EdgeInsets.zero,
+    this.radius = FarmLayout.radiusHero,
+    this.blur = 16,
+    this.tintColor,
+    this.borderColor,
+    this.onTap,
+    this.shadow = true,
+  });
+
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+  final EdgeInsetsGeometry margin;
+  final double radius;
+  final double blur;
+  final Color? tintColor;
+  final Color? borderColor;
+  final VoidCallback? onTap;
+  final bool shadow;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    final shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(radius),
+      side: BorderSide(color: borderColor ?? colors.glassBorder, width: 1),
+    );
+
+    Widget surface = Material(
+      color: Colors.transparent,
+      shape: shape,
+      clipBehavior: Clip.antiAlias,
+      child: Ink(
+        decoration: BoxDecoration(
+          color: tintColor ?? colors.glassSurface,
+          borderRadius: BorderRadius.circular(radius),
+          border: Border.all(
+            color: borderColor ?? colors.glassBorder,
+            width: 1,
+          ),
+        ),
+        child: onTap == null
+            ? Padding(padding: padding, child: child)
+            : FarmPressable(
+                pressedScale: 0.985,
+                child: InkWell(
+                  onTap: onTap,
+                  borderRadius: BorderRadius.circular(radius),
+                  child: Padding(padding: padding, child: child),
+                ),
+              ),
+      ),
+    );
+
+    Widget glass = ClipRRect(
+      borderRadius: BorderRadius.circular(radius),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: blur, sigmaY: blur),
+        child: surface,
+      ),
+    );
+
+    if (shadow) {
+      glass = DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(radius),
+          boxShadow: [
+            BoxShadow(
+              color: colors.shadowSoft,
+              blurRadius: 24,
+              offset: const Offset(0, 10),
+            ),
+          ],
+        ),
+        child: glass,
+      );
+    }
+
+    return margin == EdgeInsets.zero
+        ? glass
+        : Padding(padding: margin, child: glass);
+  }
+}
+
+/// Full-bleed editorial hero with gradient, ambient highlights and one primary
+/// action. The caller supplies the action button so contrast colors stay clear.
+class FarmFullBleedHero extends StatelessWidget {
+  const FarmFullBleedHero({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    this.action,
+    this.badge,
+    this.assetImage = 'assets/farmer.png',
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final Widget? action;
+  final Widget? badge;
+  final String? assetImage;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return ClipRRect(
+      borderRadius: const BorderRadius.vertical(bottom: Radius.circular(28)),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [colors.heroStart, colors.heroEnd],
+          ),
+        ),
+        child: Stack(
+          children: [
+            Positioned(
+              top: -72,
+              right: -56,
+              child: IgnorePointer(
+                child: Container(
+                  width: 232,
+                  height: 232,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: RadialGradient(
+                      colors: [
+                        colors.onHero.withValues(alpha: isDark ? 0.20 : 0.16),
+                        colors.onHero.withValues(alpha: 0),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            if (assetImage != null)
+              Positioned(
+                right: 4,
+                bottom: 4,
+                child: IgnorePointer(
+                  child: Opacity(
+                    opacity: isDark ? 0.12 : 0.16,
+                    child: Image.asset(assetImage!, width: 132, height: 132),
+                  ),
+                ),
+              ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 24, 20, 28),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        width: 52,
+                        height: 52,
+                        decoration: BoxDecoration(
+                          color: colors.onHero.withValues(alpha: 0.16),
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(
+                            color: colors.onHero.withValues(alpha: 0.24),
+                          ),
+                        ),
+                        child: Icon(icon, color: colors.onHero, size: 28),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (badge != null) ...[
+                              badge!,
+                              const SizedBox(height: 6),
+                            ],
+                            Text(
+                              title,
+                              style: Theme.of(context).textTheme.headlineSmall
+                                  ?.copyWith(
+                                    color: colors.onHero,
+                                    fontSize: 24,
+                                    fontWeight: FontWeight.w700,
+                                    height: 1.25,
+                                  ),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              subtitle,
+                              style: Theme.of(context).textTheme.bodySmall
+                                  ?.copyWith(
+                                    color: colors.onHero.withValues(
+                                      alpha: 0.86,
+                                    ),
+                                    fontSize: 13.5,
+                                    height: 1.42,
+                                  ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (action != null) ...[const SizedBox(height: 20), action!],
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Visible, accessible back control for pushed screens. Falls back to a safe
+/// no-op when the screen is rendered without a route below it.
+class FarmBackButton extends StatelessWidget {
+  const FarmBackButton({super.key, this.onPressed, this.tooltip, this.color});
+
+  final VoidCallback? onPressed;
+  final String? tooltip;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    return IconButton(
+      onPressed: onPressed ?? () => Navigator.of(context).maybePop(),
+      tooltip: tooltip ?? MaterialLocalizations.of(context).backButtonTooltip,
+      icon: Icon(Icons.arrow_back_rounded, color: color ?? colors.textMain),
+    );
+  }
+}
+
 /// Pale mint hero used for the primary action on a screen.
 class FarmHeroCard extends StatelessWidget {
   const FarmHeroCard({
@@ -316,7 +632,8 @@ class FarmHeroCard extends StatelessWidget {
                 iconSize: 26,
                 radius: 14,
                 background: iconBackground ?? accent,
-                foreground: iconForeground ?? Colors.white,
+                foreground:
+                    iconForeground ?? Theme.of(context).colorScheme.onPrimary,
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -559,7 +876,8 @@ class FarmActionButton extends StatelessWidget {
       case FarmButtonVariant.primary:
         final style = FilledButton.styleFrom(
           backgroundColor: background ?? colors.brandPrimary,
-          foregroundColor: foreground ?? Colors.white,
+          foregroundColor:
+              foreground ?? Theme.of(context).colorScheme.onPrimary,
           minimumSize: Size(0, minHeight),
           padding:
               padding ??

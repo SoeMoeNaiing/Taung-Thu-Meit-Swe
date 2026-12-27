@@ -478,12 +478,12 @@ class _ProductBuySheetState extends ConsumerState<_ProductBuySheet> {
                   ),
                 ),
                 icon: _busy
-                    ? const SizedBox(
+                    ? SizedBox(
                         width: 18,
                         height: 18,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          color: Colors.white,
+                          color: Theme.of(context).colorScheme.onPrimary,
                         ),
                       )
                     : const Icon(Icons.shopping_bag_outlined, size: 20),
@@ -522,12 +522,8 @@ class _ProductBuySheetState extends ConsumerState<_ProductBuySheet> {
             size: 68,
             iconSize: 38,
             radius: 20,
-            background: _queued
-                ? colors.accentHarvestTint
-                : colors.brandTint,
-            foreground: _queued
-                ? colors.accentHarvest
-                : colors.brandPrimary,
+            background: _queued ? colors.accentHarvestTint : colors.brandTint,
+            foreground: _queued ? colors.accentHarvest : colors.brandPrimary,
           ),
         ),
         const SizedBox(height: 14),
