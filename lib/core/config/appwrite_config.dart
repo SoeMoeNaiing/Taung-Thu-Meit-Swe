@@ -45,4 +45,10 @@ class AppwriteConfig {
     'APPWRITE_SHOPS_BUCKET_ID',
     defaultValue: 'agricultural-documents',
   );
+
+  /// Public Node function that fronts trusted backend workflows.
+  static const String apiFunctionId = String.fromEnvironment(
+    'APPWRITE_API_FUNCTION_ID',
+    defaultValue: 'agrilink-api',
+  );
 }
