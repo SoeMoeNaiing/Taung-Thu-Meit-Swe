@@ -43,6 +43,27 @@ class _FakeOrderRepo implements ShopOrderRepository {
       orders;
 
   @override
+  Future<OrderPage> listForUserPage(
+    String userId, {
+    int limit = 20,
+    String? cursor,
+  }) async {
+    var start = 0;
+    if (cursor != null && cursor.isNotEmpty) {
+      final index = orders.indexWhere((order) => order.id == cursor);
+      start = index < 0 ? orders.length : index + 1;
+    }
+    final end = (start + limit).clamp(0, orders.length);
+    final page = orders.sublist(start, end);
+    final hasMore = end < orders.length;
+    return OrderPage(
+      rows: page,
+      hasMore: hasMore,
+      nextCursor: hasMore && page.isNotEmpty ? page.last.id : null,
+    );
+  }
+
+  @override
   Future<List<OrderRow>> listForUserAtShop(
     String userId,
     String shopId,
@@ -121,4 +142,92 @@ void main() {
       expect(find.text('10,000 MMK'), findsNWidgets(2));
     },
   );
+
+  testWidgets('order history loads more pages as the farmer scrolls', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(390, 800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    SharedPreferences.setMockInitialValues({
+      'app_locale_code': 'en',
+      kUserIdPrefsKey: 'farmer-1',
+    });
+    final prefs = await SharedPreferences.getInstance();
+    final tables = FakeTablesDB()
+      ..seedRow('shops', 'shop-1', {
+        'name': 'Taungoo Agro',
+        'status': 'verified',
+      })
+      ..seedRow('products', 'product-1', {
+        'name': 'Fungicide Plus',
+        'price': 5000,
+        'stock': 5,
+        'unit': 'bottle',
+        'shopId': 'shop-1',
+        'available': true,
+      });
+    final orders = [
+      for (var i = 0; i < 23; i++)
+        OrderRow(
+          id: 'order-${i.toString().padLeft(2, '0')}',
+          orderId: 'ORD-PAGE-${i.toString().padLeft(2, '0')}',
+          ownerUserId: 'farmer-1',
+          shopId: 'shop-1',
+          itemId: 'product-1',
+          quantity: 1,
+          totalMmk: 1000,
+          status: 'pending',
+          createdAt: DateTime.utc(
+            2026,
+            12,
+            1,
+          ).add(Duration(hours: 23 - i)).toIso8601String(),
+          farmerPhone: '0912345678',
+        ),
+    ];
+    final repo = _FakeOrderRepo(orders);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          shopOrderRepositoryProvider.overrideWithValue(repo),
+          diseaseDataServiceProvider.overrideWithValue(
+            DiseaseDataService(tables),
+          ),
+        ],
+        child: MaterialApp(
+          locale: const Locale('en'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          theme: AppTheme.light(languageCode: 'en'),
+          home: const OrdersScreen(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('20 orders'), findsOneWidget);
+    expect(find.text('ORD-PAGE-00'), findsOneWidget);
+    expect(find.text('ORD-PAGE-20'), findsNothing);
+
+    await tester.drag(
+      find.byKey(const Key('orders_list')),
+      const Offset(0, -4000),
+    );
+    await tester.pumpAndSettle();
+    await tester.drag(
+      find.byKey(const Key('orders_list')),
+      const Offset(0, -4000),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('ORD-PAGE-22'), findsOneWidget);
+
+    await tester.drag(
+      find.byKey(const Key('orders_list')),
+      const Offset(0, 6000),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('23 orders'), findsOneWidget);
+  });
 }

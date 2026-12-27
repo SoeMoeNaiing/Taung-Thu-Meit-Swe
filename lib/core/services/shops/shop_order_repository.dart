@@ -11,6 +11,7 @@ import '../sync/offline_sync_status.dart';
 import '../sync/sync_hooks.dart';
 import 'farmer_phone.dart';
 import 'shop_order_local_store.dart';
+import 'shop_order_rate_guard.dart';
 
 class OrderRow {
   final String id;
@@ -77,6 +78,15 @@ class OrderException implements Exception {
   String toString() => message;
 }
 
+/// One cursor page of shop orders ordered newest first.
+class OrderPage {
+  const OrderPage({required this.rows, required this.hasMore, this.nextCursor});
+
+  final List<OrderRow> rows;
+  final bool hasMore;
+  final String? nextCursor;
+}
+
 /// Receipt returned from a committed shop order.
 class PlacedOrder {
   const PlacedOrder({
@@ -100,20 +110,35 @@ class ShopOrderRepository {
   factory ShopOrderRepository(
     TablesDB tables, {
     ShopOrderLocalStore? localStore,
+    ShopOrderRateGuard? rateGuard,
     void Function()? onLocalChange,
     void Function()? onSyncRequested,
-  }) =>
-      ShopOrderRepository._(tables, localStore, onLocalChange, onSyncRequested);
+  }) {
+    final guard =
+        rateGuard ??
+        (localStore == null
+            ? null
+            : ShopOrderRateGuard(prefs: localStore.prefs));
+    return ShopOrderRepository._(
+      tables,
+      localStore,
+      guard,
+      onLocalChange,
+      onSyncRequested,
+    );
+  }
 
   ShopOrderRepository._(
     this._tables,
     this._localStore,
+    this._rateGuard,
     this._onLocalChange,
     this._onSyncRequested,
   );
 
   final TablesDB _tables;
   final ShopOrderLocalStore? _localStore;
+  final ShopOrderRateGuard? _rateGuard;
   final void Function()? _onLocalChange;
   final void Function()? _onSyncRequested;
 
@@ -186,6 +211,19 @@ class ShopOrderRepository {
       );
     }
 
+    final guard = _rateGuard;
+    if (guard != null) {
+      final decision = await guard.reserve(uid);
+      if (!decision.allowed) {
+        throw OrderException(
+          'rate_limited',
+          decision.scope == 'hour'
+              ? 'You have reached the hourly order limit. Please try again later.'
+              : 'Too many orders in a short time. Please wait a moment and try again.',
+        );
+      }
+    }
+
     final now = DateTime.now().toUtc();
     final attempt = ID.unique();
     final rowId = deterministicRowId('shop_order', '$uid|$attempt');
@@ -233,10 +271,24 @@ class ShopOrderRepository {
       }
       return placed;
     } catch (error) {
+      if (error is AppwriteException && error.code == 429) {
+        throw const OrderException(
+          'rate_limited',
+          'The shop service is receiving too many orders right now. Please wait a moment and try again.',
+        );
+      }
       if (store != null &&
           isOfflineNetworkError(error) &&
           localPrice != null &&
           localPrice >= 0) {
+        final maxQueued =
+            guard?.maxQueuedOrders ?? ShopOrderRateGuard.defaultMaxQueuedOrders;
+        if (store.readQueue(uid).length >= maxQueued) {
+          throw const OrderException(
+            'queue_full',
+            'Too many orders are waiting to sync. Connect to the internet and try again.',
+          );
+        }
         final total = (localPrice * quantity).round();
         final queued = OrderRow(
           id: rowId,
@@ -396,6 +448,30 @@ class ShopOrderRepository {
         },
       );
 
+      // Record the stock reservation in the shared inventory ledger in the
+      // same transaction. Production keeps `inventory_transactions` admin-only
+      // (rowSecurity with superadmin/departmentadmin labels), so anonymous
+      // farmer writes fall back gracefully instead of rolling back the order.
+      final actorId = uid.length > 36 ? uid.substring(0, 36) : uid;
+      try {
+        await _tables.createRow(
+          databaseId: AppwriteConfig.databaseId,
+          tableId: AppwriteConfig.inventoryTransactionsTableId,
+          rowId: deterministicRowId('inventory_tx', rowId),
+          transactionId: transaction.$id,
+          data: {
+            'shopId': shopId,
+            'productId': productId,
+            'quantity': -quantity,
+            'reason': 'Order reservation',
+            'actorId': actorId,
+            'orderId': rowId,
+          },
+        );
+      } on AppwriteException catch (error) {
+        if (error.code != 401 && error.code != 403) rethrow;
+      }
+
       await _tables.updateTransaction(
         transactionId: transaction.$id,
         commit: true,
@@ -421,9 +497,25 @@ class ShopOrderRepository {
   }
 
   Future<List<OrderRow>> listForUser(String userId, {int limit = 50}) async {
+    final page = await listForUserPage(userId, limit: limit);
+    return page.rows.take(limit).toList(growable: false);
+  }
+
+  /// Cursor-paginated order history ordered newest first. Fetches one extra
+  /// row to report whether another page exists without an extra request.
+  Future<OrderPage> listForUserPage(
+    String userId, {
+    int limit = 20,
+    String? cursor,
+  }) async {
+    if (limit < 1 || limit > 100) {
+      throw ArgumentError.value(limit, 'limit', 'Must be 1..100');
+    }
     final uid = userId.trim();
     final storeKey = uid.isEmpty ? userId : uid;
     final store = _localStore;
+    final currentCursor = (cursor ?? '').trim();
+    final firstPage = currentCursor.isEmpty;
     try {
       final res = await _tables.listRows(
         databaseId: AppwriteConfig.databaseId,
@@ -431,31 +523,109 @@ class ShopOrderRepository {
         queries: [
           Query.equal('owner_user_id', [userId]),
           Query.orderDesc('created_at'),
-          Query.limit(limit),
+          if (!firstPage) Query.cursorAfter(currentCursor),
+          Query.limit(limit + 1),
         ],
       );
-      final serverRows = res.rows
+      final fetched = res.rows
           .map((r) => OrderRow.fromRow(r.data, r.$id))
           .toList(growable: false);
-      if (store == null) return serverRows;
-      try {
-        await store.writeCache(storeKey, serverRows);
-      } catch (_) {}
-      final merged = _mergeOrders(serverRows, store.readQueue(storeKey));
-      return merged.take(limit).toList(growable: false);
+      final hasMore = fetched.length > limit;
+      final serverRows = fetched.take(limit).toList(growable: false);
+      final nextCursor = hasMore && serverRows.isNotEmpty
+          ? serverRows.last.id
+          : null;
+      if (store == null) {
+        return OrderPage(
+          rows: serverRows,
+          hasMore: hasMore,
+          nextCursor: nextCursor,
+        );
+      }
+      await _cacheOrderPage(store, storeKey, serverRows, firstPage: firstPage);
+      final merged = firstPage
+          ? _mergeOrders(serverRows, store.readQueue(storeKey))
+          : serverRows;
+      return OrderPage(rows: merged, hasMore: hasMore, nextCursor: nextCursor);
     } catch (error) {
       if (store != null && isOfflineNetworkError(error)) {
-        final queued = store.readQueue(storeKey);
-        final queuedIds = {for (final row in queued) row.id};
-        final cached = store
-            .readCache(storeKey)
-            .where((row) => !queuedIds.contains(row.id))
-            .toList(growable: false);
-        final merged = _mergeOrders(cached, queued);
-        return merged.take(limit).toList(growable: false);
+        return _offlineOrderPage(store, storeKey, cursor: cursor, limit: limit);
       }
       rethrow;
     }
+  }
+
+  Future<void> _cacheOrderPage(
+    ShopOrderLocalStore store,
+    String storeKey,
+    List<OrderRow> rows, {
+    required bool firstPage,
+  }) async {
+    try {
+      final existing = store.readCache(storeKey);
+      final pageById = {for (final row in rows) row.id: row};
+      final result = <OrderRow>[];
+      if (firstPage) {
+        result.addAll(rows);
+        final seen = {for (final row in rows) row.id};
+        for (final row in existing) {
+          if (seen.add(row.id)) result.add(row);
+        }
+      } else {
+        final seen = <String>{};
+        for (final row in existing) {
+          result.add(pageById[row.id] ?? row);
+          seen.add(row.id);
+        }
+        for (final row in rows) {
+          if (seen.add(row.id)) result.add(row);
+        }
+      }
+      await store.writeCache(storeKey, result);
+    } catch (_) {
+      // Cache updates are best effort.
+    }
+  }
+
+  OrderPage _offlineOrderPage(
+    ShopOrderLocalStore store,
+    String storeKey, {
+    String? cursor,
+    required int limit,
+  }) {
+    final queued = store.readQueue(storeKey);
+    final queuedIds = {for (final row in queued) row.id};
+    final cached = store
+        .readCache(storeKey)
+        .where((row) => !queuedIds.contains(row.id))
+        .toList(growable: false);
+    final merged = _mergeOrders(cached, queued);
+    final currentCursor = (cursor ?? '').trim();
+    final firstPage = currentCursor.isEmpty;
+    var start = 0;
+    if (!firstPage) {
+      final index = merged.indexWhere((row) => row.id == currentCursor);
+      if (index < 0) {
+        return const OrderPage(rows: [], hasMore: false);
+      }
+      start = index + 1;
+    }
+    final candidates = <OrderRow>[];
+    for (var i = start; i < merged.length; i++) {
+      final row = merged[i];
+      // Queued rows are only merged into the first page; later pages paginate
+      // cached server rows so a local row is never sent as a cursor.
+      if (!firstPage && queuedIds.contains(row.id)) continue;
+      candidates.add(row);
+    }
+    final end = candidates.length > limit ? limit : candidates.length;
+    final rows = candidates.sublist(0, end);
+    final hasMore = end < candidates.length;
+    return OrderPage(
+      rows: rows,
+      hasMore: hasMore,
+      nextCursor: hasMore && rows.isNotEmpty ? rows.last.id : null,
+    );
   }
 
   Future<List<OrderRow>> listForUserAtShop(String userId, String shopId) async {

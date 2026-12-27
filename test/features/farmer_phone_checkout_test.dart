@@ -31,6 +31,8 @@ class _OrderCall {
 class _FakeOrderRepository implements ShopOrderRepository {
   final calls = <_OrderCall>[];
   bool failWithStockError = false;
+  bool failWithRateLimit = false;
+  bool failWithQueueFull = false;
   bool returnQueued = false;
 
   @override
@@ -65,6 +67,12 @@ class _FakeOrderRepository implements ShopOrderRepository {
     if (failWithStockError) {
       throw const OrderException('out_of_stock', 'Only 1 left in stock.');
     }
+    if (failWithRateLimit) {
+      throw const OrderException('rate_limited', 'Too many orders.');
+    }
+    if (failWithQueueFull) {
+      throw const OrderException('queue_full', 'Queue is full.');
+    }
     calls.add(
       _OrderCall(
         userId: userId,
@@ -89,6 +97,13 @@ class _FakeOrderRepository implements ShopOrderRepository {
   @override
   Future<List<OrderRow>> listForUser(String userId, {int limit = 50}) =>
       throw UnimplementedError();
+
+  @override
+  Future<OrderPage> listForUserPage(
+    String userId, {
+    int limit = 20,
+    String? cursor,
+  }) => throw UnimplementedError();
 
   @override
   Future<List<OrderRow>> listForUserAtShop(String userId, String shopId) =>
@@ -312,5 +327,49 @@ void main() {
     expect(repo.calls, hasLength(1));
     expect(repo.calls.single.farmerPhone, '0955512345');
     expect(prefs.getString(kFarmerPhonePrefsKey), '0955512345');
+  });
+
+  testWidgets('rate-limited checkout shows a wait-and-retry message', (
+    tester,
+  ) async {
+    final repo = _FakeOrderRepository()..failWithRateLimit = true;
+    await _openSheet(
+      tester,
+      repo: repo,
+      initialPrefs: {kFarmerPhonePrefsKey: '0912345678'},
+    );
+
+    await _tapPlaceOrder(tester);
+
+    expect(
+      find.text(
+        'Too many orders in a short time. Please wait a moment and try again.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Order placed!'), findsNothing);
+    expect(repo.calls, isEmpty);
+  });
+
+  testWidgets('full offline queue asks the farmer to connect first', (
+    tester,
+  ) async {
+    final repo = _FakeOrderRepository()..failWithQueueFull = true;
+    await _openSheet(
+      tester,
+      repo: repo,
+      initialPrefs: {kFarmerPhonePrefsKey: '0912345678'},
+    );
+
+    await _tapPlaceOrder(tester);
+
+    expect(
+      find.text(
+        'Too many orders are waiting to sync. Connect to the internet and try again.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Order placed!'), findsNothing);
+    expect(repo.calls, isEmpty);
   });
 }

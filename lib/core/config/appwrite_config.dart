@@ -41,6 +41,11 @@ class AppwriteConfig {
     defaultValue: 'shop_orders',
   );
 
+  static const String inventoryTransactionsTableId = String.fromEnvironment(
+    'APPWRITE_INVENTORY_TRANSACTIONS_TABLE_ID',
+    defaultValue: 'inventory_transactions',
+  );
+
   static const String shopsBucketId = String.fromEnvironment(
     'APPWRITE_SHOPS_BUCKET_ID',
     defaultValue: 'agricultural-documents',

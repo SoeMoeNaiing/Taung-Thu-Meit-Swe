@@ -132,6 +132,12 @@ class _ProductBuySheetState extends ConsumerState<_ProductBuySheet> {
           my
               ? 'ဆိုင်မှ ဆက်သွယ်နိုင်ရန် မှန်ကန်သော ဖုန်းနံပါတ် ထည့်ပါ။'
               : 'Enter a valid phone number so the shop can contact you.',
+        'rate_limited' =>
+          my ? 'အော်ဒါများ အလွန်များနေပါသည်။ ခဏစောင့်ပြီး ထပ်စမ်းပါ။' : 'Too many orders in a short time. Please wait a moment and try again.',
+        'queue_full' =>
+          my
+              ? 'အော့ဖ်လိုင်း အော်ဒါများ ပြည့်နေပါသည်။ အင်တာနက်ချိတ်ပြီး ထပ်စမ်းပါ။'
+              : 'Too many orders are waiting to sync. Connect to the internet and try again.',
         _ =>
           my
               ? 'အော်ဒါမတင်နိုင်ပါ။ ထပ်စမ်းပါ။'

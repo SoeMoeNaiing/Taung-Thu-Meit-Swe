@@ -36,36 +36,161 @@ class _OrdersBody extends ConsumerStatefulWidget {
 }
 
 class _OrdersBodyState extends ConsumerState<_OrdersBody> {
-  Future<_OrdersBundle>? _future;
+  static const int _pageSize = 20;
+  final ScrollController _scrollController = ScrollController();
+
+  final List<OrderRow> _orders = [];
+  Map<String, Shop> _shopById = const {};
+  Map<String, Product> _productById = const {};
+  String? _nextCursor;
+  bool _hasMore = false;
+  bool _loadingInitial = true;
+  bool _loadingMore = false;
+  bool _catalogLoaded = false;
+  Object? _initialError;
+  Object? _loadMoreError;
+  int _generation = 0;
 
   @override
   void initState() {
     super.initState();
-    _reload();
+    _scrollController.addListener(_onScroll);
+    _loadInitial();
   }
 
-  void _reload() {
-    setState(() {
-      _future = _load();
+  @override
+  void dispose() {
+    _scrollController.removeListener(_onScroll);
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  void _onScroll() {
+    if (!_scrollController.hasClients) return;
+    if (_scrollController.position.extentAfter < 400) {
+      _loadMore();
+    }
+  }
+
+  List<OrderRow> _dedupe(List<OrderRow> rows) {
+    final seen = <String>{};
+    return [
+      for (final row in rows)
+        if (seen.add(row.id)) row,
+    ];
+  }
+
+  void _scheduleFillCheck() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_hasMore || _loadingMore || _loadMoreError != null) {
+        return;
+      }
+      if (!_scrollController.hasClients) return;
+      if (_scrollController.position.extentAfter < 400) {
+        _loadMore();
+      }
     });
   }
 
-  Future<_OrdersBundle> _load() async {
+  Future<void> _loadInitial({bool refresh = false}) async {
+    final gen = ++_generation;
+    if (mounted) {
+      setState(() {
+        if (!refresh) {
+          _loadingInitial = true;
+          _orders.clear();
+          _nextCursor = null;
+          _hasMore = false;
+        }
+        _initialError = null;
+        _loadMoreError = null;
+        _loadingMore = false;
+      });
+    }
+
     final repo = ref.read(shopOrderRepositoryProvider);
     final data = ref.read(diseaseDataServiceProvider);
+    final pageFuture = repo.listForUserPage(widget.userId, limit: _pageSize);
+    final shopsFuture = _catalogLoaded ? null : data.fetchAllShops();
+    final productsFuture = _catalogLoaded ? null : data.fetchAllProducts();
+    try {
+      final page = await pageFuture;
+      final shops = shopsFuture == null ? null : await shopsFuture;
+      final products = productsFuture == null ? null : await productsFuture;
+      if (!mounted || gen != _generation) return;
+      setState(() {
+        if (shops != null) _shopById = {for (final s in shops) s.id: s};
+        if (products != null) {
+          _productById = {for (final p in products) p.id: p};
+        }
+        _catalogLoaded = true;
+        _orders
+          ..clear()
+          ..addAll(_dedupe(page.rows));
+        _nextCursor = page.nextCursor;
+        _hasMore = page.hasMore;
+        _loadingInitial = false;
+        _initialError = null;
+        _loadMoreError = null;
+      });
+      _scheduleFillCheck();
+    } catch (error) {
+      if (!mounted || gen != _generation) return;
+      if (refresh && _orders.isNotEmpty) {
+        setState(() => _loadingInitial = false);
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+          SnackBar(
+            content: Text(
+              context.tr(
+                'Could not load your orders. Check your connection and try again.',
+                'သင့်အော်ဒါများကို မရယူနိုင်ပါ။ အင်တာနက် စစ်ဆေးပြီး ထပ်ကြိုးစားပါ။',
+              ),
+            ),
+          ),
+        );
+        return;
+      }
+      setState(() {
+        _loadingInitial = false;
+        _loadingMore = false;
+        _initialError = error;
+      });
+    }
+  }
 
-    final ordersFuture = repo.listForUser(widget.userId);
-    final shopsFuture = data.fetchAllShops();
-    final productsFuture = data.fetchAllProducts();
-    final orders = await ordersFuture;
-    final shops = await shopsFuture;
-    final products = await productsFuture;
-
-    return _OrdersBundle(
-      orders: orders,
-      shopById: {for (final s in shops) s.id: s},
-      productById: {for (final p in products) p.id: p},
-    );
+  Future<void> _loadMore({bool retry = false}) async {
+    if (_loadingInitial || _loadingMore || !_hasMore) return;
+    if (_loadMoreError != null && !retry) return;
+    final gen = _generation;
+    setState(() {
+      _loadingMore = true;
+      _loadMoreError = null;
+    });
+    try {
+      final page = await ref
+          .read(shopOrderRepositoryProvider)
+          .listForUserPage(
+            widget.userId,
+            limit: _pageSize,
+            cursor: _nextCursor,
+          );
+      if (!mounted || gen != _generation) return;
+      setState(() {
+        final seen = {for (final order in _orders) order.id};
+        _orders.addAll(page.rows.where((row) => seen.add(row.id)));
+        _nextCursor = page.nextCursor;
+        _hasMore = page.hasMore;
+        _loadingMore = false;
+        _loadMoreError = null;
+      });
+      _scheduleFillCheck();
+    } catch (error) {
+      if (!mounted || gen != _generation) return;
+      setState(() {
+        _loadingMore = false;
+        _loadMoreError = error;
+      });
+    }
   }
 
   void _goBrowse() {
@@ -79,113 +204,130 @@ class _OrdersBodyState extends ConsumerState<_OrdersBody> {
   @override
   Widget build(BuildContext context) {
     return RefreshIndicator(
-      onRefresh: () async {
-        _reload();
-        await _future?.then<void>((_) {}, onError: (_) {});
-      },
-      child: _future == null
-          ? const Center(child: CircularProgressIndicator())
-          : FutureBuilder<_OrdersBundle>(
-              future: _future,
-              builder: (context, snap) {
-                if (snap.connectionState != ConnectionState.done) {
-                  return const Center(child: CircularProgressIndicator());
-                }
-                if (snap.hasError) {
-                  return ListView(
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    padding: const EdgeInsets.all(16),
-                    children: [
-                      FarmCard(
-                        padding: EdgeInsets.zero,
-                        child: FarmEmptyState(
-                          icon: Icons.cloud_off_outlined,
-                          title: context.tr(
-                            'Could not load your orders.',
-                            'သင့်အော်ဒါများကို မရယူနိုင်ပါ။',
-                          ),
-                          subtitle: context.tr(
-                            'Check your connection and try again.',
-                            'အင်တာနက် စစ်ဆေးပြီး ထပ်ကြိုးစားပါ။',
-                          ),
-                          actionLabel: context.tr('Try again', 'ထပ်စမ်းပါ'),
-                          onAction: _reload,
-                        ),
-                      ),
-                    ],
-                  );
-                }
-                final bundle = snap.data!;
-                if (bundle.orders.isEmpty) {
-                  return ListView(
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    padding: const EdgeInsets.all(16),
-                    children: [
-                      const SizedBox(height: 40),
-                      FarmCard(
-                        padding: EdgeInsets.zero,
-                        child: FarmEmptyState(
-                          icon: Icons.receipt_long_outlined,
-                          title: context.tr(
-                            'No orders yet',
-                            'အော်ဒါ မရှိသေးပါ',
-                          ),
-                          subtitle: context.tr(
-                            'Products you buy from shops will appear here.',
-                            'ဆိုင်များမှ ဝယ်ယူသော ပစ္စည်းများကို ဤနေရာတွင် တွေ့နိုင်ပါသည်။',
-                          ),
-                          actionLabel: context.tr(
-                            'Browse shops',
-                            'ဆိုင်များ ကြည့်ရန်',
-                          ),
-                          onAction: _goBrowse,
-                        ),
-                      ),
-                    ],
-                  );
-                }
-
-                final total = bundle.orders.fold<int>(
-                  0,
-                  (sum, order) => sum + order.totalMmk,
-                );
-                return ListView.separated(
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
-                  itemCount: bundle.orders.length + 1,
-                  separatorBuilder: (_, _) => const SizedBox(height: 10),
-                  itemBuilder: (context, index) {
-                    if (index == 0) {
-                      return _OrdersHeader(
-                        count: bundle.orders.length,
-                        totalMmk: total,
-                      );
-                    }
-                    final order = bundle.orders[index - 1];
-                    final shop = bundle.shopById[order.shopId];
-                    final product = bundle.productById[order.itemId];
-                    return _OrderCard(
-                      order: order,
-                      product: product,
-                      shopName: shop?.name ?? order.shopId,
-                    );
-                  },
-                );
-              },
-            ),
+      onRefresh: () => _loadInitial(refresh: true),
+      child: _buildBody(context),
     );
   }
-}
 
-class _OrdersBundle {
-  _OrdersBundle({
-    required this.orders,
-    required this.shopById,
-    required this.productById,
-  });
-  final List<OrderRow> orders;
-  final Map<String, Shop> shopById;
-  final Map<String, Product> productById;
+  Widget _buildBody(BuildContext context) {
+    if (_loadingInitial && _orders.isEmpty) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (_initialError != null && _orders.isEmpty) {
+      return ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(16),
+        children: [
+          FarmCard(
+            padding: EdgeInsets.zero,
+            child: FarmEmptyState(
+              icon: Icons.cloud_off_outlined,
+              title: context.tr(
+                'Could not load your orders.',
+                'သင့်အော်ဒါများကို မရယူနိုင်ပါ။',
+              ),
+              subtitle: context.tr(
+                'Check your connection and try again.',
+                'အင်တာနက် စစ်ဆေးပြီး ထပ်ကြိုးစားပါ။',
+              ),
+              actionLabel: context.tr('Try again', 'ထပ်စမ်းပါ'),
+              onAction: _loadInitial,
+            ),
+          ),
+        ],
+      );
+    }
+    if (_orders.isEmpty) {
+      return ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(16),
+        children: [
+          const SizedBox(height: 40),
+          FarmCard(
+            padding: EdgeInsets.zero,
+            child: FarmEmptyState(
+              icon: Icons.receipt_long_outlined,
+              title: context.tr('No orders yet', 'အော်ဒါ မရှိသေးပါ'),
+              subtitle: context.tr(
+                'Products you buy from shops will appear here.',
+                'ဆိုင်များမှ ဝယ်ယူသော ပစ္စည်းများကို ဤနေရာတွင် တွေ့နိုင်ပါသည်။',
+              ),
+              actionLabel: context.tr('Browse shops', 'ဆိုင်များ ကြည့်ရန်'),
+              onAction: _goBrowse,
+            ),
+          ),
+        ],
+      );
+    }
+
+    final total = _orders.fold<int>(0, (sum, order) => sum + order.totalMmk);
+    final showFooter = _loadingMore || _loadMoreError != null;
+    return ListView.separated(
+      key: const Key('orders_list'),
+      controller: _scrollController,
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+      itemCount: _orders.length + 1 + (showFooter ? 1 : 0),
+      separatorBuilder: (_, _) => const SizedBox(height: 10),
+      itemBuilder: (context, index) {
+        if (index == 0) {
+          return _OrdersHeader(count: _orders.length, totalMmk: total);
+        }
+        if (index > _orders.length) {
+          return _buildFooter(context);
+        }
+        final order = _orders[index - 1];
+        final shop = _shopById[order.shopId];
+        final product = _productById[order.itemId];
+        return _OrderCard(
+          order: order,
+          product: product,
+          shopName: shop?.name ?? order.shopId,
+        );
+      },
+    );
+  }
+
+  Widget _buildFooter(BuildContext context) {
+    final colors = context.appColors;
+    if (_loadMoreError != null) {
+      return Padding(
+        padding: const EdgeInsets.only(top: 4, bottom: 8),
+        child: Column(
+          children: [
+            Text(
+              context.tr(
+                'Could not load more orders.',
+                'နောက်ထပ် အော်ဒါများ မရယူနိုင်ပါ။',
+              ),
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: colors.textMuted),
+            ),
+            const SizedBox(height: 4),
+            TextButton(
+              key: const Key('orders_load_more_retry'),
+              onPressed: () => _loadMore(retry: true),
+              child: Text(context.tr('Try again', 'ထပ်စမ်းပါ')),
+            ),
+          ],
+        ),
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 16),
+      child: Center(
+        child: SizedBox.square(
+          key: const Key('orders_load_more_indicator'),
+          dimension: 24,
+          child: CircularProgressIndicator(
+            strokeWidth: 2.4,
+            color: colors.brandPrimary,
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _OrdersHeader extends StatelessWidget {
