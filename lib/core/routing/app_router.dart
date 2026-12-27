@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../features/announcements/announcements_screen.dart';
 import '../../features/home/home_screen.dart';
 import '../../features/observations/observations_screen.dart';
 import '../../features/disease/disease_screen.dart';
@@ -30,6 +31,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: '/orders',
         name: 'orders',
         builder: (context, state) => const OrdersScreen(),
+      ),
+      GoRoute(
+        path: '/announcements',
+        name: 'announcements',
+        builder: (context, state) => const AnnouncementsScreen(),
       ),
       GoRoute(
         path: '/settings',

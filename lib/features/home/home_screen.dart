@@ -6,6 +6,8 @@ import 'package:taung_thu_meit_swe/l10n/app_localizations.dart';
 
 import '../../core/i18n/l10n_ext.dart';
 import '../../core/i18n/locale_controller.dart';
+import '../../core/services/backend/announcements_repository.dart';
+import '../../core/services/backend/public_api_models.dart';
 import '../../core/services/location/device_location_service.dart';
 import '../../core/services/location/location_provider.dart';
 import '../../core/services/location/location_resolver.dart';
@@ -15,6 +17,7 @@ import '../../core/services/weather/weather_advice_service.dart';
 import '../../core/services/weather/weather_provider.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/farm_ui_kit.dart';
+import '../announcements/announcements_screen.dart';
 import '../market/market_screen.dart';
 import '../shops/shops_tab.dart';
 import '../shops/widgets/nearby_shops_strip.dart';
@@ -661,6 +664,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       locationState.location,
       isMyanmar: isMyanmar,
     );
+    // Announcements are best-effort: show cached/fetched active notices only
+    // when they match this farm's location. Never block Home on the network.
+    final announcementsAsync = ref.watch(announcementsProvider);
+    final announcementsRepository = ref.watch(announcementsRepositoryProvider);
+    final locationCandidates = announcementLocationCandidates(
+      locationState.location,
+    );
+    final announcements =
+        (announcementsAsync.asData?.value ??
+                announcementsRepository.cachedActive())
+            .where((a) => a.matchesLocation(locationCandidates))
+            .toList(growable: false);
 
     return ListView(
       padding: EdgeInsets.zero,
@@ -873,6 +888,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   ],
                 ),
               ),
+              if (announcements.isNotEmpty) ...[
+                const SizedBox(height: 16),
+                _buildAnnouncementsCard(
+                  context,
+                  colors,
+                  isMyanmar,
+                  announcements,
+                ),
+              ],
               const SizedBox(height: 16),
               _buildVoiceCard(context, l10n, colors, isMyanmar),
               const SizedBox(height: 8),
@@ -905,6 +929,137 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         foreground: colors.heroStart,
         labelStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
         onPressed: () => context.pushNamed('disease'),
+      ),
+    );
+  }
+
+  Widget _buildAnnouncementsCard(
+    BuildContext context,
+    AppColors colors,
+    bool isMyanmar,
+    List<Announcement> announcements,
+  ) {
+    final latest = announcements.first;
+    final publish = latest.publishAt?.toLocal();
+    final dateLabel = publish == null
+        ? null
+        : MaterialLocalizations.of(context).formatMediumDate(publish);
+    final countLabel = announcements.length == 1
+        ? context.tr('1 notice', 'ကြေညာချက် 1 ခု')
+        : context.tr(
+            '${announcements.length} notices',
+            'ကြေညာချက် ${announcements.length} ခု',
+          );
+    return FarmGlassSurface(
+      key: const Key('home_announcements_card'),
+      padding: const EdgeInsets.all(16),
+      radius: FarmLayout.radiusHero,
+      onTap: () => Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => const AnnouncementsScreen()),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              FarmIconBadge(
+                icon: Icons.campaign_rounded,
+                size: 40,
+                iconSize: 21,
+                radius: 12,
+                background: colors.accentHarvestTint,
+                foreground: colors.accentHarvest,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      context.tr('Official announcement', 'တရားဝင် ကြေညာချက်'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        color: colors.accentHarvest,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.2,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      latest.title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        color: colors.textMain,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              FarmPill(
+                label: countLabel,
+                foreground: colors.brandPrimary,
+                background: colors.brandTint,
+              ),
+            ],
+          ),
+          if (latest.body.trim().isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Text(
+              latest.body.trim(),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.bodyMedium
+                  ?.copyWith(color: colors.textMain, height: 1.45),
+            ),
+          ],
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    if ((latest.category ?? '').trim().isNotEmpty)
+                      FarmPill(
+                        label: latest.category!.trim(),
+                        foreground: colors.accentHarvest,
+                        background: colors.accentHarvestTint,
+                      ),
+                    if (dateLabel != null)
+                      Text(
+                        dateLabel,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.labelSmall
+                            ?.copyWith(color: colors.textMuted),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                isMyanmar ? 'အားလုံးကြည့်ရန်' : 'View all',
+                style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                  color: colors.brandPrimary,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(width: 2),
+              Icon(
+                Icons.chevron_right_rounded,
+                size: 18,
+                color: colors.brandPrimary,
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }

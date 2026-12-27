@@ -4,6 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:taung_thu_meit_swe/core/i18n/locale_controller.dart';
 import 'package:taung_thu_meit_swe/core/models/weather_snapshot.dart';
+import 'package:taung_thu_meit_swe/core/services/backend/announcements_repository.dart';
+import 'package:taung_thu_meit_swe/core/services/backend/public_api_models.dart';
 import 'package:taung_thu_meit_swe/core/services/disease/disease_data_service.dart';
 import 'package:taung_thu_meit_swe/core/services/shops/shop_catalog.dart';
 import 'package:taung_thu_meit_swe/core/services/weather/weather_provider.dart';
@@ -89,6 +91,9 @@ Future<SharedPreferences> _pumpHome(
         currentWeatherProvider.overrideWith(
           (ref) async =>
               weatherFails ? throw StateError('weather offline') : _hotWeather,
+        ),
+        announcementsProvider.overrideWith(
+          (ref) async => const <Announcement>[],
         ),
       ],
       child: MaterialApp(

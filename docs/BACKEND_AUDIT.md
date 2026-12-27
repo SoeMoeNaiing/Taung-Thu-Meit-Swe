@@ -40,8 +40,33 @@ implements:
   public document endpoint.
 - Public announcements, shops, products, locations, tracking and reports.
 
-There is **no public knowledge search/RAG endpoint yet** and no public
-announcement/notification surfacing in the Flutter app.
+There is **no public knowledge search/RAG endpoint yet**. Announcements are now
+surfaced in the Flutter app through the anonymous-executable Function client
+with an offline SharedPreferences cache.
+
+### Live deployment verification (2026-12-27)
+
+The live deployment (`6b209c435da3f3c05364`, Dec 15) differs from the older
+local source snapshot from Dec 14. Anonymous execution works without an API key:
+`POST {endpoint}/functions/agrilink-api/executions` with `X-Appwrite-Project`
+and a JSON body `{body, async: false, path, method, headers}` (the Appwrite SDK
+`functions.createExecution` equivalent). Verified against the live Function:
+
+| Route | Result |
+| --- | --- |
+| `GET /health` | `200`; backend `database-embedding-array`, `intfloat/multilingual-e5-small`, 384 dimensions. |
+| `GET /public/announcements` | `200 {"rows":[]}` — the single expired test row is filtered server-side. |
+| `GET /public/shops` | `200 {"total":6,"rows":[...]}` — 6 verified shops of 8 live rows. |
+| `GET /public/knowledge/changes?after=0` | `200`; change rows carry a **string** `version` (e.g. `"7"`), not `syncVersion`. |
+| `GET /public/knowledge/documents/:id` | `200` returns the published document and its chunks even when chunk rows carry `status: "review"`. |
+| `GET /public/knowledge/manifest` | `404` — live deployment queries the missing `disease_knowledge` table. |
+| `GET /public/diseases` | Also references the missing `disease_knowledge` table. |
+| `GET /public/farmer/*` | Exists (`profiles`, `restore`, `profile`, observations, orders, shops, medications). |
+
+Before Phase 4 knowledge sync/RAG, the deployed Function's manifest route needs
+a fix (or redeploy of updated source) so it stops reading `disease_knowledge`.
+The client `KnowledgeManifest`/`KnowledgeChange` parsers already accept string
+or numeric versions and `syncVersion`/`$sequence` fallbacks.
 
 ## What this means for the plan
 

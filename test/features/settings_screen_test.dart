@@ -9,6 +9,8 @@ import 'package:taung_thu_meit_swe/app.dart';
 import 'package:taung_thu_meit_swe/core/i18n/locale_controller.dart';
 import 'package:taung_thu_meit_swe/core/models/weather_snapshot.dart';
 import 'package:taung_thu_meit_swe/core/services/auth/session_provider.dart';
+import 'package:taung_thu_meit_swe/core/services/backend/announcements_repository.dart';
+import 'package:taung_thu_meit_swe/core/services/backend/public_api_models.dart';
 import 'package:taung_thu_meit_swe/core/services/database/app_database.dart';
 import 'package:taung_thu_meit_swe/core/services/database/database_providers.dart';
 import 'package:taung_thu_meit_swe/core/services/database/drift_observation_repository.dart';
@@ -120,6 +122,9 @@ void main() {
               fetchedAt: DateTime.utc(2026, 12, 24),
               rainChancePercent: 5,
             ),
+          ),
+          announcementsProvider.overrideWith(
+            (ref) async => const <Announcement>[],
           ),
         ],
         child: const TaungThuMeitSweApp(),
