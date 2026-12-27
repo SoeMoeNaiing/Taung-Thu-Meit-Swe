@@ -19,6 +19,13 @@ class AppColors extends ThemeExtension<AppColors> {
     required this.accentHarvestTint,
     required this.accentInfo,
     required this.accentInfoTint,
+    this.ambientGlowA = const Color(0x00075B46),
+    this.ambientGlowB = const Color(0x00D97706),
+    this.glassSurface = const Color(0xCCFFFFFF),
+    this.glassBorder = const Color(0x80FFFFFF),
+    this.heroStart = const Color(0xFF075B46),
+    this.heroEnd = const Color(0xFF2F7D5B),
+    this.onHero = const Color(0xFFFFFFFF),
   });
 
   final Color bgPage;
@@ -38,6 +45,17 @@ class AppColors extends ThemeExtension<AppColors> {
   final Color accentInfo;
   final Color accentInfoTint;
 
+  /// Soft radial lights rendered behind layered glass surfaces.
+  final Color ambientGlowA;
+  final Color ambientGlowB;
+  final Color glassSurface;
+  final Color glassBorder;
+
+  /// Full-bleed hero gradient and the foreground color that stays legible on it.
+  final Color heroStart;
+  final Color heroEnd;
+  final Color onHero;
+
   static const AppColors light = AppColors(
     bgPage: Color(0xFFF2F8EE),
     bgSurface: Color(0xFFFFFFFF),
@@ -55,6 +73,39 @@ class AppColors extends ThemeExtension<AppColors> {
     accentHarvestTint: Color(0xFFFEF3C7),
     accentInfo: Color(0xFF0284C7),
     accentInfoTint: Color(0xFFE0F2FE),
+    ambientGlowA: Color(0x1F2F7D5B),
+    ambientGlowB: Color(0x14D97706),
+    glassSurface: Color(0xD9FFFFFF),
+    glassBorder: Color(0x99FFFFFF),
+    heroStart: Color(0xFF064E3B),
+    heroEnd: Color(0xFF2F7D5B),
+    onHero: Color(0xFFFFFFFF),
+  );
+
+  static const AppColors dark = AppColors(
+    bgPage: Color(0xFF07130F),
+    bgSurface: Color(0xFF0E1F19),
+    leafSurfaceAlt: Color(0xFF0B1914),
+    leafMist50: Color(0xFF122920),
+    leafMint200: Color(0xFF1F4739),
+    borderSubtle: Color(0xFF244438),
+    textMain: Color(0xFFEAF7EF),
+    textMuted: Color(0xFFA9C4B6),
+    brandPrimary: Color(0xFF7FE3B7),
+    brandTint: Color(0xFF173A2E),
+    leafMid: Color(0xFF56B894),
+    shadowSoft: Color(0x66000000),
+    accentHarvest: Color(0xFFF5B04C),
+    accentHarvestTint: Color(0xFF3A2A12),
+    accentInfo: Color(0xFF5CC8F5),
+    accentInfoTint: Color(0xFF123042),
+    ambientGlowA: Color(0x4034C391),
+    ambientGlowB: Color(0x2ED97706),
+    glassSurface: Color(0xB310211B),
+    glassBorder: Color(0x337FE3B7),
+    heroStart: Color(0xFF103B2E),
+    heroEnd: Color(0xFF1B5C47),
+    onHero: Color(0xFFEAF7EF),
   );
 
   @override
@@ -75,6 +126,13 @@ class AppColors extends ThemeExtension<AppColors> {
     Color? accentHarvestTint,
     Color? accentInfo,
     Color? accentInfoTint,
+    Color? ambientGlowA,
+    Color? ambientGlowB,
+    Color? glassSurface,
+    Color? glassBorder,
+    Color? heroStart,
+    Color? heroEnd,
+    Color? onHero,
   }) {
     return AppColors(
       bgPage: bgPage ?? this.bgPage,
@@ -93,6 +151,13 @@ class AppColors extends ThemeExtension<AppColors> {
       accentHarvestTint: accentHarvestTint ?? this.accentHarvestTint,
       accentInfo: accentInfo ?? this.accentInfo,
       accentInfoTint: accentInfoTint ?? this.accentInfoTint,
+      ambientGlowA: ambientGlowA ?? this.ambientGlowA,
+      ambientGlowB: ambientGlowB ?? this.ambientGlowB,
+      glassSurface: glassSurface ?? this.glassSurface,
+      glassBorder: glassBorder ?? this.glassBorder,
+      heroStart: heroStart ?? this.heroStart,
+      heroEnd: heroEnd ?? this.heroEnd,
+      onHero: onHero ?? this.onHero,
     );
   }
 
@@ -120,32 +185,75 @@ class AppColors extends ThemeExtension<AppColors> {
       )!,
       accentInfo: Color.lerp(accentInfo, other.accentInfo, t)!,
       accentInfoTint: Color.lerp(accentInfoTint, other.accentInfoTint, t)!,
+      ambientGlowA: Color.lerp(ambientGlowA, other.ambientGlowA, t)!,
+      ambientGlowB: Color.lerp(ambientGlowB, other.ambientGlowB, t)!,
+      glassSurface: Color.lerp(glassSurface, other.glassSurface, t)!,
+      glassBorder: Color.lerp(glassBorder, other.glassBorder, t)!,
+      heroStart: Color.lerp(heroStart, other.heroStart, t)!,
+      heroEnd: Color.lerp(heroEnd, other.heroEnd, t)!,
+      onHero: Color.lerp(onHero, other.onHero, t)!,
     );
   }
 }
 
+/// Strict 8-point spacing scale. The legacy `gap*` aliases stay available for
+/// existing screens while new work uses the numbered steps.
+abstract final class FarmSpace {
+  static const double x1 = 8;
+  static const double x2 = 16;
+  static const double x3 = 24;
+  static const double x4 = 32;
+  static const double x5 = 40;
+  static const double x6 = 48;
+}
+
 /// Shared spacing and shape tokens for pixel-consistent layouts.
 abstract final class FarmLayout {
-  static const double gutter = 16;
+  static const double grid = 8;
+  static const double gutter = FarmSpace.x2;
   static const double gapXs = 4;
   static const double gapSm = 8;
   static const double gapMd = 12;
   static const double gapLg = 16;
   static const double gapXl = 24;
   static const double radiusCard = 16;
-  static const double radiusHero = 18;
+  static const double radiusHero = 20;
   static const double radiusButton = 14;
   static const double radiusChip = 12;
 }
 
+/// Named type steps layered on top of the theme text styles.
+abstract final class FarmTypeScale {
+  static const double display = 28;
+  static const double headline = 22;
+  static const double title = 18;
+  static const double subtitle = 16;
+  static const double body = 15;
+  static const double bodySmall = 13;
+  static const double label = 13;
+}
+
 extension AppColorsContext on BuildContext {
   AppColors get appColors =>
-      Theme.of(this).extension<AppColors>() ?? AppColors.light;
+      Theme.of(this).extension<AppColors>() ??
+      (Theme.of(this).brightness == Brightness.dark
+          ? AppColors.dark
+          : AppColors.light);
 }
 
 class AppTheme {
-  static ThemeData light({String languageCode = 'my'}) {
-    const colors = AppColors.light;
+  static ThemeData light({String languageCode = 'my'}) =>
+      _build(AppColors.light, Brightness.light, languageCode);
+
+  static ThemeData dark({String languageCode = 'my'}) =>
+      _build(AppColors.dark, Brightness.dark, languageCode);
+
+  static ThemeData _build(
+    AppColors colors,
+    Brightness brightness,
+    String languageCode,
+  ) {
+    final isDark = brightness == Brightness.dark;
     final isMyanmar = languageCode == 'my';
     final lineHeight = isMyanmar ? 1.5 : 1.4;
     final fontFamily = isMyanmar ? 'NotoSansMyanmar' : 'NotoSans';
@@ -154,30 +262,44 @@ class AppTheme {
     final baseScheme =
         ColorScheme.fromSeed(
           seedColor: colors.brandPrimary,
-          brightness: Brightness.light,
+          brightness: brightness,
           surface: colors.bgSurface,
         ).copyWith(
           primary: colors.brandPrimary,
-          onPrimary: Colors.white,
+          onPrimary: isDark ? const Color(0xFF042117) : Colors.white,
           secondary: colors.accentInfo,
-          onSecondary: Colors.white,
+          onSecondary: isDark ? const Color(0xFF042117) : Colors.white,
           surface: colors.bgSurface,
           onSurface: colors.textMain,
+          onSurfaceVariant: colors.textMuted,
           outline: colors.borderSubtle,
+          error: isDark ? const Color(0xFFFFB4AB) : const Color(0xFFBA1A1A),
         );
 
-    final baseTextTheme = ThemeData.light().textTheme.apply(
-      fontFamily: fontFamily,
-      fontFamilyFallback: fontFallback,
-      bodyColor: colors.textMain,
-      displayColor: colors.textMain,
-    );
+    final baseTextTheme = (isDark ? ThemeData.dark() : ThemeData.light())
+        .textTheme
+        .apply(
+          fontFamily: fontFamily,
+          fontFamilyFallback: fontFallback,
+          bodyColor: colors.textMain,
+          displayColor: colors.textMain,
+        );
 
     final textTheme = baseTextTheme.copyWith(
+      displaySmall: baseTextTheme.displaySmall?.copyWith(
+        fontSize: FarmTypeScale.display,
+        fontWeight: FontWeight.w700,
+        height: isMyanmar ? 1.35 : 1.2,
+      ),
+      headlineMedium: baseTextTheme.headlineMedium?.copyWith(
+        fontSize: 24,
+        fontWeight: FontWeight.w700,
+        height: isMyanmar ? 1.4 : 1.25,
+      ),
       headlineSmall: baseTextTheme.headlineSmall?.copyWith(
-        fontSize: 22,
+        fontSize: FarmTypeScale.headline,
         fontWeight: FontWeight.w600,
-        height: lineHeight,
+        height: isMyanmar ? 1.45 : 1.3,
       ),
       titleLarge: baseTextTheme.titleLarge?.copyWith(
         fontSize: 20,
@@ -214,6 +336,16 @@ class AppTheme {
         fontWeight: FontWeight.w500,
         height: lineHeight,
       ),
+      labelMedium: baseTextTheme.labelMedium?.copyWith(
+        fontSize: 12.5,
+        fontWeight: FontWeight.w600,
+        height: lineHeight,
+      ),
+      labelSmall: baseTextTheme.labelSmall?.copyWith(
+        fontSize: 11.5,
+        fontWeight: FontWeight.w500,
+        height: lineHeight,
+      ),
     );
 
     WidgetStateProperty<Color?> pressOverlay(
@@ -234,19 +366,20 @@ class AppTheme {
 
     const pressAnimation = Duration(milliseconds: 150);
 
+    final onPrimary = baseScheme.onPrimary;
     final filledStyle =
         FilledButton.styleFrom(
           backgroundColor: colors.brandPrimary,
-          foregroundColor: Colors.white,
+          foregroundColor: onPrimary,
           minimumSize: const Size(0, 54),
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(FarmLayout.radiusButton),
           ),
         ).merge(
           ButtonStyle(
             animationDuration: pressAnimation,
-            overlayColor: pressOverlay(Colors.white, pressed: 0.2),
+            overlayColor: pressOverlay(onPrimary, pressed: 0.2),
             elevation: WidgetStateProperty.resolveWith(
               (states) => states.contains(WidgetState.pressed) ? 1 : 0,
             ),
@@ -256,12 +389,13 @@ class AppTheme {
 
     return ThemeData(
       useMaterial3: true,
+      brightness: brightness,
       colorScheme: baseScheme,
       scaffoldBackgroundColor: colors.bgPage,
       fontFamily: fontFamily,
       fontFamilyFallback: fontFallback,
       textTheme: textTheme,
-      extensions: const [colors],
+      extensions: [colors],
       splashFactory: InkRipple.splashFactory,
       splashColor: colors.brandPrimary.withValues(alpha: 0.10),
       highlightColor: colors.brandPrimary.withValues(alpha: 0.06),
@@ -272,6 +406,7 @@ class AppTheme {
         scrolledUnderElevation: 0,
         surfaceTintColor: Colors.transparent,
         toolbarHeight: 60,
+        iconTheme: IconThemeData(color: colors.brandPrimary),
         titleTextStyle: TextStyle(
           color: colors.textMain,
           fontFamily: fontFamily,
@@ -288,7 +423,7 @@ class AppTheme {
         surfaceTintColor: Colors.transparent,
         shadowColor: colors.shadowSoft,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(FarmLayout.radiusCard),
           side: BorderSide(color: colors.borderSubtle, width: 1),
         ),
       ),
@@ -301,7 +436,7 @@ class AppTheme {
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               side: BorderSide(color: colors.borderSubtle, width: 1.2),
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(FarmLayout.radiusButton),
               ),
             ).merge(
               ButtonStyle(
@@ -342,7 +477,9 @@ class AppTheme {
         style: ButtonStyle(
           minimumSize: const WidgetStatePropertyAll(Size(0, 46)),
           shape: WidgetStatePropertyAll(
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(FarmLayout.radiusButton),
+            ),
           ),
           animationDuration: pressAnimation,
           overlayColor: pressOverlay(colors.brandPrimary, pressed: 0.10),
@@ -444,21 +581,26 @@ class AppTheme {
           vertical: 14,
         ),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(FarmLayout.radiusButton),
           borderSide: BorderSide(color: colors.borderSubtle),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(FarmLayout.radiusButton),
           borderSide: BorderSide(color: colors.borderSubtle),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(FarmLayout.radiusButton),
           borderSide: BorderSide(color: colors.brandPrimary, width: 1.6),
         ),
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
-        backgroundColor: colors.textMain,
+        backgroundColor: isDark ? colors.leafMist50 : colors.textMain,
+        contentTextStyle: TextStyle(
+          color: isDark ? colors.textMain : Colors.white,
+          fontFamily: fontFamily,
+          fontFamilyFallback: fontFallback,
+        ),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
       listTileTheme: ListTileThemeData(

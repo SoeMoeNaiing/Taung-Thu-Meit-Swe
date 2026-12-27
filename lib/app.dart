@@ -7,6 +7,7 @@ import 'core/routing/app_router.dart';
 import 'core/services/auth/auth_providers.dart';
 import 'core/services/sync/sync_provider.dart';
 import 'core/theme/app_theme.dart';
+import 'core/theme/theme_controller.dart';
 
 class TaungThuMeitSweApp extends ConsumerStatefulWidget {
   const TaungThuMeitSweApp({super.key});
@@ -49,6 +50,7 @@ class _TaungThuMeitSweAppState extends ConsumerState<TaungThuMeitSweApp>
     ref.listen(farmerCloudBootstrapProvider, (_, _) {});
 
     final locale = ref.watch(localeControllerProvider);
+    final themeMode = ref.watch(themeModeControllerProvider);
     final router = ref.watch(appRouterProvider);
 
     return MaterialApp.router(
@@ -58,6 +60,8 @@ class _TaungThuMeitSweAppState extends ConsumerState<TaungThuMeitSweApp>
       supportedLocales: AppLocalizations.supportedLocales,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       theme: AppTheme.light(languageCode: locale.languageCode),
+      darkTheme: AppTheme.dark(languageCode: locale.languageCode),
+      themeMode: themeMode,
       themeAnimationDuration: const Duration(milliseconds: 260),
       themeAnimationCurve: Curves.easeOutCubic,
       routerConfig: router,
