@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:taung_thu_meit_swe/l10n/app_localizations.dart';
@@ -31,12 +32,68 @@ class HomeScreen extends ConsumerStatefulWidget {
 
 class _HomeScreenState extends ConsumerState<HomeScreen> {
   int _selectedIndex = 0;
+  final List<int> _tabHistory = <int>[];
+  DateTime? _lastExitBackAt;
+  bool _locationSetupWasCompleted = false;
 
   // First-time / offline location picker state
   String _selectedRegionId = kMyanmarRegions.first.id;
   String _selectedTownId = kMyanmarRegions.first.towns.first.id;
   bool _gpsLoading = false;
   bool _gpsFallbackVisible = false;
+
+  void _selectTab(int index) {
+    if (index == _selectedIndex) return;
+    setState(() {
+      _tabHistory.add(_selectedIndex);
+      if (_tabHistory.length > 16) {
+        _tabHistory.removeAt(0);
+      }
+      _selectedIndex = index;
+    });
+  }
+
+  void _handleBack(bool didPop, Object? result) {
+    if (didPop) return;
+    if (_tabHistory.isNotEmpty) {
+      setState(() => _selectedIndex = _tabHistory.removeLast());
+      return;
+    }
+    if (_selectedIndex != 0) {
+      setState(() => _selectedIndex = 0);
+      return;
+    }
+    final now = DateTime.now();
+    if (_lastExitBackAt == null ||
+        now.difference(_lastExitBackAt!) > const Duration(seconds: 2)) {
+      _lastExitBackAt = now;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            key: const Key('home_exit_hint'),
+            duration: const Duration(seconds: 2),
+            content: Text(
+              context.tr(
+                'Press back again to exit',
+                'ထွက်ရန် နောက်တစ်ကြိမ် နှိပ်ပါ',
+              ),
+            ),
+          ),
+        );
+      return;
+    }
+    _lastExitBackAt = null;
+    SystemNavigator.pop();
+  }
+
+  Future<void> _cancelLocationSetup() async {
+    await ref
+        .read(farmLocationControllerProvider.notifier)
+        .markOnboardingCompleteWithoutChange(sync: false);
+    if (!mounted) return;
+    setState(() => _locationSetupWasCompleted = false);
+  }
 
   Future<void> _useGpsOnFirstInstall() async {
     setState(() {
@@ -191,6 +248,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final colors = context.appColors;
+    ref.listen(farmLocationControllerProvider, (previous, next) {
+      if (previous?.hasCompletedOnboarding == true &&
+          !next.hasCompletedOnboarding) {
+        _locationSetupWasCompleted = true;
+      }
+    });
     final locale = ref.watch(localeControllerProvider);
     final isMyanmar = locale.languageCode == 'my';
     final locationState = ref.watch(farmLocationControllerProvider);
@@ -206,177 +269,189 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             0) +
         (extraPendingAsync?.value ?? 0);
 
-    return Scaffold(
-      appBar: PreferredSize(
-        preferredSize: const Size.fromHeight(60),
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final compact = constraints.maxWidth < 420;
-            return _buildAppBar(
-              context,
-              l10n,
-              colors,
-              isMyanmar,
-              isLockedToOnboarding,
-              pendingCount,
-              compact: compact,
-              showPendingBadge: constraints.maxWidth >= 420,
-              showLocaleLabel: constraints.maxWidth >= 560,
-            );
-          },
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: _handleBack,
+      child: Scaffold(
+        appBar: PreferredSize(
+          preferredSize: const Size.fromHeight(60),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final compact = constraints.maxWidth < 420;
+              return _buildAppBar(
+                context,
+                l10n,
+                colors,
+                isMyanmar,
+                isLockedToOnboarding,
+                pendingCount,
+                compact: compact,
+                showPendingBadge: constraints.maxWidth >= 420,
+                showLocaleLabel: constraints.maxWidth >= 560,
+              );
+            },
+          ),
         ),
-      ),
-      body: LayoutBuilder(
-        builder: (context, constraints) {
-          final useRail = constraints.maxWidth >= 760 && !isLockedToOnboarding;
-          final content = isLockedToOnboarding
-              ? _buildRequiredLocationGate(context, l10n, colors, isMyanmar)
-              : IndexedStack(
-                  index: _selectedIndex,
-                  children: [
-                    _buildAssistantFrontScreen(
+        body: FarmAmbientBackground(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final useRail =
+                  constraints.maxWidth >= 760 && !isLockedToOnboarding;
+              final content = isLockedToOnboarding
+                  ? _buildRequiredLocationGate(
                       context,
                       l10n,
                       colors,
                       isMyanmar,
-                      locationState,
-                    ),
-                    const ShopsTab(),
-                    if (_selectedIndex == 2)
-                      const MarketScreen()
-                    else
-                      const SizedBox.shrink(),
-                    if (_selectedIndex == 3)
-                      DefaultTabController(
-                        length: 2,
-                        child: Column(
-                          children: [
-                            TabBar(
-                              tabs: [
-                                Tab(
-                                  text: isMyanmar
-                                      ? 'ကျွန်ုပ်၏ပို့စ်များ'
-                                      : 'My posts',
+                      canCancel: _locationSetupWasCompleted,
+                    )
+                  : IndexedStack(
+                      index: _selectedIndex,
+                      children: [
+                        _buildAssistantFrontScreen(
+                          context,
+                          l10n,
+                          colors,
+                          isMyanmar,
+                          locationState,
+                        ),
+                        const ShopsTab(),
+                        if (_selectedIndex == 2)
+                          const MarketScreen()
+                        else
+                          const SizedBox.shrink(),
+                        if (_selectedIndex == 3)
+                          DefaultTabController(
+                            length: 2,
+                            child: Column(
+                              children: [
+                                TabBar(
+                                  tabs: [
+                                    Tab(
+                                      text: isMyanmar
+                                          ? 'ကျွန်ုပ်၏ပို့စ်များ'
+                                          : 'My posts',
+                                    ),
+                                    Tab(
+                                      text: isMyanmar
+                                          ? 'လယ်ယာမှတ်တမ်း'
+                                          : 'Farm records',
+                                    ),
+                                  ],
                                 ),
-                                Tab(
-                                  text: isMyanmar
-                                      ? 'လယ်ယာမှတ်တမ်း'
-                                      : 'Farm records',
+                                Expanded(
+                                  child: TabBarView(
+                                    children: [
+                                      const MarketScreen(onlyMine: true),
+                                      const ObservationsScreen(
+                                        showAppBar: false,
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               ],
                             ),
-                            Expanded(
-                              child: TabBarView(
-                                children: [
-                                  const MarketScreen(onlyMine: true),
-                                  const ObservationsScreen(showAppBar: false),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      )
-                    else
-                      const SizedBox.shrink(),
+                          )
+                        else
+                          const SizedBox.shrink(),
+                      ],
+                    );
+              if (!useRail) return content;
+              return Row(
+                children: [
+                  NavigationRail(
+                    selectedIndex: _selectedIndex,
+                    onDestinationSelected: _selectTab,
+                    labelType: NavigationRailLabelType.all,
+                    backgroundColor: colors.bgSurface,
+                    indicatorColor: colors.brandTint,
+                    destinations: [
+                      NavigationRailDestination(
+                        icon: const Icon(Icons.mic_none),
+                        selectedIcon: const Icon(Icons.mic),
+                        label: Text(l10n.navAssistant),
+                      ),
+                      NavigationRailDestination(
+                        icon: const Icon(Icons.storefront_outlined),
+                        selectedIcon: const Icon(Icons.storefront),
+                        label: Text(l10n.navShops),
+                      ),
+                      NavigationRailDestination(
+                        icon: const Icon(Icons.shopping_basket_outlined),
+                        selectedIcon: const Icon(Icons.shopping_basket),
+                        label: Text(isMyanmar ? 'ဈေးကွက်' : 'Market'),
+                      ),
+                      NavigationRailDestination(
+                        icon: const Icon(Icons.inventory_2_outlined),
+                        selectedIcon: const Icon(Icons.inventory_2),
+                        label: Text(l10n.navRecords),
+                      ),
+                    ],
+                  ),
+                  VerticalDivider(width: 1, color: colors.borderSubtle),
+                  Expanded(
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 1100),
+                        child: content,
+                      ),
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+        bottomNavigationBar:
+            isLockedToOnboarding || MediaQuery.sizeOf(context).width >= 760
+            ? null
+            : Container(
+                decoration: BoxDecoration(
+                  border: Border(
+                    top: BorderSide(color: colors.borderSubtle, width: 1),
+                  ),
+                ),
+                child: NavigationBar(
+                  selectedIndex: _selectedIndex,
+                  height: 70,
+                  backgroundColor: colors.bgSurface,
+                  indicatorColor: colors.brandTint,
+                  surfaceTintColor: Colors.transparent,
+                  onDestinationSelected: _selectTab,
+                  destinations: [
+                    NavigationDestination(
+                      icon: const Icon(Icons.mic_none),
+                      selectedIcon: Icon(Icons.mic, color: colors.brandPrimary),
+                      label: l10n.navAssistant,
+                    ),
+                    NavigationDestination(
+                      icon: const Icon(Icons.storefront_outlined),
+                      selectedIcon: Icon(
+                        Icons.storefront,
+                        color: colors.brandPrimary,
+                      ),
+                      label: l10n.navShops,
+                    ),
+                    NavigationDestination(
+                      icon: const Icon(Icons.shopping_basket_outlined),
+                      selectedIcon: Icon(
+                        Icons.shopping_basket,
+                        color: colors.brandPrimary,
+                      ),
+                      label: isMyanmar ? 'ဈေးကွက်' : 'Market',
+                    ),
+                    NavigationDestination(
+                      icon: const Icon(Icons.inventory_2_outlined),
+                      selectedIcon: Icon(
+                        Icons.inventory_2,
+                        color: colors.brandPrimary,
+                      ),
+                      label: l10n.navRecords,
+                    ),
                   ],
-                );
-          if (!useRail) return content;
-          return Row(
-            children: [
-              NavigationRail(
-                selectedIndex: _selectedIndex,
-                onDestinationSelected: (index) =>
-                    setState(() => _selectedIndex = index),
-                labelType: NavigationRailLabelType.all,
-                backgroundColor: colors.bgSurface,
-                indicatorColor: colors.brandTint,
-                destinations: [
-                  NavigationRailDestination(
-                    icon: const Icon(Icons.mic_none),
-                    selectedIcon: const Icon(Icons.mic),
-                    label: Text(l10n.navAssistant),
-                  ),
-                  NavigationRailDestination(
-                    icon: const Icon(Icons.storefront_outlined),
-                    selectedIcon: const Icon(Icons.storefront),
-                    label: Text(l10n.navShops),
-                  ),
-                  NavigationRailDestination(
-                    icon: const Icon(Icons.shopping_basket_outlined),
-                    selectedIcon: const Icon(Icons.shopping_basket),
-                    label: Text(isMyanmar ? 'ဈေးကွက်' : 'Market'),
-                  ),
-                  NavigationRailDestination(
-                    icon: const Icon(Icons.inventory_2_outlined),
-                    selectedIcon: const Icon(Icons.inventory_2),
-                    label: Text(l10n.navRecords),
-                  ),
-                ],
-              ),
-              VerticalDivider(width: 1, color: colors.borderSubtle),
-              Expanded(
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 1100),
-                    child: content,
-                  ),
                 ),
               ),
-            ],
-          );
-        },
       ),
-      bottomNavigationBar:
-          isLockedToOnboarding || MediaQuery.sizeOf(context).width >= 760
-          ? null
-          : Container(
-              decoration: BoxDecoration(
-                border: Border(
-                  top: BorderSide(color: colors.borderSubtle, width: 1),
-                ),
-              ),
-              child: NavigationBar(
-                selectedIndex: _selectedIndex,
-                height: 70,
-                backgroundColor: colors.bgSurface,
-                indicatorColor: colors.brandTint,
-                surfaceTintColor: Colors.transparent,
-                onDestinationSelected: (index) {
-                  setState(() => _selectedIndex = index);
-                },
-                destinations: [
-                  NavigationDestination(
-                    icon: const Icon(Icons.mic_none),
-                    selectedIcon: Icon(Icons.mic, color: colors.brandPrimary),
-                    label: l10n.navAssistant,
-                  ),
-                  NavigationDestination(
-                    icon: const Icon(Icons.storefront_outlined),
-                    selectedIcon: Icon(
-                      Icons.storefront,
-                      color: colors.brandPrimary,
-                    ),
-                    label: l10n.navShops,
-                  ),
-                  NavigationDestination(
-                    icon: const Icon(Icons.shopping_basket_outlined),
-                    selectedIcon: Icon(
-                      Icons.shopping_basket,
-                      color: colors.brandPrimary,
-                    ),
-                    label: isMyanmar ? 'ဈေးကွက်' : 'Market',
-                  ),
-                  NavigationDestination(
-                    icon: const Icon(Icons.inventory_2_outlined),
-                    selectedIcon: Icon(
-                      Icons.inventory_2,
-                      color: colors.brandPrimary,
-                    ),
-                    label: l10n.navRecords,
-                  ),
-                ],
-              ),
-            ),
     );
   }
 
@@ -384,8 +459,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     BuildContext context,
     AppLocalizations l10n,
     AppColors colors,
-    bool isMyanmar,
-  ) {
+    bool isMyanmar, {
+    bool canCancel = false,
+  }) {
     final currentRegion = regionById(_selectedRegionId);
     final currentTown = townById(currentRegion, _selectedTownId);
 
@@ -399,6 +475,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                if (canCancel)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      key: const Key('cancel_location_setup_button'),
+                      onPressed: _cancelLocationSetup,
+                      icon: const Icon(Icons.arrow_back_rounded, size: 18),
+                      label: Text(context.tr('Back', 'နောက်သို့')),
+                    ),
+                  ),
                 Image.asset('assets/farmer.png', height: 104),
                 const SizedBox(height: 16),
                 Row(
@@ -456,12 +542,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     key: const Key('use_gps_location_button'),
                     onPressed: _gpsLoading ? null : _useGpsOnFirstInstall,
                     icon: _gpsLoading
-                        ? const SizedBox(
+                        ? SizedBox(
                             width: 18,
                             height: 18,
                             child: CircularProgressIndicator(
                               strokeWidth: 2,
-                              color: Colors.white,
+                              color: Theme.of(context).colorScheme.onPrimary,
                             ),
                           )
                         : const Icon(Icons.my_location),
@@ -577,197 +663,222 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     );
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
+      padding: EdgeInsets.zero,
       children: [
         _buildDiseaseHero(context, l10n, colors),
-        const SizedBox(height: 14),
-        FarmCard(
-          key: const Key('home_today_card'),
-          padding: EdgeInsets.zero,
+        const SizedBox(height: 16),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Container(
-                padding: const EdgeInsets.fromLTRB(14, 10, 12, 10),
-                decoration: BoxDecoration(
-                  color: colors.leafMist50,
-                  border: Border(
-                    bottom: BorderSide(color: colors.borderSubtle, width: 1),
-                  ),
-                ),
-                child: Row(
-                  children: [
-                    FarmIconBadge(
-                      icon: Icons.location_on,
-                      size: 28,
-                      iconSize: 15,
-                      radius: 9,
-                      background: colors.brandTint,
-                      foreground: colors.brandPrimary,
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        placeLabel,
-                        key: const Key('active_location_label'),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                          color: colors.textMain,
-                          fontWeight: FontWeight.w600,
-                          fontSize: 13.5,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    Material(
-                      color: colors.bgSurface,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
-                        side: BorderSide(color: colors.borderSubtle),
-                      ),
-                      clipBehavior: Clip.antiAlias,
-                      child: InkWell(
-                        key: const Key('weather_change_location_link'),
-                        onTap: () => ref
-                            .read(farmLocationControllerProvider.notifier)
-                            .reopenSetup(),
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(minHeight: 44),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 12),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  l10n.changeLocationButton,
-                                  style: Theme.of(context).textTheme.labelSmall
-                                      ?.copyWith(
-                                        color: colors.brandPrimary,
-                                        fontWeight: FontWeight.w600,
-                                        fontSize: 12.5,
-                                      ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+              FarmGlassSurface(
+                key: const Key('home_today_card'),
+                padding: EdgeInsets.zero,
+                radius: FarmLayout.radiusHero,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    weatherAsync.when(
-                      data: (snap) {
-                        final tips = weatherTipsFor(snap);
-                        return Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Row(
-                              children: [
-                                FarmIconBadge(
-                                  icon: _weatherIcon(snap.weatherCode),
-                                  size: 38,
-                                  iconSize: 20,
-                                  radius: 11,
-                                  foreground: colors.accentInfo,
-                                  background: colors.accentInfoTint,
+                    Container(
+                      padding: const EdgeInsets.fromLTRB(14, 10, 12, 10),
+                      decoration: BoxDecoration(
+                        color: colors.leafMist50.withValues(alpha: 0.82),
+                        border: Border(
+                          bottom: BorderSide(
+                            color: colors.borderSubtle,
+                            width: 1,
+                          ),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          FarmIconBadge(
+                            icon: Icons.location_on,
+                            size: 28,
+                            iconSize: 15,
+                            radius: 9,
+                            background: colors.brandTint,
+                            foreground: colors.brandPrimary,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              placeLabel,
+                              key: const Key('active_location_label'),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context).textTheme.labelLarge
+                                  ?.copyWith(
+                                    color: colors.textMain,
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: 13.5,
+                                  ),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Material(
+                            color: colors.bgSurface,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10),
+                              side: BorderSide(color: colors.borderSubtle),
+                            ),
+                            clipBehavior: Clip.antiAlias,
+                            child: InkWell(
+                              key: const Key('weather_change_location_link'),
+                              onTap: () => ref
+                                  .read(farmLocationControllerProvider.notifier)
+                                  .reopenSetup(),
+                              child: ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  minHeight: 44,
                                 ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
                                     children: [
                                       Text(
-                                        '${snap.temperatureCelsius.toStringAsFixed(1)} °C',
+                                        l10n.changeLocationButton,
                                         style: Theme.of(context)
                                             .textTheme
-                                            .titleLarge
+                                            .labelSmall
                                             ?.copyWith(
-                                              color: colors.textMain,
-                                              fontSize: 19,
+                                              color: colors.brandPrimary,
+                                              fontWeight: FontWeight.w600,
+                                              fontSize: 12.5,
                                             ),
-                                      ),
-                                      Text(
-                                        _weatherLabel(l10n, snap.weatherCode),
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .bodySmall
-                                            ?.copyWith(color: colors.textMuted),
                                       ),
                                     ],
                                   ),
                                 ),
-                                if (snap.isFromCache)
-                                  FarmPill(
-                                    label: l10n.weatherCachedBadge,
-                                    foreground: colors.accentHarvest,
-                                    background: colors.accentHarvestTint,
-                                  ),
-                              ],
+                              ),
                             ),
-                            if (tips.isNotEmpty) ...[
-                              const SizedBox(height: 16),
-                              _buildWeatherTipsHeading(context, colors),
-                              const SizedBox(height: 8),
-                              for (var i = 0; i < tips.length; i++) ...[
-                                if (i > 0) const SizedBox(height: 8),
-                                _WeatherTipRow(
-                                  icon: _tipIcon(tips[i].tone),
-                                  color: _tipColor(context, tips[i].tone),
-                                  text: isMyanmar ? tips[i].my : tips[i].en,
-                                ),
-                              ],
-                            ],
-                          ],
-                        );
-                      },
-                      loading: () => const SizedBox(
-                        height: 44,
-                        child: Align(
-                          alignment: Alignment.centerLeft,
-                          child: SizedBox(
-                            width: 120,
-                            child: LinearProgressIndicator(minHeight: 3),
-                          ),
-                        ),
-                      ),
-                      error: (_, _) => Column(
-                        key: const Key('weather_neutral_tip'),
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          _buildWeatherTipsHeading(context, colors),
-                          const SizedBox(height: 6),
-                          _WeatherTipRow(
-                            icon: Icons.agriculture_outlined,
-                            color: colors.brandPrimary,
-                            text: isMyanmar
-                                ? kNeutralWeatherTip.my
-                                : kNeutralWeatherTip.en,
                           ),
                         ],
                       ),
                     ),
-                    const SizedBox(height: 16),
-                    NearbyShopsStrip(
-                      onShopTap: (_) => setState(() => _selectedIndex = 1),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          weatherAsync.when(
+                            data: (snap) {
+                              final tips = weatherTipsFor(snap);
+                              return Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Row(
+                                    children: [
+                                      FarmIconBadge(
+                                        icon: _weatherIcon(snap.weatherCode),
+                                        size: 38,
+                                        iconSize: 20,
+                                        radius: 11,
+                                        foreground: colors.accentInfo,
+                                        background: colors.accentInfoTint,
+                                      ),
+                                      const SizedBox(width: 12),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              '${snap.temperatureCelsius.toStringAsFixed(1)} °C',
+                                              style: Theme.of(context)
+                                                  .textTheme
+                                                  .titleLarge
+                                                  ?.copyWith(
+                                                    color: colors.textMain,
+                                                    fontSize: 19,
+                                                  ),
+                                            ),
+                                            Text(
+                                              _weatherLabel(
+                                                l10n,
+                                                snap.weatherCode,
+                                              ),
+                                              style: Theme.of(context)
+                                                  .textTheme
+                                                  .bodySmall
+                                                  ?.copyWith(
+                                                    color: colors.textMuted,
+                                                  ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      if (snap.isFromCache)
+                                        FarmPill(
+                                          label: l10n.weatherCachedBadge,
+                                          foreground: colors.accentHarvest,
+                                          background: colors.accentHarvestTint,
+                                        ),
+                                    ],
+                                  ),
+                                  if (tips.isNotEmpty) ...[
+                                    const SizedBox(height: 16),
+                                    _buildWeatherTipsHeading(context, colors),
+                                    const SizedBox(height: 8),
+                                    for (var i = 0; i < tips.length; i++) ...[
+                                      if (i > 0) const SizedBox(height: 8),
+                                      _WeatherTipRow(
+                                        icon: _tipIcon(tips[i].tone),
+                                        color: _tipColor(context, tips[i].tone),
+                                        text: isMyanmar
+                                            ? tips[i].my
+                                            : tips[i].en,
+                                      ),
+                                    ],
+                                  ],
+                                ],
+                              );
+                            },
+                            loading: () => const SizedBox(
+                              height: 44,
+                              child: Align(
+                                alignment: Alignment.centerLeft,
+                                child: SizedBox(
+                                  width: 120,
+                                  child: LinearProgressIndicator(minHeight: 3),
+                                ),
+                              ),
+                            ),
+                            error: (_, _) => Column(
+                              key: const Key('weather_neutral_tip'),
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                _buildWeatherTipsHeading(context, colors),
+                                const SizedBox(height: 6),
+                                _WeatherTipRow(
+                                  icon: Icons.agriculture_outlined,
+                                  color: colors.brandPrimary,
+                                  text: isMyanmar
+                                      ? kNeutralWeatherTip.my
+                                      : kNeutralWeatherTip.en,
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                          NearbyShopsStrip(onShopTap: (_) => _selectTab(1)),
+                          const SizedBox(height: 16),
+                          _buildQuickActions(context, colors),
+                        ],
+                      ),
                     ),
-                    const SizedBox(height: 16),
-                    _buildQuickActions(context, colors),
                   ],
                 ),
               ),
+              const SizedBox(height: 16),
+              _buildVoiceCard(context, l10n, colors, isMyanmar),
+              const SizedBox(height: 8),
             ],
           ),
         ),
-        const SizedBox(height: 14),
-        _buildVoiceCard(context, l10n, colors, isMyanmar),
       ],
     );
   }
@@ -777,7 +888,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     AppLocalizations l10n,
     AppColors colors,
   ) {
-    return FarmHeroCard(
+    return FarmFullBleedHero(
       key: const Key('home_disease_hero'),
       icon: Icons.biotech_outlined,
       title: l10n.diseaseTitle,
@@ -785,15 +896,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         'Take a photo of a sick leaf or stem. Get care steps and product advice.',
         'နာနေသော အရွက် သို့မဟုတ် ပင်စည်ကို ဓာတ်ပုံရိုက်ပါ။ ပြုစုနည်းနှင့် ဆေးဝါးအကြံဉာဏ် ရယူပါ။',
       ),
-      tintColor: colors.leafMist50,
-      accentColor: colors.brandPrimary,
-      iconBackground: colors.accentInfo,
-      iconForeground: Colors.white,
       action: FarmActionButton(
         buttonKey: const Key('disease_scan_button'),
         label: context.tr('Scan crop disease', 'သီးနှံရောဂါ စစ်ဆေးမည်'),
         icon: Icons.camera_alt_outlined,
-        height: 58,
+        height: 56,
+        background: colors.onHero,
+        foreground: colors.heroStart,
         labelStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
         onPressed: () => context.pushNamed('disease'),
       ),
@@ -840,7 +949,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         label: context.tr('Buy inputs', 'အသုံးအဆောင်ဝယ်ရန်'),
         foreground: colors.brandPrimary,
         background: colors.leafMist50,
-        onTap: () => setState(() => _selectedIndex = 1),
+        onTap: () => _selectTab(1),
       ),
       _QuickAction(
         actionKey: const Key('quick_sell_produce_button'),
@@ -848,7 +957,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         label: context.tr('Sell produce', 'သီးနှံရောင်းရန်'),
         foreground: colors.accentHarvest,
         background: colors.leafMist50,
-        onTap: () => setState(() => _selectedIndex = 2),
+        onTap: () => _selectTab(2),
       ),
       _QuickAction(
         actionKey: const Key('quick_records_button'),
@@ -856,7 +965,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         label: context.tr('Records', 'မှတ်တမ်းများ'),
         foreground: colors.brandPrimary,
         background: colors.leafMist50,
-        onTap: () => setState(() => _selectedIndex = 3),
+        onTap: () => _selectTab(3),
       ),
     ];
 
@@ -877,7 +986,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     AppColors colors,
     bool isMyanmar,
   ) {
-    return FarmCard(
+    return FarmGlassSurface(
+      radius: FarmLayout.radiusHero,
+      padding: const EdgeInsets.all(16),
       child: Consumer(
         builder: (context, ref, _) {
           final voiceState = ref.watch(voiceAssistantControllerProvider);

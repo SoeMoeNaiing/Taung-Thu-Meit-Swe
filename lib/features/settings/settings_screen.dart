@@ -17,6 +17,7 @@ import '../../core/services/sync/pending_sync_provider.dart';
 import '../../core/services/sync/sync_hooks.dart';
 import '../../core/services/sync/sync_provider.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/theme/theme_controller.dart';
 import '../../core/widgets/farm_ui_kit.dart';
 import '../market/market_repository.dart';
 import '../observations/observations_controller.dart';
@@ -149,6 +150,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     setState(() => _locationGranted = status.isGranted);
   }
 
+  void _setThemeMode(ThemeMode mode) {
+    unawaited(ref.read(themeModeControllerProvider.notifier).setMode(mode));
+  }
+
   Future<void> _changeLocation() async {
     await ref.read(farmLocationControllerProvider.notifier).reopenSetup();
     if (!mounted) return;
@@ -162,6 +167,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final codeAsync = ref.watch(currentRecoveryCodeProvider);
     final syncState = ref.watch(syncActionControllerProvider);
     final locale = ref.watch(localeControllerProvider);
+    final themeMode = ref.watch(themeModeControllerProvider);
     final observationsAsync = ref.watch(userObservationsStreamProvider);
     final extraPendingAsync = ref.watch(extraPendingSyncCountProvider);
     final pendingNotes =
@@ -169,18 +175,25 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final pendingTotal = pendingNotes + (extraPendingAsync.value ?? 0);
 
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.settingsTitle)),
+      appBar: AppBar(
+        leading: Navigator.of(context).canPop()
+            ? const FarmBackButton(key: Key('settings_back_button'))
+            : null,
+        title: Text(l10n.settingsTitle),
+      ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
         children: [
           _buildRecoveryCard(context, l10n, colors, codeAsync),
-          const SizedBox(height: 14),
+          const SizedBox(height: 16),
           _buildSyncCard(context, l10n, colors, syncState, pendingTotal),
-          const SizedBox(height: 14),
+          const SizedBox(height: 16),
           _buildLocationCard(context, l10n, colors),
-          const SizedBox(height: 14),
+          const SizedBox(height: 16),
           _buildLanguageCard(context, l10n, colors, locale),
-          const SizedBox(height: 14),
+          const SizedBox(height: 16),
+          _buildAppearanceCard(context, colors, themeMode),
+          const SizedBox(height: 16),
           _buildAboutCard(context, l10n, colors),
         ],
       ),
@@ -461,6 +474,86 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
   }
 
+  Widget _buildAppearanceCard(
+    BuildContext context,
+    AppColors colors,
+    ThemeMode themeMode,
+  ) {
+    final modeLabel = switch (themeMode) {
+      ThemeMode.light => context.tr('Light', 'အလင်း'),
+      ThemeMode.dark => context.tr('Dark', 'အမှောင်'),
+      ThemeMode.system => context.tr('System', 'စနစ်'),
+    };
+    return FarmCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          FarmSectionHeader(
+            icon: Icons.contrast_rounded,
+            title: context.tr('Appearance', 'ပုံပန်းသဏ္ဌာန်'),
+            trailing: FarmPill(
+              label: modeLabel,
+              foreground: colors.brandPrimary,
+              background: colors.brandTint,
+            ),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            context.tr(
+              'Choose a light or dark theme, or follow this device.',
+              'အလင်းအမှောင် အပြင်အဆင်ကို ရွေးပါ သို့မဟုတ် ဤစက်နှင့် လိုက်ပါ။',
+            ),
+            style: Theme.of(context).textTheme.bodySmall
+                ?.copyWith(color: colors.textMuted),
+          ),
+          const SizedBox(height: 12),
+          Container(
+            key: const Key('settings_theme_mode'),
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(
+              color: colors.leafSurfaceAlt,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: colors.borderSubtle),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: _ThemeModeOption(
+                    buttonKey: const Key('theme_mode_system'),
+                    icon: Icons.brightness_auto_rounded,
+                    label: context.tr('System', 'စနစ်'),
+                    selected: themeMode == ThemeMode.system,
+                    onTap: () => _setThemeMode(ThemeMode.system),
+                  ),
+                ),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: _ThemeModeOption(
+                    buttonKey: const Key('theme_mode_light'),
+                    icon: Icons.light_mode_outlined,
+                    label: context.tr('Light', 'အလင်း'),
+                    selected: themeMode == ThemeMode.light,
+                    onTap: () => _setThemeMode(ThemeMode.light),
+                  ),
+                ),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: _ThemeModeOption(
+                    buttonKey: const Key('theme_mode_dark'),
+                    icon: Icons.dark_mode_outlined,
+                    label: context.tr('Dark', 'အမှောင်'),
+                    selected: themeMode == ThemeMode.dark,
+                    onTap: () => _setThemeMode(ThemeMode.dark),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildAboutCard(
     BuildContext context,
     AppLocalizations l10n,
@@ -544,6 +637,72 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             },
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _ThemeModeOption extends StatelessWidget {
+  const _ThemeModeOption({
+    required this.buttonKey,
+    required this.icon,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final Key buttonKey;
+  final IconData icon;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    final foreground = selected
+        ? Theme.of(context).colorScheme.onPrimary
+        : colors.textMuted;
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: FarmPressable(
+        pressedScale: 0.96,
+        child: Material(
+          key: buttonKey,
+          color: selected ? colors.brandPrimary : Colors.transparent,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 52),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(icon, size: 19, color: foreground),
+                    const SizedBox(height: 4),
+                    Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        color: foreground,
+                        fontWeight: selected
+                            ? FontWeight.w700
+                            : FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

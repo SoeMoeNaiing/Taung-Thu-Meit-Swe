@@ -21,6 +21,7 @@ import 'package:taung_thu_meit_swe/features/market/market_repository.dart';
 import 'package:taung_thu_meit_swe/core/services/shops/shop_catalog.dart';
 import 'package:taung_thu_meit_swe/core/services/shops/nearby_shops_service.dart';
 import 'package:taung_thu_meit_swe/core/services/weather/weather_provider.dart';
+import 'package:taung_thu_meit_swe/core/theme/theme_controller.dart';
 import 'package:taung_thu_meit_swe/features/observations/observations_controller.dart';
 import 'package:taung_thu_meit_swe/features/settings/settings_screen.dart';
 
@@ -161,6 +162,23 @@ void main() {
       scrollable: settingsScroll,
     );
     expect(find.byKey(const Key('settings_locale_toggle')), findsOneWidget);
+
+    // Appearance selector switches the live app to dark mode and persists it.
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('theme_mode_dark')),
+      200,
+      scrollable: settingsScroll,
+    );
+    await tester.ensureVisible(find.byKey(const Key('theme_mode_dark')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('theme_mode_dark')));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(
+      Theme.of(tester.element(find.byType(SettingsScreen))).brightness,
+      Brightness.dark,
+    );
+    expect(prefs.getString(ThemeModeController.prefKey), 'dark');
 
     await tester.scrollUntilVisible(
       find.byKey(const Key('app_version_text')),
