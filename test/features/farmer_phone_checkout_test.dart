@@ -211,7 +211,7 @@ void main() {
 
     expect(find.text('Phone number *'), findsOneWidget);
     expect(
-      find.text('Required — the shop will call this number to confirm.'),
+      find.text('The shop calls this number to confirm your order.'),
       findsOneWidget,
     );
 

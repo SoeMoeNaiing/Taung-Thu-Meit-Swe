@@ -38,6 +38,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   final List<int> _tabHistory = <int>[];
   DateTime? _lastExitBackAt;
   bool _locationSetupWasCompleted = false;
+  bool _topBarVisible = true;
+  double _scrollAccumulator = 0;
 
   // First-time / offline location picker state
   String _selectedRegionId = kMyanmarRegions.first.id;
@@ -53,7 +55,46 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         _tabHistory.removeAt(0);
       }
       _selectedIndex = index;
+      _topBarVisible = true;
+      _scrollAccumulator = 0;
     });
+  }
+
+  void _setTopBarVisible(bool visible) {
+    if (!mounted || _topBarVisible == visible) return;
+    setState(() {
+      _topBarVisible = visible;
+      _scrollAccumulator = 0;
+    });
+  }
+
+  bool _handleScrollNotification(ScrollNotification notification) {
+    // Records keeps its pinned tabs; other tabs hide the floating bar while
+    // scrolling down and bring it back on scroll up or near the top.
+    if (_selectedIndex == 3 || notification.metrics.axis != Axis.vertical) {
+      return false;
+    }
+    if (notification.depth != 0) return false;
+    if (notification is ScrollStartNotification) {
+      _scrollAccumulator = 0;
+    }
+    if (notification is ScrollUpdateNotification) {
+      final delta = notification.scrollDelta ?? 0;
+      final pixels = notification.metrics.pixels;
+      if (pixels <= 12) {
+        _setTopBarVisible(true);
+        _scrollAccumulator = 0;
+      } else if (delta < -6) {
+        _setTopBarVisible(true);
+        _scrollAccumulator = 0;
+      } else if (delta > 0) {
+        _scrollAccumulator += delta;
+        if (_scrollAccumulator > 28 && _topBarVisible) {
+          _setTopBarVisible(false);
+        }
+      }
+    }
+    return false;
   }
 
   void _handleBack(bool didPop, Object? result) {
@@ -157,7 +198,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     return Icons.wb_sunny_outlined;
   }
 
-  AppBar _buildAppBar(
+  Widget _buildTopBar(
     BuildContext context,
     AppLocalizations l10n,
     AppColors colors,
@@ -166,84 +207,250 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     int pendingCount, {
     required bool compact,
     required bool showPendingBadge,
-    required bool showLocaleLabel,
   }) {
-    return AppBar(
-      titleSpacing: 16,
-      title: Row(
-        children: [
-          Image.asset('assets/farmer.png', width: 46, height: 46),
-          const SizedBox(width: 10),
-          Flexible(
-            child: Text(
-              l10n.appTitle,
-              overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.titleMedium
-                  ?.copyWith(fontWeight: FontWeight.w600),
-            ),
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    return SafeArea(
+      bottom: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+        child: FarmGlassSurface(
+          key: const Key('home_top_bar'),
+          radius: 20,
+          blur: 22,
+          padding: EdgeInsets.symmetric(
+            horizontal: compact ? 8 : 10,
+            vertical: 6,
           ),
-        ],
-      ),
-      actions: [
-        if (!isLockedToOnboarding && pendingCount > 0 && showPendingBadge) ...[
-          Container(
-            margin: const EdgeInsets.symmetric(vertical: 10),
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-            decoration: BoxDecoration(
-              color: colors.accentHarvestTint,
-              borderRadius: BorderRadius.circular(20),
-            ),
+          child: SizedBox(
+            height: 44,
             child: Row(
-              mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.cloud_off, size: 14, color: colors.accentHarvest),
-                const SizedBox(width: 4),
-                Text(
-                  l10n.syncStatusPending(pendingCount),
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: colors.accentHarvest,
-                    fontWeight: FontWeight.w500,
+                if (!compact) ...[
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: Image.asset(
+                      'assets/farmer.png',
+                      width: 36,
+                      height: 36,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                ],
+                Expanded(
+                  child: Text(
+                    l10n.appTitle,
+                    key: const Key('home_app_title'),
+                    maxLines: 1,
+                    softWrap: false,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      color: colors.textMain,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      height: 1.15,
+                      letterSpacing: -0.1,
+                    ),
                   ),
                 ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-        ],
-        Padding(
-          padding: const EdgeInsets.only(right: 4),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (!compact && showLocaleLabel) ...[
-                Text(
-                  isMyanmar ? 'ဘာသာစကားပြောင်းရန်' : 'Switch language',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w600,
-                    fontSize: 12,
+                const SizedBox(width: 6),
+                if (!isLockedToOnboarding &&
+                    pendingCount > 0 &&
+                    showPendingBadge) ...[
+                  Container(
+                    margin: const EdgeInsets.only(right: 8),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: colors.accentHarvestTint,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(
+                        color: colors.accentHarvest.withValues(alpha: 0.22),
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.cloud_off_rounded,
+                          size: 14,
+                          color: colors.accentHarvest,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          l10n.syncStatusPending(pendingCount),
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: colors.accentHarvest,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+                FarmLanguageToggle(
+                  key: const Key('locale_toggle_button'),
+                  localeCode: isMyanmar ? 'my' : 'en',
+                  width: compact ? 92 : 100,
+                  height: 44,
+                  onChanged: (code) => ref
+                      .read(localeControllerProvider.notifier)
+                      .setLocale(Locale(code)),
+                ),
+                const SizedBox(width: 2),
+                IconButton(
+                  key: const Key('settings_button'),
+                  tooltip: l10n.settingsTitle,
+                  constraints: const BoxConstraints.tightFor(
+                    width: 44,
+                    height: 44,
+                  ),
+                  padding: EdgeInsets.zero,
+                  style: IconButton.styleFrom(
+                    backgroundColor: colors.bgSurface.withValues(
+                      alpha: isDark ? 0.34 : 0.58,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(13),
+                      side: BorderSide(color: colors.glassBorder),
+                    ),
+                  ),
+                  onPressed: () => context.pushNamed('settings'),
+                  icon: Icon(
+                    Icons.settings_outlined,
+                    size: 21,
                     color: colors.brandPrimary,
                   ),
                 ),
-                const SizedBox(width: 8),
               ],
-              FarmLanguageToggle(
-                key: const Key('locale_toggle_button'),
-                localeCode: isMyanmar ? 'my' : 'en',
-                onChanged: (code) => ref
-                    .read(localeControllerProvider.notifier)
-                    .setLocale(Locale(code)),
-              ),
-            ],
+            ),
           ),
         ),
-        IconButton(
-          key: const Key('settings_button'),
-          tooltip: l10n.settingsTitle,
-          onPressed: () => context.pushNamed('settings'),
-          icon: Icon(Icons.settings_outlined, color: colors.brandPrimary),
+      ),
+    );
+  }
+
+  Widget _buildBottomNav(
+    BuildContext context,
+    AppLocalizations l10n,
+    AppColors colors,
+    bool isMyanmar,
+    int pendingCount,
+  ) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return SafeArea(
+      top: false,
+      minimum: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+      child: FarmGlassSurface(
+        key: const Key('farm_bottom_nav'),
+        radius: 24,
+        blur: 24,
+        padding: const EdgeInsets.all(3),
+        child: NavigationBar(
+          selectedIndex: _selectedIndex,
+          height: 68,
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+          surfaceTintColor: Colors.transparent,
+          indicatorColor: colors.brandPrimary.withValues(
+            alpha: isDark ? 0.26 : 0.13,
+          ),
+          onDestinationSelected: _selectTab,
+          destinations: [
+            NavigationDestination(
+              icon: const Icon(Icons.home_outlined),
+              selectedIcon: Icon(
+                Icons.home_rounded,
+                color: colors.brandPrimary,
+              ),
+              label: l10n.navAssistant,
+            ),
+            NavigationDestination(
+              icon: const Icon(Icons.storefront_outlined),
+              selectedIcon: Icon(Icons.storefront, color: colors.brandPrimary),
+              label: l10n.navShops,
+            ),
+            NavigationDestination(
+              icon: const Icon(Icons.shopping_basket_outlined),
+              selectedIcon: Icon(
+                Icons.shopping_basket,
+                color: colors.brandPrimary,
+              ),
+              label: isMyanmar ? 'ဈေးကွက်' : 'Market',
+            ),
+            NavigationDestination(
+              icon: Badge(
+                isLabelVisible: pendingCount > 0,
+                smallSize: 8,
+                backgroundColor: colors.accentHarvest,
+                child: const Icon(Icons.inventory_2_outlined),
+              ),
+              selectedIcon: Badge(
+                isLabelVisible: pendingCount > 0,
+                smallSize: 8,
+                backgroundColor: colors.accentHarvest,
+                child: Icon(Icons.inventory_2, color: colors.brandPrimary),
+              ),
+              label: l10n.navRecords,
+            ),
+          ],
         ),
-        const SizedBox(width: 4),
-      ],
+      ),
+    );
+  }
+
+  Widget _buildGlassRail(
+    BuildContext context,
+    AppLocalizations l10n,
+    AppColors colors,
+    bool isMyanmar,
+    double topInset,
+  ) {
+    return Padding(
+      padding: EdgeInsets.fromLTRB(12, topInset, 0, 12),
+      child: FarmGlassSurface(
+        key: const Key('farm_rail_nav'),
+        radius: 24,
+        blur: 22,
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+        child: NavigationRail(
+          selectedIndex: _selectedIndex,
+          onDestinationSelected: _selectTab,
+          labelType: NavigationRailLabelType.all,
+          backgroundColor: Colors.transparent,
+          indicatorColor: colors.brandPrimary.withValues(alpha: 0.14),
+          destinations: [
+            NavigationRailDestination(
+              icon: const Icon(Icons.home_outlined),
+              selectedIcon: Icon(
+                Icons.home_rounded,
+                color: colors.brandPrimary,
+              ),
+              label: Text(l10n.navAssistant),
+            ),
+            NavigationRailDestination(
+              icon: const Icon(Icons.storefront_outlined),
+              selectedIcon: Icon(Icons.storefront, color: colors.brandPrimary),
+              label: Text(l10n.navShops),
+            ),
+            NavigationRailDestination(
+              icon: const Icon(Icons.shopping_basket_outlined),
+              selectedIcon: Icon(
+                Icons.shopping_basket,
+                color: colors.brandPrimary,
+              ),
+              label: Text(isMyanmar ? 'ဈေးကွက်' : 'Market'),
+            ),
+            NavigationRailDestination(
+              icon: const Icon(Icons.inventory_2_outlined),
+              selectedIcon: Icon(Icons.inventory_2, color: colors.brandPrimary),
+              label: Text(l10n.navRecords),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -271,132 +478,155 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         (observationsAsync?.value?.where((o) => o.remoteId == null).length ??
             0) +
         (extraPendingAsync?.value ?? 0);
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final useRail = screenWidth >= 760 && !isLockedToOnboarding;
 
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: _handleBack,
       child: Scaffold(
-        appBar: PreferredSize(
-          preferredSize: const Size.fromHeight(60),
+        extendBody: true,
+        body: FarmAmbientBackground(
           child: LayoutBuilder(
             builder: (context, constraints) {
-              final compact = constraints.maxWidth < 420;
-              return _buildAppBar(
+              final useRailLayout =
+                  constraints.maxWidth >= 760 && !isLockedToOnboarding;
+              final statusTop = MediaQuery.paddingOf(context).top;
+              final topInset = statusTop + 68;
+              final bottomInset = useRailLayout ? 24.0 : 96.0;
+              final topBar = _buildTopBar(
                 context,
                 l10n,
                 colors,
                 isMyanmar,
                 isLockedToOnboarding,
                 pendingCount,
-                compact: compact,
-                showPendingBadge: constraints.maxWidth >= 420,
-                showLocaleLabel: constraints.maxWidth >= 560,
+                compact: constraints.maxWidth < 480,
+                showPendingBadge: constraints.maxWidth >= 600,
               );
-            },
-          ),
-        ),
-        body: FarmAmbientBackground(
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final useRail =
-                  constraints.maxWidth >= 760 && !isLockedToOnboarding;
-              final content = isLockedToOnboarding
-                  ? _buildRequiredLocationGate(
+
+              Widget shellContent;
+              if (isLockedToOnboarding) {
+                shellContent = Padding(
+                  padding: EdgeInsets.only(top: topInset),
+                  child: _buildRequiredLocationGate(
+                    context,
+                    l10n,
+                    colors,
+                    isMyanmar,
+                    canCancel: _locationSetupWasCompleted,
+                  ),
+                );
+              } else {
+                final tabs = IndexedStack(
+                  index: _selectedIndex,
+                  children: [
+                    _buildAssistantFrontScreen(
                       context,
                       l10n,
                       colors,
                       isMyanmar,
-                      canCancel: _locationSetupWasCompleted,
-                    )
-                  : IndexedStack(
-                      index: _selectedIndex,
-                      children: [
-                        _buildAssistantFrontScreen(
-                          context,
-                          l10n,
-                          colors,
-                          isMyanmar,
-                          locationState,
-                        ),
-                        const ShopsTab(),
-                        if (_selectedIndex == 2)
-                          const MarketScreen()
-                        else
-                          const SizedBox.shrink(),
-                        if (_selectedIndex == 3)
-                          DefaultTabController(
-                            length: 2,
-                            child: Column(
-                              children: [
-                                TabBar(
-                                  tabs: [
-                                    Tab(
-                                      text: isMyanmar
-                                          ? 'ကျွန်ုပ်၏ပို့စ်များ'
-                                          : 'My posts',
-                                    ),
-                                    Tab(
-                                      text: isMyanmar
-                                          ? 'လယ်ယာမှတ်တမ်း'
-                                          : 'Farm records',
-                                    ),
-                                  ],
-                                ),
-                                Expanded(
-                                  child: TabBarView(
-                                    children: [
-                                      const MarketScreen(onlyMine: true),
-                                      const ObservationsScreen(
-                                        showAppBar: false,
-                                      ),
-                                    ],
+                      locationState,
+                      topInset: topInset,
+                      bottomInset: bottomInset,
+                    ),
+                    ShopsTab(topInset: topInset, bottomInset: bottomInset),
+                    if (_selectedIndex == 2)
+                      MarketScreen(topInset: topInset, bottomInset: bottomInset)
+                    else
+                      const SizedBox.shrink(),
+                    if (_selectedIndex == 3)
+                      DefaultTabController(
+                        length: 2,
+                        child: Column(
+                          children: [
+                            Padding(
+                              padding: EdgeInsets.only(top: topInset),
+                              child: TabBar(
+                                tabs: [
+                                  Tab(
+                                    text: isMyanmar
+                                        ? 'ကျွန်ုပ်၏ပို့စ်များ'
+                                        : 'My posts',
                                   ),
-                                ),
-                              ],
+                                  Tab(
+                                    text: isMyanmar
+                                        ? 'လယ်ယာမှတ်တမ်း'
+                                        : 'Farm records',
+                                  ),
+                                ],
+                              ),
                             ),
-                          )
-                        else
-                          const SizedBox.shrink(),
-                      ],
-                    );
-              if (!useRail) return content;
-              return Row(
-                children: [
-                  NavigationRail(
-                    selectedIndex: _selectedIndex,
-                    onDestinationSelected: _selectTab,
-                    labelType: NavigationRailLabelType.all,
-                    backgroundColor: colors.bgSurface,
-                    indicatorColor: colors.brandTint,
-                    destinations: [
-                      NavigationRailDestination(
-                        icon: const Icon(Icons.mic_none),
-                        selectedIcon: const Icon(Icons.mic),
-                        label: Text(l10n.navAssistant),
+                            Expanded(
+                              child: TabBarView(
+                                children: [
+                                  MarketScreen(
+                                    onlyMine: true,
+                                    bottomInset: bottomInset,
+                                  ),
+                                  ObservationsScreen(
+                                    showAppBar: false,
+                                    bottomInset: bottomInset,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      )
+                    else
+                      const SizedBox.shrink(),
+                  ],
+                );
+                final scrollableTabs = NotificationListener<ScrollNotification>(
+                  onNotification: _handleScrollNotification,
+                  child: tabs,
+                );
+                if (!useRailLayout) {
+                  shellContent = scrollableTabs;
+                } else {
+                  shellContent = Row(
+                    children: [
+                      _buildGlassRail(
+                        context,
+                        l10n,
+                        colors,
+                        isMyanmar,
+                        topInset,
                       ),
-                      NavigationRailDestination(
-                        icon: const Icon(Icons.storefront_outlined),
-                        selectedIcon: const Icon(Icons.storefront),
-                        label: Text(l10n.navShops),
-                      ),
-                      NavigationRailDestination(
-                        icon: const Icon(Icons.shopping_basket_outlined),
-                        selectedIcon: const Icon(Icons.shopping_basket),
-                        label: Text(isMyanmar ? 'ဈေးကွက်' : 'Market'),
-                      ),
-                      NavigationRailDestination(
-                        icon: const Icon(Icons.inventory_2_outlined),
-                        selectedIcon: const Icon(Icons.inventory_2),
-                        label: Text(l10n.navRecords),
+                      VerticalDivider(width: 1, color: colors.borderSubtle),
+                      Expanded(
+                        child: Center(
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 1100),
+                            child: scrollableTabs,
+                          ),
+                        ),
                       ),
                     ],
-                  ),
-                  VerticalDivider(width: 1, color: colors.borderSubtle),
-                  Expanded(
-                    child: Center(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 1100),
-                        child: content,
+                  );
+                }
+              }
+
+              return Stack(
+                children: [
+                  Positioned.fill(child: shellContent),
+                  Positioned(
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    child: AnimatedSlide(
+                      offset: _topBarVisible
+                          ? Offset.zero
+                          : const Offset(0, -1.4),
+                      duration: const Duration(milliseconds: 220),
+                      curve: Curves.easeOutCubic,
+                      child: IgnorePointer(
+                        ignoring: !_topBarVisible,
+                        child: ExcludeSemantics(
+                          excluding: !_topBarVisible,
+                          child: topBar,
+                        ),
                       ),
                     ),
                   ),
@@ -405,55 +635,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             },
           ),
         ),
-        bottomNavigationBar:
-            isLockedToOnboarding || MediaQuery.sizeOf(context).width >= 760
+        bottomNavigationBar: isLockedToOnboarding || useRail
             ? null
-            : Container(
-                decoration: BoxDecoration(
-                  border: Border(
-                    top: BorderSide(color: colors.borderSubtle, width: 1),
-                  ),
-                ),
-                child: NavigationBar(
-                  selectedIndex: _selectedIndex,
-                  height: 72,
-                  backgroundColor: colors.bgSurface,
-                  indicatorColor: colors.brandTint,
-                  surfaceTintColor: Colors.transparent,
-                  onDestinationSelected: _selectTab,
-                  destinations: [
-                    NavigationDestination(
-                      icon: const Icon(Icons.mic_none),
-                      selectedIcon: Icon(Icons.mic, color: colors.brandPrimary),
-                      label: l10n.navAssistant,
-                    ),
-                    NavigationDestination(
-                      icon: const Icon(Icons.storefront_outlined),
-                      selectedIcon: Icon(
-                        Icons.storefront,
-                        color: colors.brandPrimary,
-                      ),
-                      label: l10n.navShops,
-                    ),
-                    NavigationDestination(
-                      icon: const Icon(Icons.shopping_basket_outlined),
-                      selectedIcon: Icon(
-                        Icons.shopping_basket,
-                        color: colors.brandPrimary,
-                      ),
-                      label: isMyanmar ? 'ဈေးကွက်' : 'Market',
-                    ),
-                    NavigationDestination(
-                      icon: const Icon(Icons.inventory_2_outlined),
-                      selectedIcon: Icon(
-                        Icons.inventory_2,
-                        color: colors.brandPrimary,
-                      ),
-                      label: l10n.navRecords,
-                    ),
-                  ],
-                ),
-              ),
+            : _buildBottomNav(context, l10n, colors, isMyanmar, pendingCount),
       ),
     );
   }
@@ -657,8 +841,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     AppLocalizations l10n,
     AppColors colors,
     bool isMyanmar,
-    FarmLocationState locationState,
-  ) {
+    FarmLocationState locationState, {
+    required double topInset,
+    required double bottomInset,
+  }) {
     final weatherAsync = ref.watch(currentWeatherProvider);
     final placeLabel = farmLocationLabel(
       locationState.location,
@@ -678,7 +864,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             .toList(growable: false);
 
     return ListView(
-      padding: EdgeInsets.zero,
+      padding: EdgeInsets.only(top: topInset, bottom: bottomInset),
       children: [
         _buildDiseaseHero(context, l10n, colors),
         const SizedBox(height: 16),
@@ -697,10 +883,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     Container(
                       padding: const EdgeInsets.fromLTRB(14, 10, 12, 10),
                       decoration: BoxDecoration(
-                        color: colors.leafMist50.withValues(alpha: 0.82),
+                        color: colors.leafMist50.withValues(alpha: 0.56),
                         border: Border(
                           bottom: BorderSide(
-                            color: colors.borderSubtle,
+                            color: colors.glassBorder,
                             width: 1,
                           ),
                         ),
@@ -917,12 +1103,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       icon: Icons.biotech_outlined,
       title: l10n.diseaseTitle,
       subtitle: context.tr(
-        'Take a photo of a sick leaf or stem. Get care steps and product advice.',
-        'နာနေသော အရွက် သို့မဟုတ် ပင်စည်ကို ဓာတ်ပုံရိုက်ပါ။ ပြုစုနည်းနှင့် ဆေးဝါးအကြံဉာဏ် ရယူပါ။',
+        'Take a photo of a sick leaf. See what to do next.',
+        'နာနေသော အရွက်ကို ဓာတ်ပုံရိုက်ပါ။ နောက်ဘာလုပ်ရမလဲ ကြည့်ပါ။',
       ),
       action: FarmActionButton(
         buttonKey: const Key('disease_scan_button'),
-        label: context.tr('Scan crop disease', 'သီးနှံရောဂါ စစ်ဆေးမည်'),
+        label: context.tr('Scan a leaf', 'အရွက်စစ်ဆေးမည်'),
         icon: Icons.camera_alt_outlined,
         height: 56,
         background: colors.onHero,
@@ -1101,9 +1287,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       _QuickAction(
         actionKey: const Key('quick_buy_inputs_button'),
         icon: Icons.shopping_basket_outlined,
-        label: context.tr('Buy inputs', 'အသုံးအဆောင်ဝယ်ရန်'),
+        label: context.tr('Buy supplies', 'ပစ္စည်းဝယ်ရန်'),
         foreground: colors.brandPrimary,
-        background: colors.leafMist50,
         onTap: () => _selectTab(1),
       ),
       _QuickAction(
@@ -1111,7 +1296,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         icon: Icons.sell_outlined,
         label: context.tr('Sell produce', 'သီးနှံရောင်းရန်'),
         foreground: colors.accentHarvest,
-        background: colors.leafMist50,
         onTap: () => _selectTab(2),
       ),
       _QuickAction(
@@ -1119,7 +1303,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         icon: Icons.inventory_2_outlined,
         label: context.tr('Records', 'မှတ်တမ်းများ'),
         foreground: colors.brandPrimary,
-        background: colors.leafMist50,
         onTap: () => _selectTab(3),
       ),
     ];
@@ -1174,26 +1357,26 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               : 0;
           final statusText = isInitializing && isDownloading
               ? (isMyanmar
-                    ? 'AI မော်ဒယ်များ ဒေါင်းလုဒ်လုပ်နေသည်…'
-                    : 'Downloading AI models…')
+                    ? 'အော့ဖ်လိုင်းအကူအညီ သိမ်းနေသည်…'
+                    : 'Saving offline helper…')
               : isInitializing
               ? (isMyanmar
                     ? 'အသံအကူအညီ ပြင်ဆင်နေသည်…'
-                    : 'Preparing voice assistant…')
+                    : 'Preparing voice help…')
               : isPaused
-              ? (isMyanmar ? 'ဒေါင်းလုဒ် ရပ်ထားသည်' : 'Download paused')
+              ? (isMyanmar ? 'သိမ်းဆည်းမှု ရပ်ထားသည်' : 'Download paused')
               : isListening
               ? l10n.voiceListeningLabel
               : isSpeaking
               ? l10n.voiceSpeakingLabel
               : allDownloaded && !voiceState.isInitialized
               ? (isMyanmar
-                    ? 'မော်ဒယ်များ အသင့်ဖြစ်ပါပြီ — နှိပ်၍ပြောပါ'
-                    : 'Models ready — tap to speak')
+                    ? 'အသင့်ဖြစ်ပါပြီ — နှိပ်၍ပြောပါ'
+                    : 'Ready — tap to speak')
               : !allDownloaded
               ? (isMyanmar
-                    ? 'အသံနှင့် ရောဂါစစ်ဆေးမှုကို အော့ဖ်လိုင်းသုံးရန် မော်ဒယ်များကို ဒေါင်းလုဒ်လုပ်ပါ'
-                    : 'Download models to use voice and disease scan offline')
+                    ? 'အသံနှင့် သီးနှံစစ်ဆေးမှုကို အော့ဖ်လိုင်းသုံးရန် တစ်ကြိမ်သိမ်းပါ'
+                    : 'Download once to use voice and crop check offline')
               : l10n.voicePromptHint;
 
           return Column(
@@ -1247,15 +1430,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             child: Text(
                               isDownloading
                                   ? (isMyanmar
-                                        ? 'မော်ဒယ်များ ဒေါင်းလုဒ်လုပ်နေသည်'
-                                        : 'Downloading AI models')
+                                        ? 'အော့ဖ်လိုင်းအကူအညီ သိမ်းနေသည်'
+                                        : 'Saving offline helper')
                                   : isPaused
                                   ? (isMyanmar
-                                        ? 'ဒေါင်းလုဒ် ရပ်ထားသည်'
+                                        ? 'သိမ်းဆည်းမှု ရပ်ထားသည်'
                                         : 'Download paused')
                                   : (isMyanmar
-                                        ? 'အော့ဖ်လိုင်း AI မော်ဒယ်များ'
-                                        : 'Offline AI models'),
+                                        ? 'အော့ဖ်လိုင်း အသံနှင့် စစ်ဆေးမှု'
+                                        : 'Offline voice & crop check'),
                               style: Theme.of(context).textTheme.titleSmall
                                   ?.copyWith(
                                     color: colors.textMain,
@@ -1356,7 +1539,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                     Text(
                                       model.ready
                                           ? (isMyanmar
-                                                ? 'ပြီးပါပြီ · ${formatVoiceBytes(model.totalBytes)}'
+                                                ? 'အသင့် · ${formatVoiceBytes(model.totalBytes)}'
                                                 : 'Ready · ${formatVoiceBytes(model.totalBytes)}')
                                           : '${model.percent}% · ${formatVoiceBytes(model.downloadedBytes)} / ${formatVoiceBytes(model.totalBytes)}',
                                       style: Theme.of(context)
@@ -1385,7 +1568,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           label: voiceState.isDownloadPaused
                               ? (isMyanmar ? 'ခေတ္တရပ်နေသည်…' : 'Pausing…')
                               : (isMyanmar
-                                    ? 'ဒေါင်းလုဒ် ရပ်မည်'
+                                    ? 'သိမ်းဆည်းမှု ရပ်မည်'
                                     : 'Pause download'),
                           icon: Icons.pause_rounded,
                           variant: FarmButtonVariant.outline,
@@ -1402,7 +1585,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         FarmActionButton(
                           buttonKey: const Key('voice_resume_button'),
                           label: isMyanmar
-                              ? 'ဒေါင်းလုဒ် ဆက်လုပ်မည်'
+                              ? 'သိမ်းဆည်းမှု ဆက်လုပ်မည်'
                               : 'Resume download',
                           icon: Icons.play_arrow_rounded,
                           height: 48,
@@ -1415,11 +1598,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           buttonKey: const Key('voice_download_button'),
                           label: voiceState.hasPartialDownload
                               ? (isMyanmar
-                                    ? 'ဒေါင်းလုဒ် ဆက်လုပ်မည် (${formatVoiceBytes(remainingBytes)} ကျန်)'
-                                    : 'Resume download (${formatVoiceBytes(remainingBytes)} left)')
+                                    ? 'ဆက်သိမ်းမည် (${formatVoiceBytes(remainingBytes)} ကျန်)'
+                                    : 'Resume (${formatVoiceBytes(remainingBytes)} left)')
                               : (isMyanmar
-                                    ? 'မော်ဒယ်များ ဒေါင်းလုဒ်လုပ်မည် (${formatVoiceBytes(totalBytes)})'
-                                    : 'Download models (${formatVoiceBytes(totalBytes)})'),
+                                    ? 'သိမ်းမည် (${formatVoiceBytes(totalBytes)})'
+                                    : 'Download (${formatVoiceBytes(totalBytes)})'),
                           icon: Icons.download_rounded,
                           height: 50,
                           onPressed: voiceState.downloadStatusLoaded
@@ -1434,11 +1617,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       Text(
                         isPaused
                             ? (isMyanmar
-                                  ? 'ရပ်ထားသည့်နေရာမှ ဆက်လုပ်နိုင်သည်။ ဒေါင်းလုဒ်ပြီးသောဖိုင်များကို ထပ်မံဒေါင်းလုဒ်မလုပ်ပါ။'
-                                  : 'Resumes from the saved position. Completed files are never downloaded again.')
+                                  ? 'ရပ်ထားသည့်နေရာမှ ဆက်လုပ်နိုင်သည်။ သိမ်းပြီးဖိုင်များကို ထပ်မသိမ်းပါ။'
+                                  : 'Resumes where it stopped. Saved files are not downloaded again.')
                             : (isMyanmar
-                                  ? 'တစ်ကြိမ်ဒေါင်းလုဒ်လုပ်ပြီးနောက် အော့ဖ်လိုင်းတွင် အမြဲပြန်သုံးနိုင်သည်။ Wi-Fi အသုံးပြုရန် အကြံပြုပါသည်။'
-                                  : 'Download once and reuse offline forever. Wi-Fi is recommended.'),
+                                  ? 'တစ်ကြိမ်သိမ်းပြီးနောက် အော့ဖ်လိုင်းတွင် အမြဲပြန်သုံးနိုင်သည်။ Wi-Fi အသုံးပြုရန် အကြံပြုပါသည်။'
+                                  : 'Download once and reuse offline. Wi-Fi is recommended.'),
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(
                           color: colors.textMuted,
                           fontSize: 11.5,
@@ -1473,8 +1656,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       Expanded(
                         child: Text(
                           isMyanmar
-                              ? 'မော်ဒယ်များ ဒေါင်းလုဒ်ပြီးပါပြီ · ${formatVoiceBytes(totalBytes)} · အော့ဖ်လိုင်းတွင် ပြန်သုံးနိုင်သည်'
-                              : 'Downloaded · ${formatVoiceBytes(totalBytes)} · reused offline',
+                              ? 'အော့ဖ်လိုင်းအတွက် သိမ်းပြီး · ${formatVoiceBytes(totalBytes)} · အချိန်မရွေးပြန်သုံးနိုင်သည်'
+                              : 'Saved offline · ${formatVoiceBytes(totalBytes)} · reuse anytime',
                           style: Theme.of(context).textTheme.bodySmall
                               ?.copyWith(
                                 color: colors.brandPrimary,
@@ -1631,17 +1814,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 String _voiceModelLabel(String key, bool isMyanmar) {
   switch (key) {
     case 'nara-sar':
-      return isMyanmar
-          ? 'အသံမှ စာသားပြောင်းစနစ် (Nara SAR)'
-          : 'Speech recognition (Nara SAR)';
+      return isMyanmar ? 'သင့်အသံကို နားထောင်ခြင်း' : 'Listening to your voice';
     case 'nara-mini-v1':
-      return isMyanmar
-          ? 'အသံထွက်စနစ် (Nara Mini)'
-          : 'Voice synthesis (Nara Mini)';
+      return isMyanmar ? 'အဖြေကို အသံဖြင့်ဖတ်ခြင်း' : 'Speaking answers aloud';
     case 'gemma-3-4b-it-q4':
       return isMyanmar
-          ? 'စာသားနှင့် ရူပါရုံမော်ဒယ် (Gemma 3 4B)'
-          : 'Text & vision model (Gemma 3 4B)';
+          ? 'သီးနှံနှင့် ရာသီဥတုအဖြေများ'
+          : 'Crop & weather answers';
     default:
       return key;
   }
@@ -1677,7 +1856,6 @@ class _QuickAction extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.foreground,
-    required this.background,
     required this.onTap,
   });
 
@@ -1685,57 +1863,47 @@ class _QuickAction extends StatelessWidget {
   final IconData icon;
   final String label;
   final Color foreground;
-  final Color background;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-    return FarmPressable(
-      pressedScale: 0.96,
-      child: Material(
-        color: background,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-          side: BorderSide(color: colors.borderSubtle),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          key: actionKey,
-          onTap: onTap,
-          splashColor: foreground.withValues(alpha: 0.14),
-          highlightColor: foreground.withValues(alpha: 0.08),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 76),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  FarmIconBadge(
-                    icon: icon,
-                    size: 30,
-                    iconSize: 17,
-                    radius: 10,
-                    background: foreground.withValues(alpha: 0.12),
-                    foreground: foreground,
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    label,
-                    textAlign: TextAlign.center,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                      color: colors.textMain,
-                      fontWeight: FontWeight.w600,
-                      fontSize: 12,
-                      height: 1.22,
-                    ),
-                  ),
-                ],
+    return FarmGlassSurface(
+      key: actionKey,
+      radius: 14,
+      blur: 10,
+      shadow: false,
+      padding: EdgeInsets.zero,
+      onTap: onTap,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 76),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              FarmIconBadge(
+                icon: icon,
+                size: 30,
+                iconSize: 17,
+                radius: 10,
+                background: foreground.withValues(alpha: 0.13),
+                foreground: foreground,
               ),
-            ),
+              const SizedBox(height: 6),
+              Text(
+                label,
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                  color: colors.textMain,
+                  fontWeight: FontWeight.w600,
+                  fontSize: 12,
+                  height: 1.22,
+                ),
+              ),
+            ],
           ),
         ),
       ),

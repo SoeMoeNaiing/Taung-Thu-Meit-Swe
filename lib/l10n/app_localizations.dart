@@ -101,7 +101,7 @@ abstract class AppLocalizations {
   /// No description provided for @appTitle.
   ///
   /// In en, this message translates to:
-  /// **'Taung Thu Meit Swe'**
+  /// **'Taung Thu Mate Swe'**
   String get appTitle;
 
   /// No description provided for @languageToggle.
@@ -113,7 +113,7 @@ abstract class AppLocalizations {
   /// No description provided for @navAssistant.
   ///
   /// In en, this message translates to:
-  /// **'Assistant'**
+  /// **'Home'**
   String get navAssistant;
 
   /// No description provided for @navRecords.
@@ -137,13 +137,13 @@ abstract class AppLocalizations {
   /// No description provided for @syncNowButton.
   ///
   /// In en, this message translates to:
-  /// **'Sync pending notes'**
+  /// **'Back up now'**
   String get syncNowButton;
 
   /// No description provided for @syncFailedMessage.
   ///
   /// In en, this message translates to:
-  /// **'Could not sync. Your notes are saved on this device. Please try again.'**
+  /// **'Could not connect. Your notes are saved on this phone. Please try again.'**
   String get syncFailedMessage;
 
   /// No description provided for @syncCompletedMessage.
@@ -155,7 +155,7 @@ abstract class AppLocalizations {
   /// No description provided for @weatherCachedBadge.
   ///
   /// In en, this message translates to:
-  /// **'Offline cached'**
+  /// **'Saved offline'**
   String get weatherCachedBadge;
 
   /// No description provided for @weatherUnavailable.
@@ -215,7 +215,7 @@ abstract class AppLocalizations {
   /// No description provided for @voiceTitle.
   ///
   /// In en, this message translates to:
-  /// **'AI Voice Talker'**
+  /// **'Ask by voice'**
   String get voiceTitle;
 
   /// No description provided for @voicePromptHint.
@@ -227,13 +227,13 @@ abstract class AppLocalizations {
   /// No description provided for @voiceListeningLabel.
   ///
   /// In en, this message translates to:
-  /// **'Listening... tap again to stop'**
+  /// **'Listening… tap again to stop'**
   String get voiceListeningLabel;
 
   /// No description provided for @voiceSpeakingLabel.
   ///
   /// In en, this message translates to:
-  /// **'AI Speaking...'**
+  /// **'Speaking…'**
   String get voiceSpeakingLabel;
 
   /// No description provided for @voiceStopLabel.
@@ -245,31 +245,31 @@ abstract class AppLocalizations {
   /// No description provided for @voiceSpeakReplyLabel.
   ///
   /// In en, this message translates to:
-  /// **'Speak Reply'**
+  /// **'Speak reply'**
   String get voiceSpeakReplyLabel;
 
   /// No description provided for @voiceInitializing.
   ///
   /// In en, this message translates to:
-  /// **'Initializing AI models...'**
+  /// **'Preparing voice help…'**
   String get voiceInitializing;
 
   /// No description provided for @voiceInitAsr.
   ///
   /// In en, this message translates to:
-  /// **'Loading speech recognition (Narasar)...'**
+  /// **'Starting voice listening…'**
   String get voiceInitAsr;
 
   /// No description provided for @voiceInitLlm.
   ///
   /// In en, this message translates to:
-  /// **'Loading Gemma 3 4B...'**
+  /// **'Preparing answers…'**
   String get voiceInitLlm;
 
   /// No description provided for @voiceInitTts.
   ///
   /// In en, this message translates to:
-  /// **'Loading voice synthesis (Nara Mini - shoon)...'**
+  /// **'Preparing spoken replies…'**
   String get voiceInitTts;
 
   /// No description provided for @voiceSamplePrompt.
@@ -293,7 +293,7 @@ abstract class AppLocalizations {
   /// No description provided for @diseaseTitle.
   ///
   /// In en, this message translates to:
-  /// **'AI Disease Scan'**
+  /// **'Check crop disease'**
   String get diseaseTitle;
 
   /// No description provided for @diseaseScanButton.
@@ -371,7 +371,7 @@ abstract class AppLocalizations {
   /// No description provided for @recoveryCodeLabel.
   ///
   /// In en, this message translates to:
-  /// **'Your 6-char code'**
+  /// **'Your recovery code'**
   String get recoveryCodeLabel;
 
   /// No description provided for @copyCodeButton.
@@ -389,7 +389,7 @@ abstract class AppLocalizations {
   /// No description provided for @restoreCodeHint.
   ///
   /// In en, this message translates to:
-  /// **'Enter 6-char code'**
+  /// **'Enter recovery code'**
   String get restoreCodeHint;
 
   /// No description provided for @restoreCodeButton.
@@ -497,7 +497,7 @@ abstract class AppLocalizations {
   /// No description provided for @recommendedMedicationsTitle.
   ///
   /// In en, this message translates to:
-  /// **'Recommended medications'**
+  /// **'Recommended supplies'**
   String get recommendedMedicationsTitle;
 
   /// No description provided for @nearbyShopsTitle.
@@ -533,13 +533,13 @@ abstract class AppLocalizations {
   /// No description provided for @shopOrderSuccess.
   ///
   /// In en, this message translates to:
-  /// **'Order saved ({shop}) — will sync when online.'**
+  /// **'Order saved ({shop}) — it will be sent when online.'**
   String shopOrderSuccess(String shop);
 
   /// No description provided for @myOrdersTitle.
   ///
   /// In en, this message translates to:
-  /// **'Your medication orders'**
+  /// **'Your orders'**
   String get myOrdersTitle;
 
   /// No description provided for @noShopsInArea.
@@ -563,13 +563,13 @@ abstract class AppLocalizations {
   /// No description provided for @settingsRestoreHelp.
   ///
   /// In en, this message translates to:
-  /// **'Enter the 6-char code shown on your other phone.'**
+  /// **'Enter the recovery code shown on your other phone.'**
   String get settingsRestoreHelp;
 
   /// No description provided for @settingsSyncTitle.
   ///
   /// In en, this message translates to:
-  /// **'Sync & data'**
+  /// **'Backup & sync'**
   String get settingsSyncTitle;
 
   /// No description provided for @settingsLocationTitle.
@@ -593,7 +593,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsAboutSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Taung Thu Meit Swe — offline farm companion'**
+  /// **'Taung Thu Mate Swe — offline farm companion'**
   String get settingsAboutSubtitle;
 
   /// No description provided for @settingsChangeLanguage.

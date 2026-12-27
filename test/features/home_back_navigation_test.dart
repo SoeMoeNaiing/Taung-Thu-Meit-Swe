@@ -85,7 +85,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('quick_buy_inputs_button')));
     await tester.pumpAndSettle();
-    expect(find.text('Farm shops & products'), findsOneWidget);
+    expect(find.text('Farm shop'), findsOneWidget);
 
     await tester.tap(_navIcon(Icons.shopping_basket_outlined));
     await tester.pump();
@@ -96,7 +96,7 @@ void main() {
     await tester.binding.handlePopRoute();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 320));
-    expect(find.text('Farm shops & products'), findsOneWidget);
+    expect(find.text('Farm shop'), findsOneWidget);
 
     // Second back returns to Home.
     await tester.binding.handlePopRoute();

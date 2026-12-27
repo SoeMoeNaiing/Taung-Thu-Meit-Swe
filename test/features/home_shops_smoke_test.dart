@@ -161,8 +161,8 @@ void main() {
       tester.getTopLeft(heroFinder).dy,
       lessThan(tester.getTopLeft(todayFinder).dy),
     );
-    expect(find.text('AI Disease Scan'), findsOneWidget);
-    expect(find.text('Scan crop disease'), findsOneWidget);
+    expect(find.text('Check crop disease'), findsOneWidget);
+    expect(find.text('Scan a leaf'), findsOneWidget);
 
     // Today card: resolved GPS place, weather, actionable tips and shops.
     expect(find.byKey(const Key('active_location_label')), findsOneWidget);
@@ -177,7 +177,7 @@ void main() {
     expect(find.textContaining('Clear and dry'), findsOneWidget);
     expect(find.textContaining('Very hot'), findsOneWidget);
     expect(find.byKey(const Key('nearby_shops_strip')), findsOneWidget);
-    expect(find.text('Top shops near Taungoo'), findsOneWidget);
+    expect(find.text('Shops near Taungoo'), findsOneWidget);
     expect(find.byKey(const Key('nearby_shop_s-taungoo')), findsOneWidget);
 
     for (final key in [
@@ -214,14 +214,15 @@ void main() {
     // Quick action opens the Shops tab.
     await _safeTap(tester, find.byKey(const Key('quick_buy_inputs_button')));
     expect(tester.takeException(), isNull);
-    expect(find.text('Farm shops & products'), findsOneWidget);
+    expect(find.text('Farm shop'), findsOneWidget);
     expect(find.byKey(const Key('open_orders_button')), findsOneWidget);
     expect(find.byKey(const Key('shops_weather_tip')), findsOneWidget);
     expect(find.textContaining('Very hot — stock up on water'), findsOneWidget);
     expect(find.byKey(const Key('shops_mode_products')), findsOneWidget);
     expect(find.byKey(const Key('shops_mode_shops')), findsOneWidget);
     expect(find.byKey(const Key('shops_filters_button')), findsOneWidget);
-    expect(find.byKey(const Key('nearby_shops_strip')), findsOneWidget);
+    expect(find.byKey(const Key('nearby_shops_strip')), findsNothing);
+    expect(find.byKey(const Key('shops_header_card')), findsOneWidget);
 
     // Single-column product cards sit below the taller Shops header.
     await _scrollShopsTo(tester, find.byKey(const Key('product_card_p1')));
@@ -234,7 +235,13 @@ void main() {
     // Filters sheet: apply in-stock + category, then clear.
     await _safeTap(tester, find.byKey(const Key('shops_filters_button')));
     expect(tester.takeException(), isNull);
-    expect(find.text('Filters & sorting'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('shops_filters_sheet')),
+        matching: find.text('Filter & sort'),
+      ),
+      findsOneWidget,
+    );
     expect(find.byKey(const Key('filter_in_stock_chip')), findsOneWidget);
     expect(find.byKey(const Key('reset_filters_button')), findsOneWidget);
 
@@ -243,7 +250,7 @@ void main() {
     await _safeTap(tester, find.byKey(const Key('apply_filters_button')));
     expect(tester.takeException(), isNull);
 
-    expect(find.text('Filters (2)'), findsOneWidget);
+    expect(find.text('Filter & sort (2)'), findsOneWidget);
     expect(find.widgetWithText(InputChip, 'In stock'), findsOneWidget);
     expect(find.widgetWithText(InputChip, 'မှိုသတ်ဆေး'), findsOneWidget);
     expect(find.byKey(const Key('clear_filters_button')), findsOneWidget);
@@ -253,7 +260,7 @@ void main() {
 
     await _safeTap(tester, find.byKey(const Key('clear_filters_button')));
     expect(tester.takeException(), isNull);
-    expect(find.text('Filters'), findsOneWidget);
+    expect(find.text('Filter & sort'), findsOneWidget);
     expect(find.byKey(const Key('clear_filters_button')), findsNothing);
     await _scrollShopsTo(tester, find.byKey(const Key('product_card_p1')));
     expect(find.text('Fungicide Plus'), findsOneWidget);
@@ -273,19 +280,19 @@ void main() {
     expect(find.byKey(const Key('view_products_s-taungoo')), findsOneWidget);
 
     await _safeTap(tester, find.byKey(const Key('shops_filters_button')));
-    expect(find.text('Town or city'), findsOneWidget);
+    expect(find.text('Town'), findsOneWidget);
     await _safeTap(tester, find.widgetWithText(ChoiceChip, 'Mandalay'));
     await _safeTap(tester, find.byKey(const Key('apply_filters_button')));
     expect(tester.takeException(), isNull);
 
-    expect(find.text('Filters (1)'), findsOneWidget);
+    expect(find.text('Filter & sort (1)'), findsOneWidget);
     expect(find.widgetWithText(InputChip, 'Mandalay'), findsOneWidget);
     expect(find.text('1 shop'), findsOneWidget);
     expect(find.byKey(const Key('view_products_s-mandalay')), findsOneWidget);
 
     await _safeTap(tester, find.byKey(const Key('clear_filters_button')));
     expect(tester.takeException(), isNull);
-    expect(find.text('Filters'), findsOneWidget);
+    expect(find.text('Filter & sort'), findsOneWidget);
     expect(find.text('2 shops'), findsOneWidget);
   });
 
@@ -310,7 +317,8 @@ void main() {
     expect(tester.takeException(), isNull);
 
     expect(find.byKey(const Key('home_disease_hero')), findsOneWidget);
-    expect(find.text('သီးနှံရောဂါ စစ်ဆေးမည်'), findsOneWidget);
+    expect(find.text('အရွက်ရောဂါ စစ်ဆေးရန်'), findsOneWidget);
+    expect(find.text('အရွက်စစ်ဆေးမည်'), findsOneWidget);
     expect(find.text('ယခု လုပ်ဆောင်ရန်'), findsOneWidget);
     expect(find.text('တောင်ငူ အနီး • ပဲခူးတိုင်းဒေသကြီး'), findsOneWidget);
     expect(find.text('တောင်ငူ အနီး ဆိုင်များ'), findsOneWidget);
@@ -319,7 +327,7 @@ void main() {
 
     await _safeTap(tester, find.byKey(const Key('quick_buy_inputs_button')));
     expect(tester.takeException(), isNull);
-    expect(find.text('လယ်ယာဆိုင်များနှင့် ပစ္စည်းများ'), findsOneWidget);
+    expect(find.text('လယ်ယာဆိုင်'), findsOneWidget);
     expect(find.byKey(const Key('open_orders_button')), findsOneWidget);
     expect(find.byKey(const Key('shops_weather_tip')), findsOneWidget);
     expect(find.byKey(const Key('shops_filters_button')), findsOneWidget);
@@ -331,11 +339,11 @@ void main() {
     await _safeTap(tester, find.byKey(const Key('filter_in_stock_chip')));
     await _safeTap(tester, find.byKey(const Key('apply_filters_button')));
     expect(tester.takeException(), isNull);
-    expect(find.text('စစ်ထုတ်မှုများ (1)'), findsOneWidget);
+    expect(find.text('စစ်ထုတ်ရန် (1)'), findsOneWidget);
     expect(find.widgetWithText(InputChip, 'လက်ကျန်ရှိ'), findsOneWidget);
 
     await _safeTap(tester, find.byKey(const Key('clear_filters_button')));
     expect(tester.takeException(), isNull);
-    expect(find.text('စစ်ထုတ်မှုများ'), findsOneWidget);
+    expect(find.text('စစ်ထုတ်ရန်'), findsOneWidget);
   });
 }

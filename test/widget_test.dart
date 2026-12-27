@@ -21,6 +21,6 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Taung Thu Meit Swe'), findsWidgets);
+    expect(find.text('Taung Thu Mate Swe'), findsWidgets);
   });
 }

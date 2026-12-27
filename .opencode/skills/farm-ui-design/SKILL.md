@@ -1,9 +1,9 @@
 ---
 name: farm-ui-design
-description: "Flutter UI/UX design system for Taung Thu Meit Swe (Myanmar farm app). Use when building, styling, or reviewing any screen, widget, theme token, or layout in this repo. Enforces pale/light green agriculture tokens, a shared component kit, bilingual EN/MY layout safety, and UI-only changes that preserve all flows, keys, and providers."
+description: "Flutter UI/UX design system for Taung Thu Mate Swe (Myanmar farm app). Use when building, styling, or reviewing any screen, widget, theme token, or layout in this repo. Enforces pale/light green agriculture tokens, a shared component kit, bilingual EN/MY layout safety, and UI-only changes that preserve all flows, keys, and providers."
 ---
 
-# Farm UI Design — Taung Thu Meit Swe
+# Farm UI Design — Taung Thu Mate Swe
 
 Act as a senior UI/UX engineer for a Myanmar agriculture app. Improve visual hierarchy,
 clarity, and touch ergonomics **without changing product flows, navigation, state,

@@ -7,6 +7,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/i18n/locale_controller.dart';
 import '../../core/services/voice/offline_model_manager.dart';
 import '../../core/services/voice/voice_audio_player.dart';
 
@@ -371,8 +372,10 @@ class VoiceAssistantController extends Notifier<VoiceAssistantState> {
         isDownloadPaused: false,
         phase: VoiceAssistantPhase.idle,
         initProgress: 0,
-        errorText:
-            'Could not download AI models. Check your connection and resume.',
+        errorText: _tr(
+          'Could not finish the download. Check your connection and try again.',
+          'ဒေါင်းလုဒ် မပြီးမြောက်ပါ။ အင်တာနက် စစ်ဆေးပြီး ထပ်စမ်းပါ။',
+        ),
       );
     } else {
       state = state.copyWith(
@@ -425,7 +428,10 @@ class VoiceAssistantController extends Notifier<VoiceAssistantState> {
           phase: VoiceAssistantPhase.idle,
           initProgress: 0.0,
           isInitialized: false,
-          errorText: 'Download the AI voice models first.',
+          errorText: _tr(
+            'Download voice help first.',
+            'အသံအကူအညီကို ဦးစွာ ဒေါင်းလုဒ်လုပ်ပါ။',
+          ),
         );
         return;
       }
@@ -445,7 +451,10 @@ class VoiceAssistantController extends Notifier<VoiceAssistantState> {
         phase: VoiceAssistantPhase.idle,
         initProgress: 0.0,
         isInitialized: false,
-        errorText: 'Failed to initialize models: $e',
+        errorText: _tr(
+          'Could not start voice help. Please try again.',
+          'အသံအကူအညီ စတင်၍မရပါ။ ထပ်စမ်းပါ။',
+        ),
       );
     } finally {
       _isInitializing = false;
@@ -470,7 +479,10 @@ class VoiceAssistantController extends Notifier<VoiceAssistantState> {
         final recorder = _recorder ??= AudioRecorder();
         if (!await recorder.hasPermission()) {
           throw StateError(
-            'Microphone permission is required. Enable it and try again.',
+            _tr(
+              'Microphone permission is required. Enable it and try again.',
+              'မိုက်ခရိုဖုန်းခွင့်ပြုချက် လိုအပ်ပါသည်။ ဖွင့်ပြီး ထပ်စမ်းပါ။',
+            ),
           );
         }
         if (!state.isInitialized) {
@@ -480,7 +492,10 @@ class VoiceAssistantController extends Notifier<VoiceAssistantState> {
           if (!state.isDownloaded) {
             if (ref.mounted) {
               state = state.copyWith(
-                errorText: 'Download the AI voice models first.',
+                errorText: _tr(
+                  'Download voice help first.',
+                  'အသံအကူအညီကို ဦးစွာ ဒေါင်းလုဒ်လုပ်ပါ။',
+                ),
               );
             }
             return;
@@ -519,7 +534,10 @@ class VoiceAssistantController extends Notifier<VoiceAssistantState> {
       recordingPath = await _recorder?.stop();
       if (recordingPath == null || !await File(recordingPath).exists()) {
         throw StateError(
-          'No microphone recording was saved. Please try again.',
+          _tr(
+            'No recording was saved. Please try again.',
+            'အသံဖမ်းယူမှု မသိမ်းနိုင်ပါ။ ထပ်စမ်းပါ။',
+          ),
         );
       }
       // Voice farming support is Burmese-first even when the interface is in English.
@@ -553,7 +571,12 @@ class VoiceAssistantController extends Notifier<VoiceAssistantState> {
       if (ref.mounted) {
         state = state.copyWith(
           phase: VoiceAssistantPhase.idle,
-          errorText: '$e',
+          errorText: e is StateError
+              ? e.message
+              : _tr(
+                  'Voice help could not answer. Please try again.',
+                  'အသံအကူအညီ ဖြေကြား၍မရပါ။ ထပ်စမ်းပါ။',
+                ),
         );
       }
     } finally {
@@ -563,6 +586,11 @@ class VoiceAssistantController extends Notifier<VoiceAssistantState> {
         if (await file.exists()) await file.delete();
       }
     }
+  }
+
+  String _tr(String en, String my) {
+    final code = ref.read(localeControllerProvider).languageCode;
+    return code == 'my' ? my : en;
   }
 
   Future<String?> _weatherAnswer(String question, bool isBurmese) async {
@@ -582,8 +610,8 @@ class VoiceAssistantController extends Notifier<VoiceAssistantState> {
           .forLocation(location);
       final temp = weather.temperatureCelsius.toStringAsFixed(1);
       final source = weather.isFromCache
-          ? (isBurmese ? 'သိမ်းထားသော ရာသီဥတုအချက်အလက်' : 'cached weather data')
-          : (isBurmese ? 'လက်ရှိ ရာသီဥတုအချက်အလက်' : 'current weather data');
+          ? (isBurmese ? 'သိမ်းထားသော ရာသီဥတု' : 'saved weather')
+          : (isBurmese ? 'လက်ရှိ ရာသီဥတု' : 'current weather');
       final chance = weather.rainChancePercent;
       if (isBurmese) {
         return chance == null
@@ -596,7 +624,7 @@ class VoiceAssistantController extends Notifier<VoiceAssistantState> {
     } catch (_) {
       return isBurmese
           ? 'ရာသီဥတုအချက်အလက်ကို ယခု မရရှိနိုင်ပါ။ အင်တာနက်ချိတ်ဆက်မှုကို စစ်ဆေးပြီး ထပ်ကြိုးစားပါ။'
-          : 'Weather data is unavailable right now. Check your connection and try again.';
+          : 'Weather is unavailable right now. Check your connection and try again.';
     }
   }
 
@@ -619,7 +647,12 @@ class VoiceAssistantController extends Notifier<VoiceAssistantState> {
         AudioOutput(assetOrFilePath: turn.audioPath!, isAsset: turn.isAsset),
       );
     } catch (e) {
-      state = state.copyWith(errorText: '$e');
+      state = state.copyWith(
+        errorText: _tr(
+          'Could not play the spoken reply. Please try again.',
+          'အသံပြန်ဖြေမှုကို ဖွင့်၍မရပါ။ ထပ်စမ်းပါ။',
+        ),
+      );
     } finally {
       state = state.copyWith(phase: VoiceAssistantPhase.idle);
     }

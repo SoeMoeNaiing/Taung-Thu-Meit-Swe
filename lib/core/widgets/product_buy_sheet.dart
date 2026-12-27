@@ -124,8 +124,8 @@ class _ProductBuySheetState extends ConsumerState<_ProductBuySheet> {
               : 'Shop details changed. Please refresh and try again.',
         'missing_user' =>
           my
-              ? 'သင့်တောင်သူအချက်အလက် မအသင့်ဖြစ်သေးပါ။'
-              : 'Your farmer profile is not ready yet.',
+              ? 'သင့်အကောင့် အသင့်မဖြစ်သေးပါ။ ထပ်စမ်းပါ။'
+              : 'Your account is not ready yet. Please try again.',
         'invalid_quantity' =>
           my ? 'အနည်းဆုံး ၁ ခု ရွေးပါ။' : 'Choose at least 1 item.',
         'missing_phone' || 'invalid_phone' =>
@@ -414,8 +414,8 @@ class _ProductBuySheetState extends ConsumerState<_ProductBuySheet> {
           decoration: InputDecoration(
             labelText: context.tr('Phone number *', 'ဖုန်းနံပါတ် *'),
             helperText: context.tr(
-              'Required — the shop will call this number to confirm.',
-              'မဖြစ်မနေ — ဆိုင်မှ အတည်ပြုရန် ဤနံပါတ်သို့ ဆက်သွယ်ပါမည်။',
+              'The shop calls this number to confirm your order.',
+              'အတည်ပြုရန် ဆိုင်မှ ဤနံပါတ်သို့ ဆက်သွယ်ပါမည်။',
             ),
             prefixIcon: const Icon(Icons.phone_outlined),
           ),
@@ -501,15 +501,6 @@ class _ProductBuySheetState extends ConsumerState<_ProductBuySheet> {
               ),
             ),
           ],
-        ),
-        const SizedBox(height: 8),
-        Text(
-          context.tr(
-            'Stock updates automatically after checkout.',
-            'ဝယ်ယူပြီးပါက လက်ကျန်ကို အလိုအလျောက် နုတ်ပါမည်။',
-          ),
-          style: Theme.of(context).textTheme.bodySmall
-              ?.copyWith(color: colors.textMuted),
         ),
       ],
     );

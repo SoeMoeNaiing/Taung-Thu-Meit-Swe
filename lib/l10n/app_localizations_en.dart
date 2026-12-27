@@ -10,13 +10,13 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
-  String get appTitle => 'Taung Thu Meit Swe';
+  String get appTitle => 'Taung Thu Mate Swe';
 
   @override
   String get languageToggle => 'မြန်မာ';
 
   @override
-  String get navAssistant => 'Assistant';
+  String get navAssistant => 'Home';
 
   @override
   String get navRecords => 'Records';
@@ -30,11 +30,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get syncNowButton => 'Sync pending notes';
+  String get syncNowButton => 'Back up now';
 
   @override
   String get syncFailedMessage =>
-      'Could not sync. Your notes are saved on this device. Please try again.';
+      'Could not connect. Your notes are saved on this phone. Please try again.';
 
   @override
   String syncCompletedMessage(int count) {
@@ -42,7 +42,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get weatherCachedBadge => 'Offline cached';
+  String get weatherCachedBadge => 'Saved offline';
 
   @override
   String get weatherUnavailable => 'Weather unavailable offline.';
@@ -74,34 +74,34 @@ class AppLocalizationsEn extends AppLocalizations {
   String get weatherAdviceStorm => 'Storm alert — secure gear and stay safe.';
 
   @override
-  String get voiceTitle => 'AI Voice Talker';
+  String get voiceTitle => 'Ask by voice';
 
   @override
   String get voicePromptHint => 'Tap to speak about crops, pests, or weather.';
 
   @override
-  String get voiceListeningLabel => 'Listening... tap again to stop';
+  String get voiceListeningLabel => 'Listening… tap again to stop';
 
   @override
-  String get voiceSpeakingLabel => 'AI Speaking...';
+  String get voiceSpeakingLabel => 'Speaking…';
 
   @override
   String get voiceStopLabel => 'Stop';
 
   @override
-  String get voiceSpeakReplyLabel => 'Speak Reply';
+  String get voiceSpeakReplyLabel => 'Speak reply';
 
   @override
-  String get voiceInitializing => 'Initializing AI models...';
+  String get voiceInitializing => 'Preparing voice help…';
 
   @override
-  String get voiceInitAsr => 'Loading speech recognition (Narasar)...';
+  String get voiceInitAsr => 'Starting voice listening…';
 
   @override
-  String get voiceInitLlm => 'Loading Gemma 3 4B...';
+  String get voiceInitLlm => 'Preparing answers…';
 
   @override
-  String get voiceInitTts => 'Loading voice synthesis (Nara Mini - shoon)...';
+  String get voiceInitTts => 'Preparing spoken replies…';
 
   @override
   String get voiceSamplePrompt => 'Why are my paddy leaves turning yellow?';
@@ -116,7 +116,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get diseaseTitle => 'AI Disease Scan';
+  String get diseaseTitle => 'Check crop disease';
 
   @override
   String get diseaseScanButton => 'Scan crop leaf';
@@ -156,7 +156,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get recoverySectionTitle => 'Recovery code';
 
   @override
-  String get recoveryCodeLabel => 'Your 6-char code';
+  String get recoveryCodeLabel => 'Your recovery code';
 
   @override
   String get copyCodeButton => 'Copy';
@@ -165,7 +165,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get codeCopiedMessage => 'Code copied.';
 
   @override
-  String get restoreCodeHint => 'Enter 6-char code';
+  String get restoreCodeHint => 'Enter recovery code';
 
   @override
   String get restoreCodeButton => 'Restore';
@@ -221,7 +221,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get navShops => 'Shops';
 
   @override
-  String get recommendedMedicationsTitle => 'Recommended medications';
+  String get recommendedMedicationsTitle => 'Recommended supplies';
 
   @override
   String get nearbyShopsTitle => 'Shops in your area';
@@ -242,11 +242,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String shopOrderSuccess(String shop) {
-    return 'Order saved ($shop) — will sync when online.';
+    return 'Order saved ($shop) — it will be sent when online.';
   }
 
   @override
-  String get myOrdersTitle => 'Your medication orders';
+  String get myOrdersTitle => 'Your orders';
 
   @override
   String get noShopsInArea => 'Showing nearest regional shops for your area.';
@@ -260,10 +260,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsRestoreHelp =>
-      'Enter the 6-char code shown on your other phone.';
+      'Enter the recovery code shown on your other phone.';
 
   @override
-  String get settingsSyncTitle => 'Sync & data';
+  String get settingsSyncTitle => 'Backup & sync';
 
   @override
   String get settingsLocationTitle => 'Location';
@@ -276,7 +276,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsAboutSubtitle =>
-      'Taung Thu Meit Swe — offline farm companion';
+      'Taung Thu Mate Swe — offline farm companion';
 
   @override
   String get settingsChangeLanguage => 'Change language';

@@ -353,8 +353,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           const SizedBox(height: 10),
           Text(
             context.tr(
-              'Saved on this device first and synced automatically when online.',
-              'ဤစက်တွင် ဦးစွာသိမ်းပြီး အင်တာနက်ရသောအခါ အလိုအလျောက် ချိတ်ဆက်ပါမည်။',
+              'Saved on this phone first, then backed up automatically when online.',
+              'ဤဖုန်းတွင် ဦးစွာသိမ်းပြီး အင်တာနက်ရသောအခါ အလိုအလျောက် အရန်သိမ်းပါမည်။',
             ),
             key: const Key('settings_sync_status_text'),
             style: Theme.of(context).textTheme.bodySmall
@@ -509,8 +509,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           const SizedBox(height: 10),
           Text(
             context.tr(
-              'Choose a light or dark theme, or follow this device.',
-              'အလင်းအမှောင် အပြင်အဆင်ကို ရွေးပါ သို့မဟုတ် ဤစက်နှင့် လိုက်ပါ။',
+              'Choose light or dark, or match your phone.',
+              'အလင်း သို့မဟုတ် အမှောင် ရွေးပါ၊ သို့မဟုတ် ဖုန်းအပြင်အဆင်အတိုင်း ထားပါ။',
             ),
             style: Theme.of(context).textTheme.bodySmall
                 ?.copyWith(color: colors.textMuted),

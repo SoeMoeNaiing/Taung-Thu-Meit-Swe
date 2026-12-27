@@ -8,8 +8,7 @@ import '../../../core/services/shops/nearby_shops_service.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/farm_ui_kit.dart';
 
-/// Compact horizontal strip of top-ranked verified shops near the resolved
-/// location. Shared by the Home "Today" card and the Shops tab.
+/// Compact horizontal strip of nearby shops shown on the Home "Today" card.
 class NearbyShopsStrip extends ConsumerWidget {
   const NearbyShopsStrip({
     super.key,
@@ -47,7 +46,7 @@ class NearbyShopsStrip extends ConsumerWidget {
             const SizedBox(width: 8),
             Expanded(
               child: Text(
-                context.tr('Top shops near $place', '$place အနီး ဆိုင်များ'),
+                context.tr('Shops near $place', '$place အနီး ဆိုင်များ'),
                 key: const Key('nearby_shops_title'),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -65,10 +64,7 @@ class NearbyShopsStrip extends ConsumerWidget {
             final visible = shops.take(maxItems).toList(growable: false);
             if (visible.isEmpty) {
               return Text(
-                context.tr(
-                  'Verified farm shops will appear here once loaded.',
-                  'အတည်ပြုထားသော လယ်ယာဆိုင်များ ရရှိလာပါက ဤနေရာတွင် ပြပါမည်။',
-                ),
+                context.tr('No nearby shops yet.', 'အနီးနားဆိုင် မရှိသေးပါ။'),
                 style: Theme.of(context).textTheme.bodySmall
                     ?.copyWith(color: colors.textMuted),
               );
@@ -106,7 +102,7 @@ class NearbyShopsStrip extends ConsumerWidget {
           ),
           error: (_, _) => Text(
             context.tr(
-              'Nearby shops are unavailable right now.',
+              'Nearby shops unavailable right now.',
               'အနီးအနားဆိုင်များကို ယခု မရနိုင်ပါ။',
             ),
             style: Theme.of(context).textTheme.bodySmall

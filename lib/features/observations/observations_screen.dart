@@ -19,10 +19,14 @@ class ObservationsScreen extends ConsumerStatefulWidget {
     super.key,
     this.showAppBar = true,
     this.openComposerOnStart = false,
+    this.topInset = 0,
+    this.bottomInset = 0,
   });
 
   final bool showAppBar;
   final bool openComposerOnStart;
+  final double topInset;
+  final double bottomInset;
 
   @override
   ConsumerState<ObservationsScreen> createState() => _ObservationsScreenState();
@@ -121,7 +125,7 @@ class _ObservationsScreenState extends ConsumerState<ObservationsScreen> {
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
           SliverPadding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+            padding: EdgeInsets.fromLTRB(16, 16 + widget.topInset, 16, 0),
             sliver: SliverToBoxAdapter(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -234,8 +238,8 @@ class _ObservationsScreenState extends ConsumerState<ObservationsScreen> {
                     const SizedBox(height: 12),
                     _SyncWarning(
                       message: context.tr(
-                        'Some cloud records could not load. Local records are still shown.',
-                        'တချို့ အောက်လိုင်းမှတ်တမ်းများ မရနိုင်ပါ။ ဖုန်းထဲရှိမှတ်တမ်းများ ဆက်လက်ပြသနေသည်။',
+                        'Some online records could not load. Records saved on this phone are still shown.',
+                        'တချို့ အွန်လိုင်းမှတ်တမ်းများ မရယူနိုင်ပါ။ ဖုန်းထဲရှိ မှတ်တမ်းများကို ဆက်လက်ပြသနေသည်။',
                       ),
                       onRetry: () {
                         ref.invalidate(localScansProvider);
@@ -279,7 +283,7 @@ class _ObservationsScreenState extends ConsumerState<ObservationsScreen> {
             )
           else
             SliverPadding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
+              padding: EdgeInsets.fromLTRB(16, 0, 16, 32 + widget.bottomInset),
               sliver: SliverList.separated(
                 itemCount: filtered.length,
                 separatorBuilder: (_, _) => const SizedBox(height: 12),

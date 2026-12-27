@@ -39,21 +39,17 @@ class VoiceAssistantPanel extends StatelessWidget {
       VoiceAssistantPhase.idle =>
         isBurmese
             ? 'မိုက်ခရိုဖုန်းကို နှိပ်ပြီး စကားပြောပါ'
-            : 'Tap mic to talk with AI',
+            : 'Tap mic to talk',
       VoiceAssistantPhase.listening =>
         isBurmese
-            ? 'နားထောင်နေပါသည်... ပြီးလျှင် ထပ်နှိပ်ပါ'
-            : 'Listening... tap again to send',
+            ? 'နားထောင်နေပါသည်… ရပ်ရန် ထပ်နှိပ်ပါ'
+            : 'Listening… tap again to stop',
       VoiceAssistantPhase.thinking =>
-        isBurmese ? 'AI အဖြေပြင်ဆင်နေပါသည်...' : 'AI assistant thinking...',
+        isBurmese ? 'အဖြေ ပြင်ဆင်နေပါသည်…' : 'Preparing answer…',
       VoiceAssistantPhase.speaking =>
-        isBurmese
-            ? 'AI က အသံဖြင့် ဖြေကြားနေပါသည်...'
-            : 'AI assistant speaking...',
+        isBurmese ? 'အသံဖြင့် ဖော်ပြနေပါသည်…' : 'Speaking…',
       VoiceAssistantPhase.initializing =>
-        isBurmese
-            ? 'AI မော်ဒယ်များ စတင်နေပါသည်...'
-            : 'Initializing AI models...',
+        isBurmese ? 'အသံအကူအညီ ပြင်ဆင်နေပါသည်…' : 'Preparing voice help…',
     };
 
     final quickPrompts = isBurmese
@@ -82,7 +78,7 @@ class VoiceAssistantPanel extends StatelessWidget {
                 ),
                 const SizedBox(width: 8),
                 Text(
-                  isBurmese ? 'AI အသံအကူအညီ' : 'AI Voice Assistant',
+                  isBurmese ? 'အသံအကူအညီ' : 'Voice help',
                   style: theme.textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w600,
                   ),
@@ -171,7 +167,7 @@ class VoiceAssistantPanel extends StatelessWidget {
               if (turn!.answer.isNotEmpty) ...[
                 const SizedBox(height: 8),
                 Text(
-                  '${isBurmese ? "အဖြေ" : "AI"}: ${turn!.answer}',
+                  '${isBurmese ? "အဖြေ" : "Answer"}: ${turn!.answer}',
                   style: theme.textTheme.bodyMedium,
                 ),
                 const SizedBox(height: 10),
@@ -189,7 +185,7 @@ class VoiceAssistantPanel extends StatelessWidget {
                           ? (isBurmese ? 'ရပ်မည်' : 'Stop')
                           : (isBurmese
                                 ? 'အသံဖြင့် နားထောင်မည်'
-                                : 'Speak Reply'),
+                                : 'Speak reply'),
                     ),
                   ),
                 ),

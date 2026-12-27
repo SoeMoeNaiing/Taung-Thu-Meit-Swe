@@ -22,11 +22,14 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('ဘာသာစကားပြောင်းရန်'), findsWidgets);
+    expect(find.byKey(const Key('home_app_title')), findsOneWidget);
+    expect(find.text('Taung Thu Mate Swe'), findsOneWidget);
+    expect(find.text('စိုက်ခင်းတည်နေရာ ရွေးချယ်ရန်'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('locale_toggle_button')));
     await tester.pumpAndSettle();
 
-    expect(find.text('Switch language'), findsWidgets);
+    expect(find.text('Taung Thu Mate Swe'), findsOneWidget);
+    expect(find.text('Set your farm location'), findsOneWidget);
   });
 }

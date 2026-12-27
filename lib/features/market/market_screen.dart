@@ -243,18 +243,29 @@ final marketFeedProvider =
 // ─── Screens ─────────────────────────────────────────────
 
 class MarketScreen extends ConsumerWidget {
-  const MarketScreen({super.key, this.onlyMine = false});
+  const MarketScreen({
+    super.key,
+    this.onlyMine = false,
+    this.topInset = 0,
+    this.bottomInset = 0,
+  });
   final bool onlyMine;
+  final double topInset;
+  final double bottomInset;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    if (onlyMine) return const _MyListingsView();
-    return const _MarketFeedView();
+    if (onlyMine) {
+      return _MyListingsView(topInset: topInset, bottomInset: bottomInset);
+    }
+    return _MarketFeedView(topInset: topInset, bottomInset: bottomInset);
   }
 }
 
 class _MyListingsView extends ConsumerWidget {
-  const _MyListingsView();
+  const _MyListingsView({this.topInset = 0, this.bottomInset = 0});
+  final double topInset;
+  final double bottomInset;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -273,7 +284,7 @@ class _MyListingsView extends ConsumerWidget {
       },
       child: ListView.builder(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+        padding: EdgeInsets.fromLTRB(16, 16 + topInset, 16, 32 + bottomInset),
         itemCount: 1 + rows.length,
         itemBuilder: (context, index) {
           if (index == 0) {
@@ -332,7 +343,9 @@ class _MyListingsView extends ConsumerWidget {
 }
 
 class _MarketFeedView extends ConsumerStatefulWidget {
-  const _MarketFeedView();
+  const _MarketFeedView({this.topInset = 0, this.bottomInset = 0});
+  final double topInset;
+  final double bottomInset;
 
   @override
   ConsumerState<_MarketFeedView> createState() => _MarketFeedViewState();
@@ -381,7 +394,12 @@ class _MarketFeedViewState extends ConsumerState<_MarketFeedView> {
           onRefresh: () => ref.read(marketFeedProvider.notifier).refresh(),
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.all(16),
+            padding: EdgeInsets.fromLTRB(
+              16,
+              16 + widget.topInset,
+              16,
+              32 + widget.bottomInset,
+            ),
             children: [
               MarketBanner(sell: true, onTap: _openSell),
               const SizedBox(height: 18),
@@ -402,7 +420,12 @@ class _MarketFeedViewState extends ConsumerState<_MarketFeedView> {
         onRefresh: () => ref.read(marketFeedProvider.notifier).refresh(),
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+          padding: EdgeInsets.fromLTRB(
+            16,
+            16 + widget.topInset,
+            16,
+            32 + widget.bottomInset,
+          ),
           children: [
             MarketBanner(sell: true, onTap: _openSell),
             const SizedBox(height: 32),
@@ -419,7 +442,12 @@ class _MarketFeedViewState extends ConsumerState<_MarketFeedView> {
       child: ListView.builder(
         controller: _scroll,
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+        padding: EdgeInsets.fromLTRB(
+          16,
+          16 + widget.topInset,
+          16,
+          32 + widget.bottomInset,
+        ),
         itemCount: 2 + rows.length + trailingCount,
         itemBuilder: (context, index) {
           if (index == 0) {
@@ -684,7 +712,7 @@ class MarketListingCard extends ConsumerWidget {
     } on PhotoCleanupFailed {
       if (context.mounted) {
         context.message(
-          'Listing removed, but photo cleanup failed.',
+          'Listing removed, but the photo could not be removed.',
           'ကြော်ငြာကို ဖျက်ပြီးပါပြီ။ ဓာတ်ပုံကို ဖျက်၍မရပါ။',
         );
       }

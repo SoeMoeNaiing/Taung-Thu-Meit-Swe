@@ -84,7 +84,7 @@ class OpenRouterDiseaseDetector implements DiseaseDetector {
                 'Authorization': 'Bearer $apiKey',
                 'Content-Type': 'application/json',
                 'HTTP-Referer': 'https://taungthumeitswe.app',
-                'X-Title': 'Taung Thu Meit Swe',
+                'X-Title': 'Taung Thu Mate Swe',
                 'X-OpenRouter-Cache': 'false',
               },
               receiveTimeout: const Duration(seconds: 120),

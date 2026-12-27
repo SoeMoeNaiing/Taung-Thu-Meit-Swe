@@ -10,13 +10,13 @@ class AppLocalizationsMy extends AppLocalizations {
   AppLocalizationsMy([String locale = 'my']) : super(locale);
 
   @override
-  String get appTitle => 'တောင်သူမိတ်ဆွေ';
+  String get appTitle => 'Taung Thu Mate Swe';
 
   @override
   String get languageToggle => 'EN';
 
   @override
-  String get navAssistant => 'မိတ်ဆွေ';
+  String get navAssistant => 'ပင်မ';
 
   @override
   String get navRecords => 'မှတ်တမ်း';
@@ -30,11 +30,11 @@ class AppLocalizationsMy extends AppLocalizations {
   }
 
   @override
-  String get syncNowButton => 'ယခု ချိတ်ဆက်သိမ်းဆည်းမည်';
+  String get syncNowButton => 'ယခု အရန်သိမ်းမည်';
 
   @override
   String get syncFailedMessage =>
-      'ချိတ်ဆက်သိမ်းဆည်း၍ မရပါ။ မှတ်တမ်းများကို ဤစက်တွင် သိမ်းထားပါသည်။ ပြန်လည်ကြိုးစားပါ။';
+      'ချိတ်ဆက်၍ မရပါ။ မှတ်တမ်းများကို ဤဖုန်းတွင် သိမ်းထားပါသည်။ ပြန်လည်ကြိုးစားပါ။';
 
   @override
   String syncCompletedMessage(int count) {
@@ -42,7 +42,7 @@ class AppLocalizationsMy extends AppLocalizations {
   }
 
   @override
-  String get weatherCachedBadge => 'အော့ဖ်လိုင်း သိမ်းဆည်းမှု';
+  String get weatherCachedBadge => 'အော့ဖ်လိုင်း သိမ်းထား';
 
   @override
   String get weatherUnavailable => 'အော့ဖ်လိုင်းဖြစ်နေသဖြင့် ရာသီဥတုမရနိုင်ပါ။';
@@ -83,10 +83,10 @@ class AppLocalizationsMy extends AppLocalizations {
       'သီးနှံ၊ ပိုးမွှား သို့မဟုတ် ရာသီဥတုအကြောင်း နှိပ်၍မေးပါ။';
 
   @override
-  String get voiceListeningLabel => 'နားထောင်နေပါသည်... ရပ်ရန် ထပ်နှိပ်ပါ';
+  String get voiceListeningLabel => 'နားထောင်နေပါသည်… ရပ်ရန် ထပ်နှိပ်ပါ';
 
   @override
-  String get voiceSpeakingLabel => 'AI အသံဖြင့် ဖော်ပြနေပါသည်...';
+  String get voiceSpeakingLabel => 'အသံဖြင့် ဖော်ပြနေပါသည်…';
 
   @override
   String get voiceStopLabel => 'ရပ်မည်';
@@ -95,18 +95,16 @@ class AppLocalizationsMy extends AppLocalizations {
   String get voiceSpeakReplyLabel => 'အသံဖြင့် နားထောင်မည်';
 
   @override
-  String get voiceInitializing => 'AI မော်ဒောက်များ ＊ậလုပ်ဆောင်နေပါသည်...';
+  String get voiceInitializing => 'အသံအကူအညီ ပြင်ဆင်နေပါသည်…';
 
   @override
-  String get voiceInitAsr =>
-      'စကားလက်ခံမော်ဒောက် (Narasar) ＊ậလုပ်ဆောင်နေပါသည်...';
+  String get voiceInitAsr => 'အသံနားထောင်မှု စတင်နေပါသည်…';
 
   @override
-  String get voiceInitLlm => 'Gemma 3 4B မော်ဒယ်ကို စတင်နေသည်...';
+  String get voiceInitLlm => 'အဖြေများ ပြင်ဆင်နေပါသည်…';
 
   @override
-  String get voiceInitTts =>
-      'စကားဖန်တီးမော်ဒောက် (Nara Mini - shoon) ＊ậလုပ်ဆောင်နေပါသည်...';
+  String get voiceInitTts => 'အသံပြန်ဖြေမှု ပြင်ဆင်နေပါသည်…';
 
   @override
   String get voiceSamplePrompt => 'စပါးရွက်များ အဘယ်ကြောင့် ဝါလာသနည်း။';
@@ -161,7 +159,7 @@ class AppLocalizationsMy extends AppLocalizations {
   String get recoverySectionTitle => 'ပြန်လည်ရယူကုဒ်';
 
   @override
-  String get recoveryCodeLabel => 'သင်၏ ၆ လုံးကုဒ်';
+  String get recoveryCodeLabel => 'သင့်ပြန်လည်ရယူကုဒ်';
 
   @override
   String get copyCodeButton => 'ကူးယူရန်';
@@ -170,7 +168,7 @@ class AppLocalizationsMy extends AppLocalizations {
   String get codeCopiedMessage => 'ကုဒ်ကူးယူပြီးပါပြီ။';
 
   @override
-  String get restoreCodeHint => '၆ လုံးကုဒ် ရိုက်ထည့်ပါ';
+  String get restoreCodeHint => 'ပြန်လည်ရယူကုဒ် ရိုက်ထည့်ပါ';
 
   @override
   String get restoreCodeButton => 'ပြန်ယူရန်';
@@ -226,7 +224,7 @@ class AppLocalizationsMy extends AppLocalizations {
   String get navShops => 'ဆိုင်များ';
 
   @override
-  String get recommendedMedicationsTitle => 'အကြံပြု ဆေးဝါးများ';
+  String get recommendedMedicationsTitle => 'အကြံပြုပစ္စည်းများ';
 
   @override
   String get nearbyShopsTitle => 'သင့်ဒေသအနီးရှိ စိုက်ပျိုးရေးဆိုင်များ';
@@ -251,7 +249,7 @@ class AppLocalizationsMy extends AppLocalizations {
   }
 
   @override
-  String get myOrdersTitle => 'သင်မှာယူထားသော ဆေးဝါးများ';
+  String get myOrdersTitle => 'သင့်အော်ဒါများ';
 
   @override
   String get noShopsInArea =>
@@ -266,10 +264,10 @@ class AppLocalizationsMy extends AppLocalizations {
 
   @override
   String get settingsRestoreHelp =>
-      'အခြားဖုန်းတွင် ပြသထားသော ၆ လုံးကုဒ်ကို ရိုက်ထည့်ပါ။';
+      'အခြားဖုန်းတွင် ပြသထားသော ပြန်လည်ရယူကုဒ်ကို ရိုက်ထည့်ပါ။';
 
   @override
-  String get settingsSyncTitle => 'ချိတ်ဆက်ခြင်းနှင့် ဒေတာ';
+  String get settingsSyncTitle => 'အရန်သိမ်းခြင်းနှင့် ချိတ်ဆက်ခြင်း';
 
   @override
   String get settingsLocationTitle => 'တည်နေရာ';
@@ -281,7 +279,8 @@ class AppLocalizationsMy extends AppLocalizations {
   String get settingsAboutTitle => 'အက်ပ်အကြောင်း';
 
   @override
-  String get settingsAboutSubtitle => 'တောင်သူမိတ်ဆွေ — အော့ဖ်လိုင်းလယ်ယာအဖော်';
+  String get settingsAboutSubtitle =>
+      'Taung Thu Mate Swe — အော့ဖ်လိုင်းလယ်ယာအဖော်';
 
   @override
   String get settingsChangeLanguage => 'ဘာသာစကားပြောင်းရန်';

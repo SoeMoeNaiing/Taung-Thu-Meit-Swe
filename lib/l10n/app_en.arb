@@ -1,8 +1,8 @@
 {
   "@@locale": "en",
-  "appTitle": "Taung Thu Meit Swe",
+  "appTitle": "Taung Thu Mate Swe",
   "languageToggle": "မြန်မာ",
-  "navAssistant": "Assistant",
+  "navAssistant": "Home",
   "navRecords": "Records",
   "syncStatusSynced": "Synced",
   "syncStatusPending": "{count} offline",
@@ -13,8 +13,8 @@
       }
     }
   },
-  "syncNowButton": "Sync pending notes",
-  "syncFailedMessage": "Could not sync. Your notes are saved on this device. Please try again.",
+  "syncNowButton": "Back up now",
+  "syncFailedMessage": "Could not connect. Your notes are saved on this phone. Please try again.",
   "syncCompletedMessage": "Synced {count} note(s).",
   "@syncCompletedMessage": {
     "placeholders": {
@@ -23,7 +23,7 @@
       }
     }
   },
-  "weatherCachedBadge": "Offline cached",
+  "weatherCachedBadge": "Saved offline",
   "weatherUnavailable": "Weather unavailable offline.",
   "weatherClear": "Clear sky",
   "weatherCloudy": "Partly cloudy",
@@ -33,16 +33,16 @@
   "weatherAdviceCloudy": "Mild weather — good for weeding and scouting.",
   "weatherAdviceRain": "Rain expected — hold fertilizer and check drainage.",
   "weatherAdviceStorm": "Storm alert — secure gear and stay safe.",
-  "voiceTitle": "AI Voice Talker",
+  "voiceTitle": "Ask by voice",
   "voicePromptHint": "Tap to speak about crops, pests, or weather.",
-  "voiceListeningLabel": "Listening... tap again to stop",
-  "voiceSpeakingLabel": "AI Speaking...",
+  "voiceListeningLabel": "Listening… tap again to stop",
+  "voiceSpeakingLabel": "Speaking…",
   "voiceStopLabel": "Stop",
-  "voiceSpeakReplyLabel": "Speak Reply",
-  "voiceInitializing": "Initializing AI models...",
-  "voiceInitAsr": "Loading speech recognition (Narasar)...",
-  "voiceInitLlm": "Loading Gemma 3 4B...",
-  "voiceInitTts": "Loading voice synthesis (Nara Mini - shoon)...",
+  "voiceSpeakReplyLabel": "Speak reply",
+  "voiceInitializing": "Preparing voice help…",
+  "voiceInitAsr": "Starting voice listening…",
+  "voiceInitLlm": "Preparing answers…",
+  "voiceInitTts": "Preparing spoken replies…",
   "voiceSamplePrompt": "Why are my paddy leaves turning yellow?",
   "voiceSampleReply": "Check water drainage and nitrogen levels first; inspect stems for pests.",
   "voiceLatencyLabel": "Response time: {ms} ms",
@@ -53,7 +53,7 @@
       }
     }
   },
-  "diseaseTitle": "AI Disease Scan",
+  "diseaseTitle": "Check crop disease",
   "diseaseScanButton": "Scan crop leaf",
   "diseaseSampleCondition": "Leaf Blast Risk (Sample)",
   "diseaseSampleConfidence": "Confidence: 84%",
@@ -66,10 +66,10 @@
   "badgeSynced": "Synced",
   "badgeOffline": "Offline",
   "recoverySectionTitle": "Recovery code",
-  "recoveryCodeLabel": "Your 6-char code",
+  "recoveryCodeLabel": "Your recovery code",
   "copyCodeButton": "Copy",
   "codeCopiedMessage": "Code copied.",
-  "restoreCodeHint": "Enter 6-char code",
+  "restoreCodeHint": "Enter recovery code",
   "restoreCodeButton": "Restore",
   "restoreCodeNotFound": "Code not found.",
   "restoreCodeSuccess": "Restored.",
@@ -87,7 +87,7 @@
   "changeLocationButton": "Change location",
   "gpsFallbackNote": "GPS unavailable offline — pick region & town below.",
   "navShops": "Shops",
-  "recommendedMedicationsTitle": "Recommended medications",
+  "recommendedMedicationsTitle": "Recommended supplies",
   "nearbyShopsTitle": "Shops in your area",
   "orderFromShopButton": "Order from shop",
   "viewAllShopsButton": "See all local shops",
@@ -100,7 +100,7 @@
     }
   },
   "shopInStockBadge": "In stock",
-  "shopOrderSuccess": "Order saved ({shop}) — will sync when online.",
+  "shopOrderSuccess": "Order saved ({shop}) — it will be sent when online.",
   "@shopOrderSuccess": {
     "placeholders": {
       "shop": {
@@ -108,16 +108,16 @@
       }
     }
   },
-  "myOrdersTitle": "Your medication orders",
+  "myOrdersTitle": "Your orders",
   "noShopsInArea": "Showing nearest regional shops for your area.",
   "settingsTitle": "Settings",
   "settingsRecoveryHelp": "Use this code on another phone to bring your records, scans, orders and posts.",
-  "settingsRestoreHelp": "Enter the 6-char code shown on your other phone.",
-  "settingsSyncTitle": "Sync & data",
+  "settingsRestoreHelp": "Enter the recovery code shown on your other phone.",
+  "settingsSyncTitle": "Backup & sync",
   "settingsLocationTitle": "Location",
   "settingsLanguageTitle": "Language",
   "settingsAboutTitle": "About",
-  "settingsAboutSubtitle": "Taung Thu Meit Swe — offline farm companion",
+  "settingsAboutSubtitle": "Taung Thu Mate Swe — offline farm companion",
   "settingsChangeLanguage": "Change language",
   "settingsVersionLabel": "Version {version} ({build})",
   "@settingsVersionLabel": {

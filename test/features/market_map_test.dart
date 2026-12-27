@@ -90,9 +90,9 @@ void main() {
     );
     expect(find.text('18.94, 96.44'), findsOneWidget);
     expect(find.text('Rice'), findsOneWidget);
-    expect(find.text('Uploader’s approximate location'), findsOneWidget);
+    expect(find.text('Seller’s approximate location'), findsOneWidget);
     expect(find.text('© OpenStreetMap contributors'), findsOneWidget);
-    expect(find.byTooltip('Recenter on uploader location'), findsOneWidget);
+    expect(find.byTooltip('Recenter on seller location'), findsOneWidget);
     expect(
       find.byKey(const ValueKey('market_map_offline_notice')),
       findsNothing,
@@ -153,7 +153,7 @@ void main() {
         find.byKey(const ValueKey('market_map_offline_notice')),
         findsOneWidget,
       );
-      expect(find.textContaining('Map tiles need internet'), findsOneWidget);
+      expect(find.textContaining('Map needs internet'), findsOneWidget);
     },
   );
 

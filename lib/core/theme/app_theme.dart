@@ -23,6 +23,7 @@ class AppColors extends ThemeExtension<AppColors> {
     this.ambientGlowB = const Color(0x00D97706),
     this.glassSurface = const Color(0xCCFFFFFF),
     this.glassBorder = const Color(0x80FFFFFF),
+    this.glassHighlight = const Color(0x66FFFFFF),
     this.heroStart = const Color(0xFF075B46),
     this.heroEnd = const Color(0xFF2F7D5B),
     this.onHero = const Color(0xFFFFFFFF),
@@ -50,6 +51,7 @@ class AppColors extends ThemeExtension<AppColors> {
   final Color ambientGlowB;
   final Color glassSurface;
   final Color glassBorder;
+  final Color glassHighlight;
 
   /// Full-bleed hero gradient and the foreground color that stays legible on it.
   final Color heroStart;
@@ -73,10 +75,11 @@ class AppColors extends ThemeExtension<AppColors> {
     accentHarvestTint: Color(0xFFFEF3C7),
     accentInfo: Color(0xFF0284C7),
     accentInfoTint: Color(0xFFE0F2FE),
-    ambientGlowA: Color(0x1F2F7D5B),
-    ambientGlowB: Color(0x14D97706),
-    glassSurface: Color(0xD9FFFFFF),
-    glassBorder: Color(0x99FFFFFF),
+    ambientGlowA: Color(0x362F7D5B),
+    ambientGlowB: Color(0x22D97706),
+    glassSurface: Color(0xC4FFFFFF),
+    glassBorder: Color(0xB8FFFFFF),
+    glassHighlight: Color(0x99FFFFFF),
     heroStart: Color(0xFF064E3B),
     heroEnd: Color(0xFF2F7D5B),
     onHero: Color(0xFFFFFFFF),
@@ -99,10 +102,11 @@ class AppColors extends ThemeExtension<AppColors> {
     accentHarvestTint: Color(0xFF3A2A12),
     accentInfo: Color(0xFF5CC8F5),
     accentInfoTint: Color(0xFF123042),
-    ambientGlowA: Color(0x4034C391),
-    ambientGlowB: Color(0x2ED97706),
-    glassSurface: Color(0xB310211B),
-    glassBorder: Color(0x337FE3B7),
+    ambientGlowA: Color(0x5934C391),
+    ambientGlowB: Color(0x3BD97706),
+    glassSurface: Color(0x9410211B),
+    glassBorder: Color(0x477FE3B7),
+    glassHighlight: Color(0x2E7FE3B7),
     heroStart: Color(0xFF103B2E),
     heroEnd: Color(0xFF1B5C47),
     onHero: Color(0xFFEAF7EF),
@@ -130,6 +134,7 @@ class AppColors extends ThemeExtension<AppColors> {
     Color? ambientGlowB,
     Color? glassSurface,
     Color? glassBorder,
+    Color? glassHighlight,
     Color? heroStart,
     Color? heroEnd,
     Color? onHero,
@@ -155,6 +160,7 @@ class AppColors extends ThemeExtension<AppColors> {
       ambientGlowB: ambientGlowB ?? this.ambientGlowB,
       glassSurface: glassSurface ?? this.glassSurface,
       glassBorder: glassBorder ?? this.glassBorder,
+      glassHighlight: glassHighlight ?? this.glassHighlight,
       heroStart: heroStart ?? this.heroStart,
       heroEnd: heroEnd ?? this.heroEnd,
       onHero: onHero ?? this.onHero,
@@ -189,6 +195,7 @@ class AppColors extends ThemeExtension<AppColors> {
       ambientGlowB: Color.lerp(ambientGlowB, other.ambientGlowB, t)!,
       glassSurface: Color.lerp(glassSurface, other.glassSurface, t)!,
       glassBorder: Color.lerp(glassBorder, other.glassBorder, t)!,
+      glassHighlight: Color.lerp(glassHighlight, other.glassHighlight, t)!,
       heroStart: Color.lerp(heroStart, other.heroStart, t)!,
       heroEnd: Color.lerp(heroEnd, other.heroEnd, t)!,
       onHero: Color.lerp(onHero, other.onHero, t)!,

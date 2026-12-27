@@ -70,12 +70,14 @@ class FarmLanguageToggle extends StatefulWidget {
     required this.onChanged,
     this.expand = false,
     this.height = 44,
+    this.width = 104,
   });
 
   final String localeCode;
   final ValueChanged<String> onChanged;
   final bool expand;
   final double height;
+  final double width;
 
   @override
   State<FarmLanguageToggle> createState() => _FarmLanguageToggleState();
@@ -112,7 +114,7 @@ class _FarmLanguageToggleState extends State<FarmLanguageToggle> {
           builder: (context, constraints) {
             final width = widget.expand
                 ? constraints.maxWidth
-                : constraints.constrainWidth(104);
+                : constraints.constrainWidth(widget.width);
             return GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTapDown: (details) => _tapX = details.localPosition.dx,
@@ -285,19 +287,20 @@ class FarmAmbientBackground extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return DecoratedBox(
       decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
           colors: [
-            Color.lerp(colors.bgPage, colors.ambientGlowA, 0.35) ??
+            Color.lerp(colors.bgPage, colors.ambientGlowA, 0.48) ??
                 colors.bgPage,
             colors.bgPage,
-            Color.lerp(colors.bgPage, colors.ambientGlowB, 0.20) ??
+            Color.lerp(colors.bgPage, colors.ambientGlowB, 0.28) ??
                 colors.bgPage,
           ],
-          stops: const [0, 0.45, 1],
+          stops: const [0, 0.42, 1],
         ),
       ),
       child: Stack(
@@ -307,15 +310,24 @@ class FarmAmbientBackground extends StatelessWidget {
             child: Stack(
               children: [
                 Positioned(
-                  top: -96,
-                  right: -80,
-                  child: _AmbientGlow(color: colors.ambientGlowA, size: 280),
+                  top: -110,
+                  right: -96,
+                  child: _AmbientGlow(color: colors.ambientGlowA, size: 320),
                 ),
                 Positioned(
-                  top: 280,
-                  left: -120,
-                  child: _AmbientGlow(color: colors.ambientGlowB, size: 260),
+                  top: 260,
+                  left: -130,
+                  child: _AmbientGlow(color: colors.ambientGlowB, size: 300),
                 ),
+                if (isDark)
+                  Positioned(
+                    bottom: -90,
+                    right: -80,
+                    child: _AmbientGlow(
+                      color: colors.ambientGlowA.withValues(alpha: 0.72),
+                      size: 280,
+                    ),
+                  ),
               ],
             ),
           ),
@@ -339,14 +351,22 @@ class _AmbientGlow extends StatelessWidget {
       height: size,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        gradient: RadialGradient(colors: [color, color.withValues(alpha: 0)]),
+        gradient: RadialGradient(
+          colors: [
+            color,
+            color.withValues(alpha: color.a * 0.45),
+            color.withValues(alpha: 0),
+          ],
+          stops: const [0, 0.52, 1],
+        ),
       ),
     );
   }
 }
 
 /// Translucent blurred surface layered over [FarmAmbientBackground]. Use for
-/// hero-adjacent cards; dense lists should keep using [FarmCard] for contrast.
+/// floating chrome and hero-adjacent cards; dense lists should keep using
+/// [FarmCard] for contrast.
 class FarmGlassSurface extends StatelessWidget {
   const FarmGlassSurface({
     super.key,
@@ -354,7 +374,7 @@ class FarmGlassSurface extends StatelessWidget {
     this.padding = const EdgeInsets.all(16),
     this.margin = EdgeInsets.zero,
     this.radius = FarmLayout.radiusHero,
-    this.blur = 16,
+    this.blur = 18,
     this.tintColor,
     this.borderColor,
     this.onTap,
@@ -374,9 +394,25 @@ class FarmGlassSurface extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final baseTint = tintColor ?? colors.glassSurface;
+    final edge = borderColor ?? colors.glassBorder;
     final shape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(radius),
-      side: BorderSide(color: borderColor ?? colors.glassBorder, width: 1),
+      side: BorderSide(color: edge, width: 1),
+    );
+
+    // A top-left specular wash gives the surface a deliberate glass edge
+    // instead of looking like a flat translucent card.
+    final glassGradient = LinearGradient(
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+      colors: [
+        Color.lerp(baseTint, colors.glassHighlight, isDark ? 0.42 : 0.55)!,
+        baseTint,
+        Color.lerp(baseTint, colors.brandTint, isDark ? 0.16 : 0.22)!,
+      ],
+      stops: const [0, 0.42, 1],
     );
 
     Widget surface = Material(
@@ -385,16 +421,36 @@ class FarmGlassSurface extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: Ink(
         decoration: BoxDecoration(
-          color: tintColor ?? colors.glassSurface,
+          gradient: glassGradient,
           borderRadius: BorderRadius.circular(radius),
-          border: Border.all(
-            color: borderColor ?? colors.glassBorder,
-            width: 1,
-          ),
+          border: Border.all(color: edge, width: 1),
         ),
-        child: onTap == null
-            ? Padding(padding: padding, child: child)
-            : FarmPressable(
+        child: Stack(
+          children: [
+            Positioned(
+              top: 0,
+              left: 18,
+              right: 18,
+              child: IgnorePointer(
+                child: Container(
+                  height: 1,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(1),
+                    gradient: LinearGradient(
+                      colors: [
+                        colors.glassHighlight.withValues(alpha: 0),
+                        colors.glassHighlight,
+                        colors.glassHighlight.withValues(alpha: 0),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            if (onTap == null)
+              Padding(padding: padding, child: child)
+            else
+              FarmPressable(
                 pressedScale: 0.985,
                 child: InkWell(
                   onTap: onTap,
@@ -402,6 +458,8 @@ class FarmGlassSurface extends StatelessWidget {
                   child: Padding(padding: padding, child: child),
                 ),
               ),
+          ],
+        ),
       ),
     );
 
@@ -420,8 +478,15 @@ class FarmGlassSurface extends StatelessWidget {
           boxShadow: [
             BoxShadow(
               color: colors.shadowSoft,
-              blurRadius: 24,
+              blurRadius: 26,
               offset: const Offset(0, 10),
+            ),
+            BoxShadow(
+              color: colors.brandPrimary.withValues(
+                alpha: isDark ? 0.12 : 0.06,
+              ),
+              blurRadius: 18,
+              offset: const Offset(0, 4),
             ),
           ],
         ),

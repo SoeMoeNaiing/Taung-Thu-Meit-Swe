@@ -147,8 +147,8 @@ class _MarketMapScreenState extends State<MarketMapScreen> {
                       key: const ValueKey('market_map_offline_notice'),
                       icon: Icons.cloud_off_outlined,
                       text: t(
-                        'Map tiles need internet. The uploader’s saved coordinates are still shown below.',
-                        'မြေပုံကြားခံများအတွက် အင်တာနက်လိုအပ်သည်။ တင်သူ၏ သိမ်းထားသော ကိုဩဒိနိတ်များကို အောက်တွင် ဆက်ပြသနေသည်။',
+                        'Map needs internet. The seller’s saved location is still shown below.',
+                        'မြေပုံအတွက် အင်တာနက်လိုအပ်သည်။ ရောင်းသူ၏ သိမ်းထားသော တည်နေရာကို အောက်တွင် ဆက်ပြသနေသည်။',
                       ),
                     ),
                   ),
@@ -182,8 +182,8 @@ class _MarketMapScreenState extends State<MarketMapScreen> {
                   child: _MapActionButton(
                     key: const ValueKey('market_map_recenter'),
                     tooltip: t(
-                      'Recenter on uploader location',
-                      'တင်သူ၏ တည်နေရာသို့ ပြန်ပို့ရန်',
+                      'Recenter on seller location',
+                      'ရောင်းသူ၏ တည်နေရာသို့ ပြန်ပို့ရန်',
                     ),
                     icon: Icons.my_location_rounded,
                     onPressed: _recenter,
@@ -375,8 +375,8 @@ class _LocationSheet extends StatelessWidget {
                   children: [
                     Text(
                       t(
-                        'Uploader’s approximate location',
-                        'တင်သူ၏ အနီးစပ်ဆုံးတည်နေရာ',
+                        'Seller’s approximate location',
+                        'ရောင်းသူ၏ အနီးစပ်ဆုံးတည်နေရာ',
                       ),
                       style: Theme.of(context).textTheme.labelMedium
                           ?.copyWith(color: colors.textMuted),

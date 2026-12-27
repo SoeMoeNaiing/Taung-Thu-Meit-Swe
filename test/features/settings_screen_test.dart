@@ -59,7 +59,7 @@ class _NoopCloudSyncService implements FarmerCloudSyncService {
 void main() {
   setUp(() {
     PackageInfo.setMockInitialValues(
-      appName: 'Taung Thu Meit Swe',
+      appName: 'Taung Thu Mate Swe',
       packageName: 'taung_thu_meit_swe',
       version: '1.0.0',
       buildNumber: '1',

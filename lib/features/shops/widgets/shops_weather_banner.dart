@@ -7,8 +7,8 @@ import '../../../core/services/weather/weather_provider.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/farm_ui_kit.dart';
 
-/// Short, single-line weather action shown above the Shops catalog so farmers
-/// know what supplies are useful right now. Hidden when weather is unavailable.
+/// Slim glass weather hint shown above the Shops catalog so farmers know what
+/// supplies are useful right now. Hidden when weather is unavailable.
 class ShopsWeatherBanner extends ConsumerWidget {
   const ShopsWeatherBanner({super.key});
 
@@ -35,14 +35,43 @@ class ShopsWeatherBanner extends ConsumerWidget {
       WeatherTipTone.watch => Icons.visibility_outlined,
     };
 
-    return FarmTipBanner(
-      key: const Key('shops_weather_tip'),
-      icon: icon,
-      color: toneColor,
-      background: colors.leafMist50,
-      borderColor: colors.borderSubtle,
-      label: context.tr('Today’s farm tip', 'ယနေ့ လယ်ယာအကြံဉာဏ်'),
-      text: context.isMyanmar ? tip.my : tip.en,
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: FarmGlassSurface(
+        key: const Key('shops_weather_tip'),
+        radius: 16,
+        blur: 14,
+        shadow: false,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 28),
+          child: Row(
+            children: [
+              FarmIconBadge(
+                icon: icon,
+                size: 28,
+                iconSize: 15,
+                radius: 8,
+                background: toneColor.withValues(alpha: 0.13),
+                foreground: toneColor,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  context.isMyanmar ? tip.my : tip.en,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: colors.textMain,
+                    fontSize: 13,
+                    height: 1.35,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
