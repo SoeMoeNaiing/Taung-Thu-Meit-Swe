@@ -92,7 +92,7 @@ class _ObservationsScreenState extends ConsumerState<ObservationsScreen> {
               : null,
           title: Text(l10n.observationsTitle),
         ),
-        body: disabled,
+        body: FarmAmbientBackground(child: disabled),
       );
     }
 
@@ -121,7 +121,7 @@ class _ObservationsScreenState extends ConsumerState<ObservationsScreen> {
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
           SliverPadding(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
             sliver: SliverToBoxAdapter(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -279,7 +279,7 @@ class _ObservationsScreenState extends ConsumerState<ObservationsScreen> {
             )
           else
             SliverPadding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 28),
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
               sliver: SliverList.separated(
                 itemCount: filtered.length,
                 separatorBuilder: (_, _) => const SizedBox(height: 12),
@@ -304,7 +304,7 @@ class _ObservationsScreenState extends ConsumerState<ObservationsScreen> {
         leading: Navigator.of(context).canPop() ? const FarmBackButton() : null,
         title: Text(l10n.observationsTitle),
       ),
-      body: content,
+      body: FarmAmbientBackground(child: content),
     );
   }
 
@@ -416,10 +416,9 @@ class _RecordsSummary extends StatelessWidget {
         context.tr('$pendingCount pending', 'စောင့်ဆိုင်း $pendingCount'),
     ].join(' · ');
 
-    return FarmCard(
-      color: colors.leafMist50,
-      borderColor: colors.borderSubtle,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+    return FarmGlassSurface(
+      radius: FarmLayout.radiusHero,
+      padding: const EdgeInsets.all(16),
       child: Row(
         children: [
           FarmIconBadge(
@@ -728,35 +727,37 @@ class _ScanDetailPage extends StatelessWidget {
         leading: Navigator.of(context).canPop() ? const FarmBackButton() : null,
         title: Text(my ? 'စစ်ဆေးမှုရလဒ်' : 'Scan result'),
       ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
-        children: [
-          if (photo != null)
-            ClipRRect(
-              borderRadius: BorderRadius.circular(18),
-              child: Image.file(
-                photo,
-                fit: BoxFit.contain,
-                errorBuilder: (_, _, _) => const SizedBox.shrink(),
+      body: FarmAmbientBackground(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+          children: [
+            if (photo != null)
+              ClipRRect(
+                borderRadius: BorderRadius.circular(18),
+                child: Image.file(
+                  photo,
+                  fit: BoxFit.contain,
+                  errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                ),
+              ),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(label, style: Theme.of(context).textTheme.titleMedium),
+                  const SizedBox(height: 2),
+                  Text(
+                    stamp,
+                    style: Theme.of(context).textTheme.bodySmall
+                        ?.copyWith(color: context.appColors.textMuted),
+                  ),
+                ],
               ),
             ),
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(label, style: Theme.of(context).textTheme.titleMedium),
-                const SizedBox(height: 2),
-                Text(
-                  stamp,
-                  style: Theme.of(context).textTheme.bodySmall
-                      ?.copyWith(color: context.appColors.textMuted),
-                ),
-              ],
-            ),
-          ),
-          DiseaseResultCard(result: result),
-        ],
+            DiseaseResultCard(result: result),
+          ],
+        ),
       ),
     );
   }
@@ -778,7 +779,7 @@ class _NoteCard extends StatelessWidget {
     final stamp =
         '${material.formatMediumDate(date)} · ${material.formatTimeOfDay(TimeOfDay.fromDateTime(date))}';
     return FarmCard(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(16),
       onTap: () => showModalBottomSheet<void>(
         context: context,
         isScrollControlled: true,
@@ -827,12 +828,15 @@ class _NoteCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 8),
-              Text(
-                stamp,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.labelSmall
-                    ?.copyWith(color: colors.textMuted),
+              Flexible(
+                child: Text(
+                  stamp,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.end,
+                  style: Theme.of(context).textTheme.labelSmall
+                      ?.copyWith(color: colors.textMuted),
+                ),
               ),
             ],
           ),

@@ -61,8 +61,8 @@ class MarketBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tr;
     final colors = context.appColors;
-    return FarmCard(
-      color: colors.leafMist50,
+    return FarmGlassSurface(
+      tintColor: colors.leafMist50.withValues(alpha: 0.78),
       borderColor: colors.brandPrimary.withValues(alpha: 0.16),
       radius: FarmLayout.radiusHero,
       padding: const EdgeInsets.all(16),
@@ -273,7 +273,7 @@ class _MyListingsView extends ConsumerWidget {
       },
       child: ListView.builder(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
         itemCount: 1 + rows.length,
         itemBuilder: (context, index) {
           if (index == 0) {
@@ -402,7 +402,7 @@ class _MarketFeedViewState extends ConsumerState<_MarketFeedView> {
         onRefresh: () => ref.read(marketFeedProvider.notifier).refresh(),
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
           children: [
             MarketBanner(sell: true, onTap: _openSell),
             const SizedBox(height: 32),
@@ -419,7 +419,7 @@ class _MarketFeedViewState extends ConsumerState<_MarketFeedView> {
       child: ListView.builder(
         controller: _scroll,
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
         itemCount: 2 + rows.length + trailingCount,
         itemBuilder: (context, index) {
           if (index == 0) {
@@ -1218,346 +1218,370 @@ class _SellScreenState extends ConsumerState<SellScreen> {
                 : t('Sell your harvest', 'သီးနှံရောင်းမည်'),
           ),
         ),
-        body: SafeArea(
-          child: AbsorbPointer(
-            absorbing: busy,
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 580),
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(14, 12, 14, 24),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      FarmCard(
-                        padding: EdgeInsets.zero,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            AspectRatio(
-                              aspectRatio: 3.0,
-                              child: _photoPreview(context, t, colors),
-                            ),
-                            Padding(
-                              padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
-                              child: Row(
-                                children: [
-                                  Expanded(
-                                    child: FarmActionButton(
-                                      label: t('Camera', 'ကင်မရာ'),
-                                      icon: Icons.photo_camera_outlined,
-                                      variant: FarmButtonVariant.outline,
-                                      height: 48,
-                                      labelStyle: const TextStyle(fontSize: 14),
-                                      onPressed: () => pick(ImageSource.camera),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 10),
-                                  Expanded(
-                                    child: FarmActionButton(
-                                      label: t('Gallery', 'ဓာတ်ပုံများ'),
-                                      icon: Icons.photo_library_outlined,
-                                      variant: FarmButtonVariant.outline,
-                                      height: 48,
-                                      labelStyle: const TextStyle(fontSize: 14),
-                                      onPressed: () =>
-                                          pick(ImageSource.gallery),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      FarmCard(
-                        padding: EdgeInsets.zero,
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(14, 14, 14, 16),
+        body: FarmAmbientBackground(
+          child: SafeArea(
+            child: AbsorbPointer(
+              absorbing: busy,
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 580),
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        FarmGlassSurface(
+                          padding: EdgeInsets.zero,
+                          radius: FarmLayout.radiusCard,
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              _sectionTitle(
-                                context,
-                                t('Crop details', 'သီးနှံအချက်အလက်'),
-                                Icons.grass_outlined,
+                              AspectRatio(
+                                aspectRatio: 3.0,
+                                child: _photoPreview(context, t, colors),
                               ),
-                              TextField(
-                                controller: name,
-                                maxLength: 80,
-                                decoration: InputDecoration(
-                                  labelText: t('Product name', 'သီးနှံအမည်'),
-                                  prefixIcon: const Icon(
-                                    Icons.inventory_2_outlined,
-                                  ),
-                                  counterText: '',
+                              Padding(
+                                padding: const EdgeInsets.fromLTRB(
+                                  12,
+                                  8,
+                                  12,
+                                  12,
                                 ),
-                              ),
-                              const SizedBox(height: 8),
-                              SegmentedButton<String>(
-                                segments: [
-                                  ButtonSegment(
-                                    value: 'dry',
-                                    icon: const Icon(Icons.sunny, size: 18),
-                                    label: Text(t('Dry', 'အခြောက်')),
-                                  ),
-                                  ButtonSegment(
-                                    value: 'wet',
-                                    icon: const Icon(
-                                      Icons.water_drop,
-                                      size: 18,
-                                    ),
-                                    label: Text(t('Wet', 'အစို')),
-                                  ),
-                                ],
-                                selected: {?condition},
-                                emptySelectionAllowed: true,
-                                onSelectionChanged: (s) =>
-                                    setState(() => condition = s.firstOrNull),
-                              ),
-                              const SizedBox(height: 16),
-                              _sectionTitle(
-                                context,
-                                t('Price and stock', 'ဈေးနှုန်းနှင့် လက်ကျန်'),
-                                Icons.sell_outlined,
-                              ),
-                              TextField(
-                                controller: rate,
-                                keyboardType: TextInputType.number,
-                                onChanged: (_) => setState(() {}),
-                                decoration: InputDecoration(
-                                  labelText: t(
-                                    'Price (MMK)',
-                                    'ဈေးနှုန်း (ကျပ်)',
-                                  ),
-                                  suffixText: '/ ၁ ${priceUnit.label}',
-                                ),
-                              ),
-                              const SizedBox(height: 6),
-                              Align(
-                                alignment: Alignment.centerLeft,
-                                child: units(priceUnit, (u) => priceUnit = u),
-                              ),
-                              const SizedBox(height: 10),
-                              TextField(
-                                controller: amount,
-                                keyboardType:
-                                    const TextInputType.numberWithOptions(
-                                      decimal: true,
-                                    ),
-                                onChanged: (_) => setState(() {}),
-                                decoration: InputDecoration(
-                                  labelText: t(
-                                    'Available quantity',
-                                    'ရောင်းမည့် ပမာဏ',
-                                  ),
-                                  suffixText: stockUnit.label,
-                                ),
-                              ),
-                              const SizedBox(height: 6),
-                              Align(
-                                alignment: Alignment.centerLeft,
-                                child: units(stockUnit, (u) => stockUnit = u),
-                              ),
-                              const SizedBox(height: 10),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 10,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: colors.accentHarvestTint.withValues(
-                                    alpha: 0.65,
-                                  ),
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                child: Column(
+                                child: Row(
                                   children: [
-                                    Text(
-                                      quantity == null
-                                          ? '၁ တင်း = ၁၅ ပိဿာ'
-                                          : weights(quantity),
-                                      textAlign: TextAlign.center,
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .bodySmall
-                                          ?.copyWith(color: colors.textMain),
-                                    ),
-                                    if (quantity != null && mmk != null) ...[
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        '${t("Estimated total", "ခန့်မှန်း စုစုပေါင်း")}  ${(quantity * mmk / priceUnit.weight).round()} ကျပ်',
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .titleSmall
-                                            ?.copyWith(
-                                              color: colors.accentHarvest,
-                                              fontWeight: FontWeight.w600,
-                                            ),
+                                    Expanded(
+                                      child: FarmActionButton(
+                                        label: t('Camera', 'ကင်မရာ'),
+                                        icon: Icons.photo_camera_outlined,
+                                        variant: FarmButtonVariant.outline,
+                                        height: 48,
+                                        labelStyle: const TextStyle(
+                                          fontSize: 14,
+                                        ),
+                                        onPressed: () =>
+                                            pick(ImageSource.camera),
                                       ),
-                                    ],
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: FarmActionButton(
+                                        label: t('Gallery', 'ဓာတ်ပုံများ'),
+                                        icon: Icons.photo_library_outlined,
+                                        variant: FarmButtonVariant.outline,
+                                        height: 48,
+                                        labelStyle: const TextStyle(
+                                          fontSize: 14,
+                                        ),
+                                        onPressed: () =>
+                                            pick(ImageSource.gallery),
+                                      ),
+                                    ),
                                   ],
                                 ),
-                              ),
-                              const SizedBox(height: 16),
-                              _sectionTitle(
-                                context,
-                                t(
-                                  'Seller and pickup',
-                                  'ရောင်းသူနှင့် လာယူရမည့်နေရာ',
-                                ),
-                                Icons.person_outline,
-                              ),
-                              TextField(
-                                controller: seller,
-                                maxLength: 80,
-                                textCapitalization: TextCapitalization.words,
-                                autofillHints: const [AutofillHints.name],
-                                textInputAction: TextInputAction.next,
-                                decoration: InputDecoration(
-                                  prefixIcon: const Icon(Icons.person_outline),
-                                  labelText: t(
-                                    'Seller name *',
-                                    'ရောင်းသူအမည် *',
-                                  ),
-                                  counterText: '',
-                                ),
-                              ),
-                              const SizedBox(height: 10),
-                              TextField(
-                                controller: phone,
-                                keyboardType: TextInputType.phone,
-                                decoration: InputDecoration(
-                                  prefixIcon: const Icon(Icons.phone_outlined),
-                                  labelText: t(
-                                    'Seller phone',
-                                    'ရောင်းသူ ဖုန်းနံပါတ်',
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(height: 10),
-                              Material(
-                                color: colors.leafMist50,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                  side: BorderSide(color: colors.borderSubtle),
-                                ),
-                                clipBehavior: Clip.antiAlias,
-                                child: Padding(
-                                  padding: const EdgeInsets.all(10),
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Row(
-                                        children: [
-                                          Icon(
-                                            Icons.location_on_outlined,
-                                            size: 17,
-                                            color: colors.brandPrimary,
-                                          ),
-                                          const SizedBox(width: 6),
-                                          Expanded(
-                                            child: Text(
-                                              place ??
-                                                  t(
-                                                    'No location saved',
-                                                    'တည်နေရာ မသိမ်းရသေးပါ',
-                                                  ),
-                                              style: Theme.of(context)
-                                                  .textTheme
-                                                  .bodyMedium
-                                                  ?.copyWith(
-                                                    color: colors.textMain,
-                                                  ),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                      if (editing &&
-                                          context.marketLocation(
-                                                widget.existing!.data,
-                                              ) !=
-                                              null)
-                                        SwitchListTile(
-                                          contentPadding: EdgeInsets.zero,
-                                          dense: true,
-                                          title: Text(
-                                            t(
-                                              'Use latest saved location',
-                                              'နောက်ဆုံး သိမ်းထားသော တည်နေရာသုံးမည်',
-                                            ),
-                                          ),
-                                          value: useLatestLocation,
-                                          onChanged: (v) => setState(
-                                            () => useLatestLocation = v,
-                                          ),
-                                        ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(height: 10),
-                              Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Icon(
-                                    Icons.info_outline,
-                                    size: 16,
-                                    color: colors.textMuted,
-                                  ),
-                                  const SizedBox(width: 6),
-                                  Expanded(
-                                    child: Text(
-                                      t(
-                                        'Everyone in the market can see your name, phone number, photo and the location shown above.',
-                                        'ဈေးကွက်အသုံးပြုသူအားလုံး သင့်အမည်၊ ဖုန်းနံပါတ်၊ ဓာတ်ပုံနှင့် အထက်ပါ တည်နေရာကို မြင်နိုင်ပါသည်။',
-                                      ),
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .bodySmall
-                                          ?.copyWith(color: colors.textMuted),
-                                    ),
-                                  ),
-                                ],
                               ),
                             ],
                           ),
                         ),
-                      ),
-                      if (error != null) ...[
                         const SizedBox(height: 10),
-                        Container(
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: Theme.of(context).colorScheme.errorContainer
-                                .withValues(alpha: 0.6),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Text(
-                            error!,
-                            style: TextStyle(
-                              color: Theme.of(context)
-                                  .colorScheme
-                                  .onErrorContainer,
+                        FarmCard(
+                          padding: EdgeInsets.zero,
+                          child: Padding(
+                            padding: const EdgeInsets.all(16),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                _sectionTitle(
+                                  context,
+                                  t('Crop details', 'သီးနှံအချက်အလက်'),
+                                  Icons.grass_outlined,
+                                ),
+                                TextField(
+                                  controller: name,
+                                  maxLength: 80,
+                                  decoration: InputDecoration(
+                                    labelText: t('Product name', 'သီးနှံအမည်'),
+                                    prefixIcon: const Icon(
+                                      Icons.inventory_2_outlined,
+                                    ),
+                                    counterText: '',
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                SegmentedButton<String>(
+                                  segments: [
+                                    ButtonSegment(
+                                      value: 'dry',
+                                      icon: const Icon(Icons.sunny, size: 18),
+                                      label: Text(t('Dry', 'အခြောက်')),
+                                    ),
+                                    ButtonSegment(
+                                      value: 'wet',
+                                      icon: const Icon(
+                                        Icons.water_drop,
+                                        size: 18,
+                                      ),
+                                      label: Text(t('Wet', 'အစို')),
+                                    ),
+                                  ],
+                                  selected: {?condition},
+                                  emptySelectionAllowed: true,
+                                  onSelectionChanged: (s) =>
+                                      setState(() => condition = s.firstOrNull),
+                                ),
+                                const SizedBox(height: 16),
+                                _sectionTitle(
+                                  context,
+                                  t(
+                                    'Price and stock',
+                                    'ဈေးနှုန်းနှင့် လက်ကျန်',
+                                  ),
+                                  Icons.sell_outlined,
+                                ),
+                                TextField(
+                                  controller: rate,
+                                  keyboardType: TextInputType.number,
+                                  onChanged: (_) => setState(() {}),
+                                  decoration: InputDecoration(
+                                    labelText: t(
+                                      'Price (MMK)',
+                                      'ဈေးနှုန်း (ကျပ်)',
+                                    ),
+                                    suffixText: '/ ၁ ${priceUnit.label}',
+                                  ),
+                                ),
+                                const SizedBox(height: 6),
+                                Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: units(priceUnit, (u) => priceUnit = u),
+                                ),
+                                const SizedBox(height: 10),
+                                TextField(
+                                  controller: amount,
+                                  keyboardType:
+                                      const TextInputType.numberWithOptions(
+                                        decimal: true,
+                                      ),
+                                  onChanged: (_) => setState(() {}),
+                                  decoration: InputDecoration(
+                                    labelText: t(
+                                      'Available quantity',
+                                      'ရောင်းမည့် ပမာဏ',
+                                    ),
+                                    suffixText: stockUnit.label,
+                                  ),
+                                ),
+                                const SizedBox(height: 6),
+                                Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: units(stockUnit, (u) => stockUnit = u),
+                                ),
+                                const SizedBox(height: 10),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 10,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: colors.accentHarvestTint.withValues(
+                                      alpha: 0.65,
+                                    ),
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  child: Column(
+                                    children: [
+                                      Text(
+                                        quantity == null
+                                            ? '၁ တင်း = ၁၅ ပိဿာ'
+                                            : weights(quantity),
+                                        textAlign: TextAlign.center,
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .bodySmall
+                                            ?.copyWith(color: colors.textMain),
+                                      ),
+                                      if (quantity != null && mmk != null) ...[
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          '${t("Estimated total", "ခန့်မှန်း စုစုပေါင်း")}  ${(quantity * mmk / priceUnit.weight).round()} ကျပ်',
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .titleSmall
+                                              ?.copyWith(
+                                                color: colors.accentHarvest,
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(height: 16),
+                                _sectionTitle(
+                                  context,
+                                  t(
+                                    'Seller and pickup',
+                                    'ရောင်းသူနှင့် လာယူရမည့်နေရာ',
+                                  ),
+                                  Icons.person_outline,
+                                ),
+                                TextField(
+                                  controller: seller,
+                                  maxLength: 80,
+                                  textCapitalization: TextCapitalization.words,
+                                  autofillHints: const [AutofillHints.name],
+                                  textInputAction: TextInputAction.next,
+                                  decoration: InputDecoration(
+                                    prefixIcon: const Icon(
+                                      Icons.person_outline,
+                                    ),
+                                    labelText: t(
+                                      'Seller name *',
+                                      'ရောင်းသူအမည် *',
+                                    ),
+                                    counterText: '',
+                                  ),
+                                ),
+                                const SizedBox(height: 10),
+                                TextField(
+                                  controller: phone,
+                                  keyboardType: TextInputType.phone,
+                                  decoration: InputDecoration(
+                                    prefixIcon: const Icon(
+                                      Icons.phone_outlined,
+                                    ),
+                                    labelText: t(
+                                      'Seller phone',
+                                      'ရောင်းသူ ဖုန်းနံပါတ်',
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 10),
+                                Material(
+                                  color: colors.leafMist50,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                    side: BorderSide(
+                                      color: colors.borderSubtle,
+                                    ),
+                                  ),
+                                  clipBehavior: Clip.antiAlias,
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(10),
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Row(
+                                          children: [
+                                            Icon(
+                                              Icons.location_on_outlined,
+                                              size: 17,
+                                              color: colors.brandPrimary,
+                                            ),
+                                            const SizedBox(width: 6),
+                                            Expanded(
+                                              child: Text(
+                                                place ??
+                                                    t(
+                                                      'No location saved',
+                                                      'တည်နေရာ မသိမ်းရသေးပါ',
+                                                    ),
+                                                style: Theme.of(context)
+                                                    .textTheme
+                                                    .bodyMedium
+                                                    ?.copyWith(
+                                                      color: colors.textMain,
+                                                    ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                        if (editing &&
+                                            context.marketLocation(
+                                                  widget.existing!.data,
+                                                ) !=
+                                                null)
+                                          SwitchListTile(
+                                            contentPadding: EdgeInsets.zero,
+                                            dense: true,
+                                            title: Text(
+                                              t(
+                                                'Use latest saved location',
+                                                'နောက်ဆုံး သိမ်းထားသော တည်နေရာသုံးမည်',
+                                              ),
+                                            ),
+                                            value: useLatestLocation,
+                                            onChanged: (v) => setState(
+                                              () => useLatestLocation = v,
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 10),
+                                Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Icon(
+                                      Icons.info_outline,
+                                      size: 16,
+                                      color: colors.textMuted,
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Expanded(
+                                      child: Text(
+                                        t(
+                                          'Everyone in the market can see your name, phone number, photo and the location shown above.',
+                                          'ဈေးကွက်အသုံးပြုသူအားလုံး သင့်အမည်၊ ဖုန်းနံပါတ်၊ ဓာတ်ပုံနှင့် အထက်ပါ တည်နေရာကို မြင်နိုင်ပါသည်။',
+                                        ),
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .bodySmall
+                                            ?.copyWith(color: colors.textMuted),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
                             ),
                           ),
                         ),
+                        if (error != null) ...[
+                          const SizedBox(height: 10),
+                          Container(
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .errorContainer
+                                  .withValues(alpha: 0.6),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Text(
+                              error!,
+                              style: TextStyle(
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onErrorContainer,
+                              ),
+                            ),
+                          ),
+                        ],
+                        const SizedBox(height: 10),
+                        if (busy)
+                          const LinearProgressIndicator()
+                        else
+                          FarmActionButton(
+                            label: editing
+                                ? t('Save changes', 'ပြင်ဆင်ချက် သိမ်းမည်')
+                                : t('Publish listing', 'ရောင်းရန် တင်မည်'),
+                            icon: editing ? Icons.save_outlined : Icons.publish,
+                            height: 54,
+                            onPressed: publish,
+                          ),
                       ],
-                      const SizedBox(height: 10),
-                      if (busy)
-                        const LinearProgressIndicator()
-                      else
-                        FarmActionButton(
-                          label: editing
-                              ? t('Save changes', 'ပြင်ဆင်ချက် သိမ်းမည်')
-                              : t('Publish listing', 'ရောင်းရန် တင်မည်'),
-                          icon: editing ? Icons.save_outlined : Icons.publish,
-                          height: 54,
-                          onPressed: publish,
-                        ),
-                    ],
+                    ),
                   ),
                 ),
               ),

@@ -22,7 +22,9 @@ class OrdersScreen extends ConsumerWidget {
         leading: Navigator.of(context).canPop() ? const FarmBackButton() : null,
         title: Text(context.tr('My orders', 'ကျွန်ုပ်၏ အော်ဒါများ')),
       ),
-      body: _OrdersBody(key: ValueKey(userId), userId: userId),
+      body: FarmAmbientBackground(
+        child: _OrdersBody(key: ValueKey(userId), userId: userId),
+      ),
     );
   }
 }
@@ -266,7 +268,7 @@ class _OrdersBodyState extends ConsumerState<_OrdersBody> {
       key: const Key('orders_list'),
       controller: _scrollController,
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
       itemCount: _orders.length + 1 + (showFooter ? 1 : 0),
       separatorBuilder: (_, _) => const SizedBox(height: 10),
       itemBuilder: (context, index) {
@@ -338,11 +340,9 @@ class _OrdersHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-    return FarmCard(
-      color: colors.leafMist50,
-      borderColor: colors.borderSubtle,
+    return FarmGlassSurface(
       radius: FarmLayout.radiusHero,
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(16),
       child: Row(
         children: [
           FarmIconBadge(
@@ -422,7 +422,7 @@ class _OrderCard extends StatelessWidget {
     final status = _OrderStatusStyle.of(context, order.status);
 
     return FarmCard(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -445,48 +445,37 @@ class _OrderCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                    Text(
+                      product?.name ?? context.tr('Product', 'ပစ္စည်း'),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
                       children: [
-                        Expanded(
-                          child: Text(
-                            product?.name ?? context.tr('Product', 'ပစ္စည်း'),
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: Theme.of(context).textTheme.titleSmall,
+                        FarmPill(
+                          label: status.label,
+                          foreground: status.foreground,
+                          background: status.background,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 9,
+                            vertical: 4,
                           ),
                         ),
-                        const SizedBox(width: 8),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            FarmPill(
-                              label: status.label,
-                              foreground: status.foreground,
-                              background: status.background,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 9,
-                                vertical: 4,
-                              ),
+                        if (order.queued)
+                          FarmPill(
+                            label: context.tr('Pending sync', 'အော့ဖ်လိုင်း'),
+                            icon: Icons.cloud_off_outlined,
+                            foreground: colors.accentHarvest,
+                            background: colors.accentHarvestTint,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 9,
+                              vertical: 4,
                             ),
-                            if (order.queued) ...[
-                              const SizedBox(height: 4),
-                              FarmPill(
-                                label: context.tr(
-                                  'Pending sync',
-                                  'အော့ဖ်လိုင်း',
-                                ),
-                                icon: Icons.cloud_off_outlined,
-                                foreground: colors.accentHarvest,
-                                background: colors.accentHarvestTint,
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 9,
-                                  vertical: 4,
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
+                          ),
                       ],
                     ),
                     const SizedBox(height: 4),

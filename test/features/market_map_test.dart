@@ -7,6 +7,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:taung_thu_meit_swe/core/theme/app_theme.dart';
+import 'package:taung_thu_meit_swe/core/widgets/farm_ui_kit.dart';
 import 'package:taung_thu_meit_swe/features/market/market_map_screen.dart';
 import 'package:taung_thu_meit_swe/features/market/market_repository.dart';
 import 'package:taung_thu_meit_swe/features/market/market_screen.dart';
@@ -222,6 +223,12 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('18.94, 96.44'), findsOneWidget);
+    expect(find.byType(FarmBackButton), findsOneWidget);
+    await tester.tap(find.byType(FarmBackButton));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('market_map_screen')), findsNothing);
+    expect(find.text('View on map'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('listing card without coordinates hides the map button', (

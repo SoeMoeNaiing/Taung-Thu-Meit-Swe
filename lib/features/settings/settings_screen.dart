@@ -181,21 +181,23 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             : null,
         title: Text(l10n.settingsTitle),
       ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
-        children: [
-          _buildRecoveryCard(context, l10n, colors, codeAsync),
-          const SizedBox(height: 16),
-          _buildSyncCard(context, l10n, colors, syncState, pendingTotal),
-          const SizedBox(height: 16),
-          _buildLocationCard(context, l10n, colors),
-          const SizedBox(height: 16),
-          _buildLanguageCard(context, l10n, colors, locale),
-          const SizedBox(height: 16),
-          _buildAppearanceCard(context, colors, themeMode),
-          const SizedBox(height: 16),
-          _buildAboutCard(context, l10n, colors),
-        ],
+      body: FarmAmbientBackground(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+          children: [
+            _buildRecoveryCard(context, l10n, colors, codeAsync),
+            const SizedBox(height: 16),
+            _buildSyncCard(context, l10n, colors, syncState, pendingTotal),
+            const SizedBox(height: 16),
+            _buildLocationCard(context, l10n, colors),
+            const SizedBox(height: 16),
+            _buildLanguageCard(context, l10n, colors, locale),
+            const SizedBox(height: 16),
+            _buildAppearanceCard(context, colors, themeMode),
+            const SizedBox(height: 16),
+            _buildAboutCard(context, l10n, colors),
+          ],
+        ),
       ),
     );
   }
@@ -206,7 +208,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     AppColors colors,
     AsyncValue<String> codeAsync,
   ) {
-    return FarmCard(
+    return FarmGlassSurface(
+      radius: FarmLayout.radiusHero,
+      padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -244,15 +248,20 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                               ),
                         ),
                         const SizedBox(height: 2),
-                        Text(
-                          code,
-                          key: const Key('recovery_code_value'),
-                          style: Theme.of(context).textTheme.titleLarge
-                              ?.copyWith(
-                                color: colors.brandPrimary,
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: 3,
-                              ),
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            code,
+                            key: const Key('recovery_code_value'),
+                            maxLines: 1,
+                            style: Theme.of(context).textTheme.titleLarge
+                                ?.copyWith(
+                                  color: colors.brandPrimary,
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: 3,
+                                ),
+                          ),
                         ),
                       ],
                     ),

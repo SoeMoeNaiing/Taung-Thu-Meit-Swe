@@ -416,7 +416,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 ),
                 child: NavigationBar(
                   selectedIndex: _selectedIndex,
-                  height: 70,
+                  height: 72,
                   backgroundColor: colors.bgSurface,
                   indicatorColor: colors.brandTint,
                   surfaceTintColor: Colors.transparent,
@@ -1521,7 +1521,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         : isListening
                         ? colors.accentHarvest
                         : isSpeaking
-                        ? Colors.teal
+                        ? colors.accentInfo
                         : colors.brandPrimary,
                   ),
                   onPressed:

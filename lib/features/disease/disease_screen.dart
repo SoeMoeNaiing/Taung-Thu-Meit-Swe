@@ -366,98 +366,100 @@ class _DiseaseScreenState extends ConsumerState<DiseaseScreen> {
           ),
         ],
       ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
-        children: [
-          AbsorbPointer(
-            absorbing: _busy,
-            child: _ImageCard(
-              image: _image,
-              busy: _busy,
-              onGallery: () => _pick(ImageSource.gallery),
-              onCamera: () => _pick(ImageSource.camera),
+      body: FarmAmbientBackground(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+          children: [
+            AbsorbPointer(
+              absorbing: _busy,
+              child: _ImageCard(
+                image: _image,
+                busy: _busy,
+                onGallery: () => _pick(ImageSource.gallery),
+                onCamera: () => _pick(ImageSource.camera),
+              ),
             ),
-          ),
-          const SizedBox(height: 12),
-          FilledButton.icon(
-            onPressed: (_image == null || _busy) ? null : _detect,
-            icon: _busy
-                ? SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: Theme.of(context).colorScheme.onPrimary,
-                    ),
-                  )
-                : const Icon(Icons.biotech),
-            label: Text(
-              _busy
-                  ? context.tr('Analyzing…', 'ခွဲခြမ်းစိတ်ဖြာနေသည်…')
-                  : context.tr('Scan for disease', 'ရောဂါစစ်ဆေးရန်'),
-            ),
-          ),
-          if (_error != null) ...[
             const SizedBox(height: 12),
-            _ErrorCard(message: _error!),
-            const SizedBox(height: 8),
-            OutlinedButton.icon(
-              onPressed: (_busy || _image == null) ? null : _detect,
-              icon: const Icon(Icons.refresh),
-              label: Text(context.tr('Try again', 'ထပ်စမ်းပါ')),
+            FilledButton.icon(
+              onPressed: (_image == null || _busy) ? null : _detect,
+              icon: _busy
+                  ? SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Theme.of(context).colorScheme.onPrimary,
+                      ),
+                    )
+                  : const Icon(Icons.biotech),
+              label: Text(
+                _busy
+                    ? context.tr('Analyzing…', 'ခွဲခြမ်းစိတ်ဖြာနေသည်…')
+                    : context.tr('Scan for disease', 'ရောဂါစစ်ဆေးရန်'),
+              ),
             ),
-          ],
-          if (result != null) ...[
-            const SizedBox(height: 16),
-            if (_error == null)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.cloud_done_outlined,
-                      size: 16,
-                      color: colors.brandPrimary,
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      context.tr(
-                        'Saved to Farm records',
-                        'လယ်ယာမှတ်တမ်းတွင် သိမ်းပြီးပါပြီ။',
-                      ),
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: colors.brandPrimary,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            DiseaseResultCard(result: result),
-            if (_knowledgeLoading || _knowledge != null) ...[
+            if (_error != null) ...[
               const SizedBox(height: 12),
-              KnowledgeEvidenceCard(
-                loading: _knowledgeLoading,
-                result: _knowledge,
-                guidance: _guidance,
+              _ErrorCard(message: _error!),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: (_busy || _image == null) ? null : _detect,
+                icon: const Icon(Icons.refresh),
+                label: Text(context.tr('Try again', 'ထပ်စမ်းပါ')),
               ),
             ],
-            if (!result.isHealthy) ...[
-              const SizedBox(height: 22),
-              _SuggestionsSection(
-                loading: _suggestLoading,
-                error: _suggestError,
-                items: _suggestions,
-                matched:
-                    _suggestions?.isNotEmpty == true &&
-                    _suggestions!.first.matched,
-                onRetry: () =>
-                    _loadSuggestions(result, _knowledge?.hits ?? const []),
-                onBuy: _openBuy,
-              ),
+            if (result != null) ...[
+              const SizedBox(height: 16),
+              if (_error == null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.cloud_done_outlined,
+                        size: 16,
+                        color: colors.brandPrimary,
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        context.tr(
+                          'Saved to Farm records',
+                          'လယ်ယာမှတ်တမ်းတွင် သိမ်းပြီးပါပြီ။',
+                        ),
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: colors.brandPrimary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              DiseaseResultCard(result: result),
+              if (_knowledgeLoading || _knowledge != null) ...[
+                const SizedBox(height: 12),
+                KnowledgeEvidenceCard(
+                  loading: _knowledgeLoading,
+                  result: _knowledge,
+                  guidance: _guidance,
+                ),
+              ],
+              if (!result.isHealthy) ...[
+                const SizedBox(height: 22),
+                _SuggestionsSection(
+                  loading: _suggestLoading,
+                  error: _suggestError,
+                  items: _suggestions,
+                  matched:
+                      _suggestions?.isNotEmpty == true &&
+                      _suggestions!.first.matched,
+                  onRetry: () =>
+                      _loadSuggestions(result, _knowledge?.hits ?? const []),
+                  onBuy: _openBuy,
+                ),
+              ],
             ],
           ],
-        ],
+        ),
       ),
     );
   }
@@ -480,8 +482,9 @@ class _ImageCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final hasImage = image != null;
-    return FarmCard(
+    return FarmGlassSurface(
       padding: EdgeInsets.zero,
+      radius: FarmLayout.radiusCard,
       child: Column(
         children: [
           AspectRatio(
@@ -495,7 +498,7 @@ class _ImageCard extends StatelessWidget {
                 : _EmptyImagePlaceholder(),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
             child: Row(
               children: [
                 Expanded(

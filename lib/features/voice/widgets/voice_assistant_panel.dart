@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/theme/app_theme.dart';
 import '../models/voice_assistant_turn.dart';
 import '../voice_assistant_controller.dart';
 
@@ -102,7 +103,7 @@ class VoiceAssistantPanel extends StatelessWidget {
                     color: isListening
                         ? theme.colorScheme.error
                         : isSpeaking
-                        ? Colors.teal
+                        ? context.appColors.accentInfo
                         : theme.colorScheme.primary,
                   ),
                   child: Icon(
