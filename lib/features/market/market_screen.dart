@@ -4,11 +4,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:latlong2/latlong.dart';
 
 import '../../core/i18n/l10n_ext.dart';
 import '../../core/services/location/location_provider.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/farm_ui_kit.dart';
+import 'market_map_screen.dart';
 import 'market_repository.dart';
 import 'seller_location.dart';
 
@@ -606,10 +608,45 @@ class MarketListingCard extends ConsumerWidget {
     super.key,
     required this.row,
     required this.onChanged,
+    this.mapBuilder,
   });
 
   final models.Row row;
   final VoidCallback onChanged;
+
+  /// Optional override for the map route (tests inject an offline tile
+  /// provider). Defaults to the in-app [MarketMapScreen].
+  final Widget Function(
+    BuildContext context,
+    double latitude,
+    double longitude,
+    String? title,
+  )?
+  mapBuilder;
+
+  Future<void> _openMap(
+    BuildContext context,
+    models.Row row,
+    LatLng point,
+  ) async {
+    final title = row.data['product']?.toString();
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (routeContext) =>
+            mapBuilder?.call(
+              routeContext,
+              point.latitude,
+              point.longitude,
+              title,
+            ) ??
+            MarketMapScreen(
+              latitude: point.latitude,
+              longitude: point.longitude,
+              title: title,
+            ),
+      ),
+    );
+  }
 
   Future<void> _edit(BuildContext context, WidgetRef ref) async {
     final saved = await Navigator.of(
@@ -671,6 +708,7 @@ class MarketListingCard extends ConsumerWidget {
     final unit = data['price_unit'] == 'tin' ? Unit.tin : Unit.viss;
     final seller = data['seller_name'];
     final place = context.marketLocation(data);
+    final coordinates = listingCoordinates(data);
 
     return FarmCard(
       padding: EdgeInsets.zero,
@@ -792,6 +830,29 @@ class MarketListingCard extends ConsumerWidget {
                   _Detail(icon: Icons.person_outline, text: seller),
                 if (place != null)
                   _Detail(icon: Icons.location_on_outlined, text: place),
+                if (coordinates != null) ...[
+                  const SizedBox(height: 8),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: OutlinedButton.icon(
+                      key: ValueKey('listing_map_${row.$id}'),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: colors.brandPrimary,
+                        side: BorderSide(
+                          color: colors.brandPrimary.withValues(alpha: 0.35),
+                        ),
+                        minimumSize: const Size(0, 40),
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      onPressed: () => _openMap(context, row, coordinates),
+                      icon: const Icon(Icons.map_outlined, size: 18),
+                      label: Text(t('View on map', 'မြေပုံပေါ်ကြည့်ရန်')),
+                    ),
+                  ),
+                ],
                 const Divider(height: 24),
                 Row(
                   children: [

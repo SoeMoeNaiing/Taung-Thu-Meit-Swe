@@ -1,5 +1,17 @@
+import 'package:latlong2/latlong.dart';
+
 import '../../core/services/location/location_provider.dart';
 import '../../core/services/location/myanmar_locations.dart';
+
+/// Valid uploader coordinates from a listing row, or null when absent/invalid.
+LatLng? listingCoordinates(Map<String, dynamic> data) {
+  final lat = data['latitude'];
+  final lng = data['longitude'];
+  if (lat is! num || lng is! num) return null;
+  if (!lat.isFinite || !lng.isFinite) return null;
+  if (lat.abs() > 90 || lng.abs() > 180) return null;
+  return LatLng(lat.toDouble(), lng.toDouble());
+}
 
 /// Only coarse coordinates leave the device through the public listing.
 Map<String, dynamic> listingLocation(FarmLocationState state) {
