@@ -68,6 +68,40 @@ a fix (or redeploy of updated source) so it stops reading `disease_knowledge`.
 The client `KnowledgeManifest`/`KnowledgeChange` parsers already accept string
 or numeric versions and `syncVersion`/`$sequence` fallbacks.
 
+## Phase 3 — buying/selling hardening (implemented)
+
+- **Buying rate limits:** `ShopOrderRateGuard` enforces 5 orders/minute and
+  30 orders/hour per farmer in `SharedPreferences` (`shop_orders_rate_v1`),
+  with an injectable clock and fail-open storage. `placeOrderReceipt` reserves
+  quota before any network/offline queue work. Appwrite `429` responses surface
+  as `OrderException('rate_limited')` instead of being queued, and the offline
+  queue is capped at 10 orders (`queue_full`).
+- **Atomic order + ledger:** `_commitOrder` writes the `inventory_transactions`
+  reservation (`quantity: -qty`, `reason: 'Order reservation'`, `orderId` = the
+  deterministic `shop_orders` row id, `actorId` = user id truncated to 36) in
+  the same Appwrite transaction as the stock decrement and `shop_orders` insert.
+  Because the live ledger table is admin-only (`rowSecurity` with
+  superadmin/departmentadmin labels), anonymous `401/403` ledger failures fall
+  back gracefully so the order still commits; other ledger errors roll the
+  transaction back.
+- **Order history pagination:** `listForUserPage` fetches `limit + 1` rows with
+  `owner_user_id` + `order_desc(created_at)` + optional `cursorAfter`, anchors
+  `nextCursor` to the last server row id, merges cached pages, keeps queued
+  rows on the first page only, and falls back to merged cached/queued offline
+  pagination. `OrdersScreen` uses page size 20 with scroll-triggered infinite
+  loading, deduplication, pull-to-refresh and a retry footer.
+- **Selling rate limits:** `MarketListingRateGuard` enforces 5 listing
+  changes/minute and 20/hour per seller (`market_listings_rate_v1`), caps the
+  offline pending queue at 10 changes, and maps Appwrite `429` responses to
+  `MarketListingException('rate_limited')` instead of queueing them.
+- **Indexes:** `tool/setup_backend_indexes.sh` idempotently provisions and
+  verifies query indexes. It was run against the live `agrilink` database on
+  2026-12-27 and created the missing composite indexes
+  `shop_orders.by_owner_shop_created` (`owner_user_id`, `shop_id`,
+  `created_at`), `products.by_shop_status` (`shopId`, `status`) and
+  `shops.by_status_township` (`status`, `township`); all 19 checked indexes are
+  available.
+
 ## What this means for the plan
 
 1. Keep `knowledge_*` and `rate_limits` admin-only; do not open table
