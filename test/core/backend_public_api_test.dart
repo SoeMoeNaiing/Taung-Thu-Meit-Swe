@@ -389,6 +389,100 @@ void main() {
     );
   });
 
+  test('searchKnowledge encodes params and parses grounded hits', () async {
+    final transport = _FakeTransport((method, path, _) async {
+      expect(method, 'GET');
+      expect(path, startsWith('/public/knowledge/search?'));
+      final uri = Uri.parse(path);
+      expect(uri.queryParameters['q'], 'စပါးဂုတ်ကျိုးရောဂါ');
+      expect(uri.queryParameters['crop'], 'စပါး');
+      expect(uri.queryParameters['category'], 'disease');
+      expect(uri.queryParameters['limit'], '3');
+      return _json({
+        'query': 'စပါးဂုတ်ကျိုးရောဂါ',
+        'version': '14',
+        'count': 1,
+        'rows': [
+          {
+            'document': {
+              r'$id': 'doc_rice',
+              'title': 'စပါးဂုတ်ကျိုးရောဂါ (rice blast)',
+              'category': 'disease',
+              'cropType': 'စပါး',
+              'language': 'my',
+              'source': 'Department of Agriculture',
+              'version': 2,
+              'contentHash': 'hash-1',
+            },
+            'chunk': {
+              r'$id': 'chunk_1',
+              'documentId': 'doc_rice',
+              'position': 0,
+              'text': 'Apply fungicide when symptoms appear.',
+              'documentVersion': 2,
+              'runId': 'run-1',
+              'language': 'my',
+            },
+            'score': 0.98,
+            'snippet': 'Apply fungicide when symptoms appear.',
+            'matchedTerms': ['rice', 'blast'],
+          },
+        ],
+      });
+    });
+    final api = AgrilinkPublicApi(transport);
+
+    final result = await api.searchKnowledge(
+      query: '  စပါးဂုတ်ကျိုးရောဂါ  ',
+      cropType: 'စပါး',
+      category: 'disease',
+      limit: 3,
+    );
+
+    expect(result.query, 'စပါးဂုတ်ကျိုးရောဂါ');
+    expect(result.version, 14);
+    expect(result.fromCache, isFalse);
+    expect(result.hits, hasLength(1));
+    final hit = result.hits.single;
+    expect(hit.document.id, 'doc_rice');
+    expect(hit.document.title, 'စပါးဂုတ်ကျိုးရောဂါ (rice blast)');
+    expect(hit.document.cropType, 'စပါး');
+    expect(hit.document.version, 2);
+    expect(hit.chunk.id, 'chunk_1');
+    expect(hit.chunk.documentId, 'doc_rice');
+    expect(hit.chunk.documentVersion, 2);
+    expect(hit.chunk.runId, 'run-1');
+    expect(hit.score, 0.98);
+    expect(hit.snippet, 'Apply fungicide when symptoms appear.');
+    expect(hit.matchedTerms, ['rice', 'blast']);
+
+    final cached = result.asCached();
+    expect(cached.fromCache, isTrue);
+    expect(cached.hits.single.document.id, 'doc_rice');
+  });
+
+  test(
+    'searchKnowledge clamps limit and skips calls for empty input',
+    () async {
+      final transport = _FakeTransport((_, path, _) async {
+        expect(Uri.parse(path).queryParameters['limit'], '10');
+        return _json({'query': 'blast', 'version': '1', 'rows': []});
+      });
+      final api = AgrilinkPublicApi(transport);
+
+      final empty = await api.searchKnowledge(query: '   ');
+      expect(empty.hits, isEmpty);
+      expect(transport.calls, isEmpty);
+
+      await api.searchKnowledge(query: 'blast', limit: 99);
+      expect(transport.calls, hasLength(1));
+      final uri = Uri.parse(transport.calls.single.path);
+      expect(uri.queryParameters.containsKey('crop'), isFalse);
+      expect(uri.queryParameters.containsKey('category'), isFalse);
+      expect(uri.queryParameters['limit'], '10');
+    },
+  );
+
   test('KnowledgeManifest parses defaults and optional fields', () {
     final manifest = KnowledgeManifest.fromJson({
       'version': '12',

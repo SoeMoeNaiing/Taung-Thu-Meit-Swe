@@ -306,6 +306,20 @@ class KnowledgeDocumentInfo {
       processingRunId: _asStringOrNull(json['processingRunId']),
     );
   }
+
+  Map<String, dynamic> toJson() => {
+    r'$id': id,
+    'title': title,
+    'category': category,
+    'cropType': cropType,
+    'language': language,
+    'source': source,
+    'author': author,
+    'description': description,
+    'version': version,
+    'contentHash': contentHash,
+    'processingRunId': processingRunId,
+  };
 }
 
 class KnowledgeChunk {
@@ -358,6 +372,22 @@ class KnowledgeChunk {
       source: _asStringOrNull(row['source']),
     );
   }
+
+  /// Serialises the chunk for offline caching. Embeddings are omitted by
+  /// default because cached lexical retrieval only needs the text payload.
+  Map<String, dynamic> toJson({bool includeEmbedding = false}) => {
+    r'$id': id,
+    'documentId': documentId,
+    'position': position,
+    'text': text,
+    if (includeEmbedding) 'embedding': embedding,
+    'documentVersion': documentVersion,
+    'runId': runId,
+    'language': language,
+    'cropType': cropType,
+    'category': category,
+    'source': source,
+  };
 }
 
 class PublicKnowledgeDocument {
@@ -389,6 +419,109 @@ class PublicKnowledgeDocument {
       nextCursor: _asStringOrNull(json['next']),
     );
   }
+
+  Map<String, dynamic> toJson() => {
+    'document': document.toJson(),
+    'chunks': [for (final chunk in chunks) chunk.toJson()],
+    'next': nextCursor,
+  };
+}
+
+/// One ranked evidence excerpt returned by the public knowledge search route.
+class KnowledgeSearchHit {
+  const KnowledgeSearchHit({
+    required this.document,
+    required this.chunk,
+    required this.score,
+    required this.snippet,
+    this.matchedTerms = const [],
+  });
+
+  final KnowledgeDocumentInfo document;
+  final KnowledgeChunk chunk;
+  final double score;
+  final String snippet;
+  final List<String> matchedTerms;
+
+  factory KnowledgeSearchHit.fromJson(Map<String, dynamic> json) {
+    final rawDocument = json['document'];
+    final rawChunk = json['chunk'];
+    final document = rawDocument is Map
+        ? KnowledgeDocumentInfo.fromJson(Map<String, dynamic>.from(rawDocument))
+        : const KnowledgeDocumentInfo(id: '', title: '', category: '');
+    final chunk = rawChunk is Map
+        ? KnowledgeChunk.fromRow(Map<String, dynamic>.from(rawChunk))
+        : KnowledgeChunk(
+            id: _asString(json['chunkId']),
+            documentId: document.id,
+            position: _asInt(json['position']),
+            text: _asString(json['text']),
+            embedding: const [],
+          );
+    final snippet = _asStringOrNull(json['snippet']) ?? chunk.text;
+    return KnowledgeSearchHit(
+      document: document,
+      chunk: chunk,
+      score: _asDoubleOrNull(json['score']) ?? 0,
+      snippet: snippet,
+      matchedTerms: _asStringList(json['matchedTerms']),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'document': document.toJson(),
+    'chunk': chunk.toJson(),
+    'score': score,
+    'snippet': snippet,
+    'matchedTerms': matchedTerms,
+  };
+}
+
+/// Result of a knowledge search, either from the live API or local cache.
+class KnowledgeSearchResult {
+  const KnowledgeSearchResult({
+    required this.query,
+    required this.hits,
+    this.version = 0,
+    this.fromCache = false,
+  });
+
+  final String query;
+  final List<KnowledgeSearchHit> hits;
+  final int version;
+  final bool fromCache;
+
+  bool get isEmpty => hits.isEmpty;
+
+  factory KnowledgeSearchResult.fromJson(
+    Map<String, dynamic> json, {
+    String fallbackQuery = '',
+    bool fromCache = false,
+  }) {
+    final rawRows = json['rows'];
+    final hits = rawRows is List
+        ? rawRows
+              .whereType<Map>()
+              .map(
+                (e) =>
+                    KnowledgeSearchHit.fromJson(Map<String, dynamic>.from(e)),
+              )
+              .toList(growable: false)
+        : const <KnowledgeSearchHit>[];
+    return KnowledgeSearchResult(
+      query: _asStringOrNull(json['query']) ?? fallbackQuery,
+      hits: hits,
+      version: _asInt(json['version']),
+      fromCache: fromCache,
+    );
+  }
+
+  KnowledgeSearchResult asCached() => KnowledgeSearchResult(
+    query: query,
+    hits: hits,
+    version: version,
+    fromCache: true,
+  );
 }
 
 class TrackedStatus {

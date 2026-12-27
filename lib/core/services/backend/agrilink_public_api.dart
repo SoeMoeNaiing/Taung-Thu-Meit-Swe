@@ -121,6 +121,36 @@ class AgrilinkPublicApi {
     return PublicKnowledgeDocument.fromJson(data);
   }
 
+  /// Searches published knowledge documents and returns grounded excerpts with
+  /// document citations. An empty query can be combined with [cropType] or
+  /// [category] to list relevant guidance for that crop/category.
+  Future<KnowledgeSearchResult> searchKnowledge({
+    String query = '',
+    String? cropType,
+    String? category,
+    int limit = 5,
+  }) async {
+    final trimmedQuery = query.trim();
+    final trimmedCrop = cropType?.trim() ?? '';
+    final trimmedCategory = category?.trim() ?? '';
+    if (trimmedQuery.isEmpty &&
+        trimmedCrop.isEmpty &&
+        trimmedCategory.isEmpty) {
+      return const KnowledgeSearchResult(query: '', hits: []);
+    }
+    final data = await _requestJson(
+      'GET',
+      '/public/knowledge/search',
+      query: {
+        if (trimmedQuery.isNotEmpty) 'q': trimmedQuery,
+        if (trimmedCrop.isNotEmpty) 'crop': trimmedCrop,
+        if (trimmedCategory.isNotEmpty) 'category': trimmedCategory,
+        'limit': '${limit.clamp(1, 10)}',
+      },
+    );
+    return KnowledgeSearchResult.fromJson(data, fallbackQuery: trimmedQuery);
+  }
+
   Future<TrackedStatus> track({
     required String type,
     required String reference,

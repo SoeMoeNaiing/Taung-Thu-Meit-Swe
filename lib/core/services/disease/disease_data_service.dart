@@ -5,8 +5,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../config/appwrite_config.dart';
 import '../ai/disease_detector.dart';
+import '../backend/public_api_models.dart';
 import '../location/myanmar_locations.dart';
 import '../sync/sync_provider.dart';
+import 'knowledge_search.dart';
 
 const String kShopTableId = 'shops';
 const String kKnowledgeTableId = 'disease_knowledge';
@@ -592,10 +594,27 @@ class DiseaseDataService {
   Future<List<SuggestedProduct>> suggestProductsForDetection(
     DiseaseDetection detection, {
     KnowledgeDoc? knowledge,
+    List<KnowledgeSearchHit> knowledgeHits = const [],
   }) async {
     final products = await loadActiveProducts();
     final available = products.where((p) => p.available).toList();
     if (available.isEmpty) return const [];
+
+    final knowledgeText = knowledgeHits
+        .map(
+          (hit) => [
+            hit.document.title,
+            hit.document.description ?? '',
+            hit.snippet,
+            hit.chunk.text,
+          ].join(' '),
+        )
+        .join(' ')
+        .toLowerCase();
+    final knowledgeIngredients = <String>{
+      for (final ingredient in kKnownMedicationIngredients)
+        if (knowledgeText.contains(ingredient.toLowerCase())) ingredient,
+    };
 
     final combined = [
       detection.plant,
@@ -608,6 +627,7 @@ class DiseaseDataService {
         m.dosage,
         m.note,
       ],
+      knowledgeText,
     ].join(' ').toLowerCase();
 
     final tokens = <String>{
@@ -621,6 +641,8 @@ class DiseaseDataService {
             .split(RegExp(r'[\s,;:()\[\]{}/\\\-–—•]+'))
             .map((e) => e.trim())
             .where((e) => e.length >= 3),
+      for (final hit in knowledgeHits) ...hit.matchedTerms,
+      ...knowledgeIngredients,
     };
     final hint = _categoryHintFor(combined);
 
@@ -650,6 +672,9 @@ class DiseaseDataService {
         p.searchText ?? '',
       ].join(' ').toLowerCase();
       if (recommendedByKnowledge(p)) total += 250;
+      for (final ingredient in knowledgeIngredients) {
+        if (hay.contains(ingredient)) total += 90;
+      }
       if (hint != null && _matchesCategoryHint(p.category, hint)) {
         total += 120;
       }

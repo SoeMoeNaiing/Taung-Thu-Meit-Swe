@@ -40,9 +40,10 @@ implements:
   public document endpoint.
 - Public announcements, shops, products, locations, tracking and reports.
 
-There is **no public knowledge search/RAG endpoint yet**. Announcements are now
-surfaced in the Flutter app through the anonymous-executable Function client
-with an offline SharedPreferences cache.
+There is now a public knowledge search/RAG route (`GET /public/knowledge/search`)
+deployed in the live Function (see Phase 4 below). Announcements are surfaced in
+the Flutter app through the anonymous-executable Function client with an offline
+SharedPreferences cache.
 
 ### Live deployment verification (2026-12-27)
 
@@ -63,10 +64,11 @@ and a JSON body `{body, async: false, path, method, headers}` (the Appwrite SDK
 | `GET /public/diseases` | Also references the missing `disease_knowledge` table. |
 | `GET /public/farmer/*` | Exists (`profiles`, `restore`, `profile`, observations, orders, shops, medications). |
 
-Before Phase 4 knowledge sync/RAG, the deployed Function's manifest route needs
-a fix (or redeploy of updated source) so it stops reading `disease_knowledge`.
-The client `KnowledgeManifest`/`KnowledgeChange` parsers already accept string
-or numeric versions and `syncVersion`/`$sequence` fallbacks.
+Before Phase 4 knowledge sync/RAG, the deployed Function's manifest route
+needed a fix (or redeploy of updated source) so it stops reading
+`disease_knowledge`. The client `KnowledgeManifest`/`KnowledgeChange` parsers
+already accept string or numeric versions and `syncVersion`/`$sequence`
+fallbacks. This was fixed in the Phase 4 deployment.
 
 ## Phase 3 — buying/selling hardening (implemented)
 
@@ -101,6 +103,39 @@ or numeric versions and `syncVersion`/`$sequence` fallbacks.
   `created_at`), `products.by_shop_status` (`shopId`, `status`) and
   `shops.by_status_township` (`status`, `township`); all 19 checked indexes are
   available.
+
+## Phase 4 — grounded medication RAG (implemented)
+
+### Backend (live deployment `6b31138bec4565475b64`)
+
+- `GET /public/knowledge/manifest` no longer queries the missing
+  `disease_knowledge` table; it reports `version: "14"` from
+  `knowledge_sync_state.published` (8 published documents, 46 chunks).
+- `GET /public/diseases` now derives entries from published knowledge documents.
+- `GET /public/knowledge/search?q=&crop=&category=&limit=` runs server-side
+  lexical retrieval over published `knowledge_documents`/`knowledge_chunks`
+  (no server embedding runtime required). It NFKC-normalizes text while
+  preserving Myanmar marks, scores character n-gram containment, maps English
+  disease labels to Burmese terms and crop aliases, boosts title/exact-phrase
+  matches, applies a relative cutoff and an absolute threshold of `0.4`, and
+  returns the best chunk per published document with citation fields and a
+  snippet. Appwrite Function `req.query` values arrive percent-encoded, so the
+  route `decodeURIComponent`s `q`, `crop` and `category`.
+- Live checks passed for Burmese queries, English detector labels, crop-only
+  browse, rare terms and unknown noise queries.
+- **Client:** `KnowledgeRepository` caches published documents/chunks under
+  `knowledge_cache_v1` using manifest → changes → documents sync, searches the
+  public route online-first (upserting returned hits into the cache), and falls
+  back to local lexical retrieval (`knowledge_search.dart`) when offline.
+  `buildRagMedicationGuidance` only extracts treatment/medication excerpts from
+  retrieved chunks and never invents drug names; `DiseaseScreen` displays a
+  public `KnowledgeEvidenceCard` with citations, ingredient/treatment guidance
+  tiles and an offline badge. Product ranking in `DiseaseDataService` accepts
+  the knowledge hits to steer category hints and boost matching known
+  ingredients while preserving legacy `KnowledgeDoc.productRecommendations`.
+- Note: live `inventory_transactions` remains `rowSecurity: true` admin-only;
+  the Flutter order transaction falls back gracefully on ledger permission
+  errors.
 
 ## What this means for the plan
 

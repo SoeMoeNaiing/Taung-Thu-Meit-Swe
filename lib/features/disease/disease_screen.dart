@@ -11,9 +11,12 @@ import '../../core/services/ai/disease_detector.dart';
 import '../../core/services/ai/disease_providers.dart';
 import '../../core/services/ai/detection_outcome.dart';
 import '../../core/services/auth/session_provider.dart';
+import '../../core/services/backend/public_api_models.dart';
 import '../../core/services/disease/ai_logs_repository.dart';
 import '../../core/services/disease/scan_history.dart';
 import '../../core/services/disease/disease_data_service.dart';
+import '../../core/services/disease/knowledge_repository.dart';
+import '../../core/services/disease/knowledge_search.dart';
 import '../../core/services/location/device_location_service.dart';
 import '../../core/services/location/location_resolver.dart';
 import '../../core/services/location/location_provider.dart';
@@ -45,7 +48,10 @@ class _DiseaseScreenState extends ConsumerState<DiseaseScreen> {
   final ImagePicker _picker = ImagePicker();
   XFile? _image;
   DiseaseDetection? _result;
-  KnowledgeDoc? _knowledge;
+  KnowledgeSearchResult? _knowledge;
+  List<RagMedicationGuidance> _guidance = const [];
+  bool _knowledgeLoading = false;
+  int _knowledgeRequest = 0;
   bool _busy = false;
   String? _error;
   bool _locBusy = false;
@@ -54,6 +60,27 @@ class _DiseaseScreenState extends ConsumerState<DiseaseScreen> {
   bool _suggestLoading = false;
   String? _suggestError;
   int _suggestRequest = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_warmKnowledgeCache());
+  }
+
+  Future<void> _warmKnowledgeCache() async {
+    try {
+      await ref.read(knowledgeRepositoryProvider).syncIfNeeded();
+    } catch (_) {
+      // Offline or backend unavailable; cached knowledge remains searchable.
+    }
+  }
+
+  void _clearKnowledge() {
+    _knowledgeRequest++;
+    _knowledge = null;
+    _guidance = const [];
+    _knowledgeLoading = false;
+  }
 
   Future<void> _pick(ImageSource source) async {
     final f = await _picker.pickImage(
@@ -65,7 +92,7 @@ class _DiseaseScreenState extends ConsumerState<DiseaseScreen> {
     setState(() {
       _image = f;
       _result = null;
-      _knowledge = null;
+      _clearKnowledge();
       _error = null;
       _suggestions = null;
       _suggestError = null;
@@ -87,7 +114,7 @@ class _DiseaseScreenState extends ConsumerState<DiseaseScreen> {
       _busy = true;
       _error = null;
       _result = null;
-      _knowledge = null;
+      _clearKnowledge();
       _suggestions = null;
       _suggestError = null;
       _suggestLoading = false;
@@ -114,12 +141,6 @@ class _DiseaseScreenState extends ConsumerState<DiseaseScreen> {
     );
     final result = outcome.detection;
     String? message = outcome.error;
-    KnowledgeDoc? knowledge;
-    if (result != null && !result.isHealthy) {
-      knowledge = await ref
-          .read(diseaseDataServiceProvider)
-          .getOneKnowledgeReference();
-    }
     if (result == null &&
         (outcome.httpStatus == 503 ||
             (outcome.error?.contains('503') ?? false))) {
@@ -143,16 +164,60 @@ class _DiseaseScreenState extends ConsumerState<DiseaseScreen> {
       _busy = false;
       _error = message;
       _result = result;
-      _knowledge = knowledge;
     });
     if (result != null && !result.isHealthy) {
-      unawaited(_loadSuggestions(result, knowledge));
+      unawaited(_loadKnowledge(result));
     }
+  }
+
+  Future<void> _loadKnowledge(DiseaseDetection detection) async {
+    final request = ++_knowledgeRequest;
+    _suggestRequest++;
+    setState(() {
+      _knowledgeLoading = true;
+      _knowledge = null;
+      _guidance = const [];
+      _suggestions = null;
+      _suggestError = null;
+      _suggestLoading = true;
+    });
+    final repository = ref.read(knowledgeRepositoryProvider);
+    final disease = detection.disease.trim().isNotEmpty
+        ? detection.disease.trim()
+        : detection.plant.trim();
+    final crop = detection.plant.trim();
+    KnowledgeSearchResult result;
+    try {
+      result = await repository.search(
+        query: disease,
+        cropType: crop.isEmpty ? null : crop,
+        limit: 4,
+      );
+      if (result.hits.isEmpty && crop.isNotEmpty && disease.isNotEmpty) {
+        result = result.fromCache
+            ? repository.cachedSearch(query: disease, limit: 4)
+            : await repository.search(query: disease, limit: 4);
+      }
+    } catch (_) {
+      result = repository.cachedSearch(
+        query: disease,
+        cropType: crop.isEmpty ? null : crop,
+        limit: 4,
+      );
+    }
+    if (!mounted || request != _knowledgeRequest) return;
+    final guidance = buildRagMedicationGuidance(result.hits);
+    setState(() {
+      _knowledgeLoading = false;
+      _knowledge = result;
+      _guidance = guidance;
+    });
+    unawaited(_loadSuggestions(detection, result.hits));
   }
 
   Future<void> _loadSuggestions(
     DiseaseDetection detection,
-    KnowledgeDoc? knowledge,
+    List<KnowledgeSearchHit> knowledgeHits,
   ) async {
     final request = ++_suggestRequest;
     setState(() {
@@ -162,7 +227,7 @@ class _DiseaseScreenState extends ConsumerState<DiseaseScreen> {
     try {
       final items = await ref
           .read(diseaseDataServiceProvider)
-          .suggestProductsForDetection(detection, knowledge: knowledge);
+          .suggestProductsForDetection(detection, knowledgeHits: knowledgeHits);
       if (!mounted || request != _suggestRequest) return;
       setState(() {
         _suggestLoading = false;
@@ -202,7 +267,9 @@ class _DiseaseScreenState extends ConsumerState<DiseaseScreen> {
     );
     if (!mounted || placed != true) return;
     final result = _result;
-    if (result != null) unawaited(_loadSuggestions(result, _knowledge));
+    if (result != null) {
+      unawaited(_loadSuggestions(result, _knowledge?.hits ?? const []));
+    }
   }
 
   Future<void> _updateLocation() async {
@@ -320,9 +387,13 @@ class _DiseaseScreenState extends ConsumerState<DiseaseScreen> {
                 ),
               ),
             DiseaseResultCard(result: result),
-            if (_knowledge != null) ...[
+            if (_knowledgeLoading || _knowledge != null) ...[
               const SizedBox(height: 12),
-              _KnowledgeCard(knowledge: _knowledge!),
+              KnowledgeEvidenceCard(
+                loading: _knowledgeLoading,
+                result: _knowledge,
+                guidance: _guidance,
+              ),
             ],
             if (!result.isHealthy) ...[
               const SizedBox(height: 22),
@@ -333,7 +404,8 @@ class _DiseaseScreenState extends ConsumerState<DiseaseScreen> {
                 matched:
                     _suggestions?.isNotEmpty == true &&
                     _suggestions!.first.matched,
-                onRetry: () => _loadSuggestions(result, _knowledge),
+                onRetry: () =>
+                    _loadSuggestions(result, _knowledge?.hits ?? const []),
                 onBuy: _openBuy,
               ),
             ],
@@ -446,12 +518,28 @@ class _EmptyImagePlaceholder extends StatelessWidget {
   }
 }
 
-class _KnowledgeCard extends StatelessWidget {
-  const _KnowledgeCard({required this.knowledge});
-  final KnowledgeDoc knowledge;
+/// Renders grounded knowledge evidence and medication guidance for a scan.
+///
+/// Citations include the published document title and source; guidance items
+/// only come from retrieved excerpts, so offline and online results share the
+/// same presentation.
+class KnowledgeEvidenceCard extends StatelessWidget {
+  const KnowledgeEvidenceCard({
+    super.key,
+    required this.loading,
+    required this.result,
+    required this.guidance,
+  });
+
+  final bool loading;
+  final KnowledgeSearchResult? result;
+  final List<RagMedicationGuidance> guidance;
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.appColors;
+    final hits = result?.hits ?? const <KnowledgeSearchHit>[];
+    final fromCache = result?.fromCache ?? false;
     return FarmCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -459,26 +547,256 @@ class _KnowledgeCard extends StatelessWidget {
           FarmSectionHeader(
             icon: Icons.menu_book_outlined,
             title: context.tr(
-              'Related disease knowledge',
-              'ဆက်စပ်ရောဂါ အသိပညာ',
+              'Knowledge base guidance',
+              'အသိပညာစာကြည့်တိုက် အကြံပြုချက်',
             ),
+            trailing: fromCache
+                ? _KnowledgeBadge(
+                    label: context.tr(
+                      'Offline library',
+                      'အော့ဖ်လိုင်း စာကြည့်တိုက်',
+                    ),
+                  )
+                : null,
           ),
-          if (knowledge.title.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            Text(knowledge.title),
-          ],
-          if (knowledge.treatment case final treatment?) ...[
+          if (loading) ...[
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    context.tr(
+                      'Searching published knowledge…',
+                      'ထုတ်ဝေထားသော အသိပညာများကို ရှာဖွေနေသည်…',
+                    ),
+                    style: Theme.of(context).textTheme.bodySmall
+                        ?.copyWith(color: colors.textMuted),
+                  ),
+                ),
+              ],
+            ),
+          ] else if (hits.isEmpty) ...[
             const SizedBox(height: 8),
             Text(
               context.tr(
-                'Suggested treatment: $treatment',
-                'အကြံပြုကုသနည်း: $treatment',
+                'No matching published guidance was found for this result.',
+                'ဤရလဒ်အတွက် ကိုက်ညီသော ထုတ်ဝေထားသည့် အကြံပြုချက် မတွေ့ပါ။',
+              ),
+              style: Theme.of(context).textTheme.bodyMedium
+                  ?.copyWith(color: colors.textMuted),
+            ),
+          ] else ...[
+            if (guidance.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Text(
+                context.tr(
+                  'Medication & treatment guidance',
+                  'ဆေးဝါးနှင့် ကုသနည်း အကြံပြုချက်',
+                ),
+                style: Theme.of(context).textTheme.titleSmall
+                    ?.copyWith(fontWeight: FontWeight.w600),
+              ),
+              const SizedBox(height: 8),
+              for (final item in guidance) _GuidanceTile(item: item),
+              const SizedBox(height: 4),
+              Text(
+                context.tr(
+                  'Always follow the product label and local extension advice before applying.',
+                  'မသုံးမီ ထုတ်ကုန်အညွှန်းနှင့် ဒေသခံ စိုက်ပျိုးရေးအကြံပေးချက်များကို လိုက်နာပါ။',
+                ),
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: colors.textMuted),
+              ),
+            ],
+            const SizedBox(height: 12),
+            Text(
+              context.tr(
+                'Sources from the knowledge library',
+                'အသိပညာစာကြည့်တိုက်မှ ကိုးကားချက်များ',
+              ),
+              style: Theme.of(context).textTheme.titleSmall
+                  ?.copyWith(fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: 8),
+            for (final hit in hits.take(3)) _KnowledgeSourceTile(hit: hit),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _KnowledgeBadge extends StatelessWidget {
+  const _KnowledgeBadge({required this.label});
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: colors.leafMist50,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: colors.brandPrimary.withValues(alpha: 0.25)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            Icons.offline_pin_outlined,
+            size: 13,
+            color: colors.brandPrimary,
+          ),
+          const SizedBox(width: 4),
+          Text(
+            label,
+            style: Theme.of(context).textTheme.labelSmall?.copyWith(
+              color: colors.brandPrimary,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _GuidanceTile extends StatelessWidget {
+  const _GuidanceTile({required this.item});
+  final RagMedicationGuidance item;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    final citation = [
+      item.sourceTitle,
+      if ((item.source ?? '').trim().isNotEmpty) item.source!.trim(),
+    ].where((e) => e.isNotEmpty).join(' · ');
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: colors.leafSurfaceAlt,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: colors.borderSubtle),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if ((item.ingredient ?? '').trim().isNotEmpty) ...[
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(
+                color: colors.accentHarvestTint,
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Text(
+                item.ingredient!.trim(),
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  color: colors.accentHarvest,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
+            const SizedBox(height: 6),
           ],
-          if (knowledge.prevention case final prevention?) ...[
-            const SizedBox(height: 8),
-            Text(prevention),
+          Text(item.detail, style: Theme.of(context).textTheme.bodyMedium),
+          if (citation.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(
+                  Icons.format_quote_outlined,
+                  size: 14,
+                  color: colors.textMuted,
+                ),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: Text(
+                    citation,
+                    style: Theme.of(context).textTheme.bodySmall
+                        ?.copyWith(color: colors.textMuted),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _KnowledgeSourceTile extends StatelessWidget {
+  const _KnowledgeSourceTile({required this.hit});
+  final KnowledgeSearchHit hit;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    final meta = [hit.document.source, hit.document.author]
+        .whereType<String>()
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty)
+        .toSet()
+        .join(' · ');
+    return Container(
+      key: ValueKey('knowledge_hit_${hit.document.id}'),
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: colors.bgSurface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: colors.borderSubtle),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(
+                Icons.description_outlined,
+                size: 16,
+                color: colors.brandPrimary,
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  hit.document.title.isEmpty
+                      ? context.tr('Untitled document', 'ခေါင်းစဉ်မဲ့ စာတမ်း')
+                      : hit.document.title,
+                  style: Theme.of(context).textTheme.titleSmall
+                      ?.copyWith(fontWeight: FontWeight.w600),
+                ),
+              ),
+            ],
+          ),
+          if (hit.snippet.trim().isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text(
+              hit.snippet.trim(),
+              maxLines: 4,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: colors.textMuted, height: 1.45),
+            ),
+          ],
+          if (meta.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text(
+              meta,
+              style: Theme.of(context).textTheme.labelSmall
+                  ?.copyWith(color: colors.textMuted),
+            ),
           ],
         ],
       ),
