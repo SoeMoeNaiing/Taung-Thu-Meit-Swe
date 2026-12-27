@@ -126,7 +126,7 @@ class _DiseaseScreenState extends ConsumerState<DiseaseScreen> {
       final detector = await ref.read(diseaseDetectorProvider.future);
       outcome = await detector
           .detect(image.path)
-          .timeout(const Duration(seconds: 180));
+          .timeout(const Duration(minutes: 10));
     } on TimeoutException {
       outcome = DetectionOutcome.failure(
         error: 'Offline image analysis timed out. Please try again.',

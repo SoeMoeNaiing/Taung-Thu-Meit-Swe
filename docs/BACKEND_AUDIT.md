@@ -165,7 +165,8 @@ fallbacks. This was fixed in the Phase 4 deployment.
   validates images (≤ 15 MB), uses the shared plant-doctor prompt and robust
   `extractPlantDoctorJson` extractor, requires expected plant-doctor fields,
   and records stable `DetectionOutcome.errorCode` values so
-  `DiseaseScreen` can show localized errors (timeout raised to 180 s).
+  `DiseaseScreen` can show localized errors; timeout 10 min for local CPU
+  generation).
 - **Compatibility:** the OpenRouter detector remains optional compatibility
   code using the same prompt/extractor; it is no longer wired as the default
   and no API key is required. `AiLogsRepository` logs the detector model or
