@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:taung_thu_meit_swe/core/models/weather_snapshot.dart';
+import 'package:taung_thu_meit_swe/core/services/location/myanmar_locations.dart';
 import 'package:taung_thu_meit_swe/core/services/weather/cache_weather_service.dart';
 import 'package:taung_thu_meit_swe/core/services/weather/open_meteo_weather_service.dart';
 import 'package:taung_thu_meit_swe/core/services/weather/weather_service.dart';
@@ -23,7 +24,7 @@ class _StubHttpClientAdapter implements HttpClientAdapter {
 
 class _AlwaysFailingWeatherService implements WeatherService {
   @override
-  Future<WeatherSnapshot> forLocation(double lat, double lng) async {
+  Future<WeatherSnapshot> forLocation(FarmLocation location) async {
     throw StateError('Network down');
   }
 }
@@ -47,8 +48,9 @@ void main() {
           );
         });
 
-      final service = OpenMeteoWeatherService(dio: dio);
-      final snap = await service.forLocation(18.94, 96.43);
+      const location = FarmLocation(lat: 18.94, lng: 96.43, isGps: false);
+      final service = OpenMeteoWeatherService(dio);
+      final snap = await service.forLocation(location);
 
       expect(snap.temperatureCelsius, 31.2);
       expect(snap.weatherCode, 2);
@@ -59,40 +61,41 @@ void main() {
         capturedUri?.queryParameters['current'],
         'temperature_2m,weather_code',
       );
-      expect(capturedUri?.queryParameters['timezone'], 'Asia/Yangon');
+      expect(capturedUri?.queryParameters['timezone'], 'auto');
     },
   );
 
   test(
     'CacheWeatherService caches fresh result and serves cached on failure',
     () async {
+      const location = FarmLocation(lat: 18.94, lng: 96.43, isGps: false);
       final storage = <String, String>{};
       var failDelegate = false;
 
       final primary = CacheWeatherService(
-        delegate: _FailingOrOkService(() => failDelegate),
-        readString: (k) async => storage[k],
-        writeString: (k, v) async {
-          storage[k] = v;
+        inner: _FailingOrOkService(() => failDelegate),
+        readCache: () async => storage['weather'],
+        writeCache: (value) async {
+          storage['weather'] = value;
         },
       );
 
-      final first = await primary.forLocation(18.94, 96.43);
+      final first = await primary.forLocation(location);
       expect(first.temperatureCelsius, 28.4);
       expect(first.isFromCache, isFalse);
 
       failDelegate = true;
-      final offline = await primary.forLocation(18.94, 96.43);
+      final offline = await primary.forLocation(location);
       expect(offline.temperatureCelsius, 28.4);
       expect(offline.isFromCache, isTrue);
 
       final coldCacheService = CacheWeatherService(
-        delegate: _AlwaysFailingWeatherService(),
-        readString: (_) async => null,
-        writeString: (_, _) async => true,
+        inner: _AlwaysFailingWeatherService(),
+        readCache: () async => null,
+        writeCache: (_) async {},
       );
       expect(
-        () => coldCacheService.forLocation(18.94, 96.43),
+        () => coldCacheService.forLocation(location),
         throwsA(isA<StateError>()),
       );
     },
@@ -104,7 +107,7 @@ class _FailingOrOkService implements WeatherService {
   final bool Function() _shouldFail;
 
   @override
-  Future<WeatherSnapshot> forLocation(double lat, double lng) async {
+  Future<WeatherSnapshot> forLocation(FarmLocation location) async {
     if (_shouldFail()) {
       throw StateError('Offline');
     }
