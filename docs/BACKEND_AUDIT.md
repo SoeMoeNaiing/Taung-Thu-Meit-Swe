@@ -171,6 +171,15 @@ fallbacks. This was fixed in the Phase 4 deployment.
   and no API key is required. `AiLogsRepository` logs the detector model or
   falls back to `gemma-3-4b-it-q4`; `tool/build_team_apk.py` no longer
   requires or checks `OPENROUTER_API_KEY`.
+- **Local smoke verification:** with the cached text model and the verified
+  projector (851,251,104 bytes, SHA-256
+  `8c0fb064b019a6972856aaae2c7e4792858af3ca4561be2dbf649123ba6c40cb`),
+  `tool/vision_smoke.dart` confirmed native vision support and parsed a
+  plant-doctor JSON response from a local rice-field photo (864 prompt tokens,
+  291 completion tokens, ~174 s CPU). Output still showed Burmese
+  foreign-language fragments, so this validates the offline pipeline rather
+  than field diagnosis accuracy. Reproduce with
+  `VISION_SMOKE_IMAGE=/path/to/leaf.jpg flutter test tool/vision_smoke.dart --reporter expanded`.
 
 ## What this means for the plan
 

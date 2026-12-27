@@ -125,3 +125,16 @@ required. If either file is missing, scanning fails with a localized
 `modelUnavailable` / `projectorMissing` message instead of downloading from
 the scan screen. The voice-specific timings above were measured with the
 earlier text-only 2,048-token configuration.
+
+A real local smoke run on Linux with the verified text model and projector
+through the native `llamadart` libraries confirmed `supportsVision: true` and
+returned parseable plant-doctor JSON from a rice-field photo (864 prompt
+tokens, 291 completion tokens, about 174 seconds on CPU). As with the text
+prompts, the Burmese reply still contained foreign-language fragments, so this
+verifies the offline multimodal pipeline rather than diagnosis accuracy.
+Reproduce with an existing local image:
+
+```sh
+VISION_SMOKE_IMAGE=/path/to/leaf.jpg \
+  flutter test tool/vision_smoke.dart --reporter expanded
+```
