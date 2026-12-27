@@ -43,6 +43,36 @@ void main() {
       expect((await history.read('a')).single.photo, isNull);
     },
   );
+  testWidgets('pending scans show an offline pill and pending summary', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          localScansProvider.overrideWith(
+            (_) async => [
+              ScanRecord(
+                result,
+                null,
+                const ScanSyncMetadata(localKey: 'scan-1'),
+              ),
+            ],
+          ),
+          cloudScansProvider.overrideWith((_) async => const []),
+          userObservationsStreamProvider.overrideWith((_) => Stream.value([])),
+        ],
+        child: const MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: ObservationsScreen(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Offline'), findsOneWidget);
+    expect(find.textContaining('1 pending'), findsOneWidget);
+    expect(find.text('Rice · Leaf spot'), findsOneWidget);
+  });
+
   testWidgets('Scan history remains usable when cloud history is unavailable', (
     tester,
   ) async {

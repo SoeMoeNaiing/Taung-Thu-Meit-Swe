@@ -97,8 +97,7 @@ class MarketPendingOp {
     'data': data,
     if (photoId != null && photoId!.isNotEmpty) 'photoId': photoId,
     if (extension != null && extension!.isNotEmpty) 'extension': extension,
-    if (oldPhotoId != null && oldPhotoId!.isNotEmpty)
-      'oldPhotoId': oldPhotoId,
+    if (oldPhotoId != null && oldPhotoId!.isNotEmpty) 'oldPhotoId': oldPhotoId,
     'createdAt': createdAt,
     'updatedAt': updatedAt,
   };
@@ -107,12 +106,14 @@ class MarketPendingOp {
 /// Local cache of server listings, pending market operations and local photo
 /// copies so the market can still be browsed and edited offline.
 class MarketLocalStore {
-  MarketLocalStore({
-    required this.prefs,
+  factory MarketLocalStore({
+    required SharedPreferences prefs,
     Directory? photoDir,
     MarketPhotoDirResolver? photoDirResolver,
-  }) : _photoDir = photoDir,
-       _photoDirResolver = photoDirResolver ?? _defaultPhotoDir;
+  }) =>
+      MarketLocalStore._(prefs, photoDir, photoDirResolver ?? _defaultPhotoDir);
+
+  MarketLocalStore._(this.prefs, this._photoDir, this._photoDirResolver);
 
   final SharedPreferences prefs;
   final Directory? _photoDir;

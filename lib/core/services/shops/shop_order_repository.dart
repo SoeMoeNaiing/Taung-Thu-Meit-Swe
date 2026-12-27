@@ -97,14 +97,20 @@ class PlacedOrder {
 }
 
 class ShopOrderRepository {
-  ShopOrderRepository(
-    this._tables, {
+  factory ShopOrderRepository(
+    TablesDB tables, {
     ShopOrderLocalStore? localStore,
     void Function()? onLocalChange,
     void Function()? onSyncRequested,
-  }) : _localStore = localStore,
-       _onLocalChange = onLocalChange,
-       _onSyncRequested = onSyncRequested;
+  }) =>
+      ShopOrderRepository._(tables, localStore, onLocalChange, onSyncRequested);
+
+  ShopOrderRepository._(
+    this._tables,
+    this._localStore,
+    this._onLocalChange,
+    this._onSyncRequested,
+  );
 
   final TablesDB _tables;
   final ShopOrderLocalStore? _localStore;
@@ -322,9 +328,7 @@ class ShopOrderRepository {
           'This product is currently unavailable.',
         );
       }
-      if (liveShopId != null &&
-          liveShopId.isNotEmpty &&
-          liveShopId != shopId) {
+      if (liveShopId != null && liveShopId.isNotEmpty && liveShopId != shopId) {
         throw const OrderException(
           'shop_changed',
           'This product now belongs to a different shop. Refresh and retry.',
@@ -493,9 +497,7 @@ class ShopOrderRepository {
         final queuedIds = {for (final row in queued) row.id};
         final cached = store
             .readCache(storeKey)
-            .where(
-              (row) => row.shopId == shopId && !queuedIds.contains(row.id),
-            )
+            .where((row) => row.shopId == shopId && !queuedIds.contains(row.id))
             .toList(growable: false);
         final merged = _mergeOrders(cached, queued);
         return merged.take(20).toList(growable: false);

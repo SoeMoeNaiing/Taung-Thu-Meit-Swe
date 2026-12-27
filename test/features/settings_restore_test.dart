@@ -12,6 +12,7 @@ import 'package:taung_thu_meit_swe/core/services/disease/scan_history.dart';
 import 'package:taung_thu_meit_swe/core/services/recovery/recovery_code_provider.dart';
 import 'package:taung_thu_meit_swe/core/services/recovery/recovery_code_service.dart';
 import 'package:taung_thu_meit_swe/core/services/sync/farmer_cloud_sync_service.dart';
+import 'package:taung_thu_meit_swe/core/services/sync/sync_hooks.dart';
 import 'package:taung_thu_meit_swe/core/services/sync/sync_provider.dart';
 import 'package:taung_thu_meit_swe/core/theme/app_theme.dart';
 import 'package:taung_thu_meit_swe/features/market/market_repository.dart';
@@ -43,10 +44,12 @@ class _FakeRecoveryCodeService implements RecoveryCodeService {
 class _RecordingCloudSyncService implements FarmerCloudSyncService {
   final List<String> profileSyncs = [];
   final List<String> restores = [];
+  bool failProfile = false;
   bool failRestore = false;
 
   @override
   Future<void> syncProfile(String userId) async {
+    if (failProfile) throw StateError('Simulated offline profile sync');
     profileSyncs.add(userId);
   }
 
@@ -67,6 +70,13 @@ class _RecordingCloudSyncService implements FarmerCloudSyncService {
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _EmptyScanHistory extends ScanHistory {
+  const _EmptyScanHistory();
+
+  @override
+  Future<int> pendingCount(String userId) async => 0;
 }
 
 class _Counts {
@@ -102,6 +112,7 @@ Future<void> _pumpSettings(
         sharedPreferencesProvider.overrideWithValue(prefs),
         recoveryCodeServiceProvider.overrideWithValue(recovery),
         farmerCloudSyncServiceProvider.overrideWithValue(cloudSync),
+        scanHistoryProvider.overrideWithValue(const _EmptyScanHistory()),
         userObservationsStreamProvider.overrideWith((ref) {
           counts.observations++;
           return Stream<List<Observation>>.value(const <Observation>[]);
@@ -238,6 +249,51 @@ void main() {
       await tester.pump();
     },
   );
+
+  testWidgets('settings shows pending offline work and manual sync clears it', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(360, 800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    SharedPreferences.setMockInitialValues({
+      'app_locale_code': 'en',
+      'appwrite_user_id': 'farmer-a',
+      kProfileSyncDirtyPrefsKey: true,
+    });
+    final prefs = await SharedPreferences.getInstance();
+    final recovery = _FakeRecoveryCodeService(
+      userCodes: const {'farmer-a': 'AAA111'},
+      codeUsers: const {},
+    );
+    final cloudSync = _RecordingCloudSyncService()..failProfile = true;
+    final counts = _Counts();
+
+    await _pumpSettings(
+      tester,
+      prefs: prefs,
+      recovery: recovery,
+      cloudSync: cloudSync,
+      counts: counts,
+    );
+
+    expect(isProfileSyncDirty(prefs), isTrue);
+    expect(find.text('1 offline'), findsOneWidget);
+    expect(find.byKey(const Key('sync_now_button')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(find.byKey(const Key('sync_now_button')));
+    await tester.pumpAndSettle();
+
+    expect(isProfileSyncDirty(prefs), isFalse);
+    expect(find.text('1 offline'), findsNothing);
+    expect(find.text('Synced'), findsOneWidget);
+    expect(find.text('Synced 0 note(s).'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+  });
 
   testWidgets('restore switches identity even when cloud restore fails', (
     tester,

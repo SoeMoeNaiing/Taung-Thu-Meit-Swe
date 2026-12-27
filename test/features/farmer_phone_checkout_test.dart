@@ -31,6 +31,7 @@ class _OrderCall {
 class _FakeOrderRepository implements ShopOrderRepository {
   final calls = <_OrderCall>[];
   bool failWithStockError = false;
+  bool returnQueued = false;
 
   @override
   Future<String> placeOrder({
@@ -81,6 +82,7 @@ class _FakeOrderRepository implements ShopOrderRepository {
       quantity: quantity,
       totalMmk: (price * quantity).round(),
       unitPrice: price,
+      queued: returnQueued,
     );
   }
 
@@ -263,6 +265,30 @@ void main() {
       expect(prefs.getString(kFarmerPhonePrefsKey), '0977712345');
     },
   );
+
+  testWidgets('offline queued order shows saved-offline success feedback', (
+    tester,
+  ) async {
+    final repo = _FakeOrderRepository()..returnQueued = true;
+    final prefs = await _openSheet(
+      tester,
+      repo: repo,
+      initialPrefs: {kFarmerPhonePrefsKey: '0912345678'},
+    );
+
+    await _tapPlaceOrder(tester);
+
+    expect(find.text('Order saved offline'), findsOneWidget);
+    expect(find.text('Order placed!'), findsNothing);
+    expect(
+      find.textContaining('sent to the shop automatically'),
+      findsOneWidget,
+    );
+    expect(find.text('ORD-TEST-1'), findsOneWidget);
+    expect(find.text('5,000 MMK'), findsOneWidget);
+    expect(repo.calls, hasLength(1));
+    expect(prefs.getString(kFarmerPhonePrefsKey), '0912345678');
+  });
 
   testWidgets('order failure shows a friendly error and can be retried', (
     tester,

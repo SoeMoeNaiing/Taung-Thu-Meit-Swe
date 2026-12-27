@@ -93,16 +93,27 @@ bool isListingOwnedBy(
 }
 
 class MarketRepository {
-  MarketRepository({
-    this.currentUserId,
+  factory MarketRepository({
+    String? currentUserId,
     MarketLocalStore? localStore,
     MarketBackend? backend,
     void Function()? onLocalChange,
     void Function()? onSyncRequested,
-  }) : _localStore = localStore,
-       _backend = backend ?? AppwriteMarketBackend(),
-       _onLocalChange = onLocalChange,
-       _onSyncRequested = onSyncRequested;
+  }) => MarketRepository._(
+    currentUserId,
+    localStore,
+    backend ?? AppwriteMarketBackend(),
+    onLocalChange,
+    onSyncRequested,
+  );
+
+  MarketRepository._(
+    this.currentUserId,
+    this._localStore,
+    this._backend,
+    this._onLocalChange,
+    this._onSyncRequested,
+  );
 
   final String? currentUserId;
   final MarketBackend _backend;
@@ -162,7 +173,9 @@ class MarketRepository {
     }
     final store = _localStore;
     final localCursor =
-        cursor != null && cursor.isNotEmpty && store?.pendingFor(cursor) != null;
+        cursor != null &&
+        cursor.isNotEmpty &&
+        store?.pendingFor(cursor) != null;
     final firstPage = cursor == null || cursor.isEmpty || localCursor;
     try {
       final page = await _backend.listPage(
@@ -307,10 +320,7 @@ class MarketRepository {
       }
     }
 
-    final payload = <String, dynamic>{
-      ...data,
-      if (farmer != null) 'owner_user_id': farmer,
-    };
+    final payload = <String, dynamic>{...data, 'owner_user_id': ?farmer};
     final now = DateTime.now().toUtc().toIso8601String();
     if (existing == null) {
       final photoBytes = bytes;
@@ -359,10 +369,7 @@ class MarketRepository {
 
     final newPhotoId = bytes == null ? null : ID.unique();
     final oldPhotoId = bytes == null ? null : listingPhoto(existing);
-    final pendingData = <String, dynamic>{
-      ...payload,
-      if (newPhotoId != null) 'photo_id': newPhotoId,
-    };
+    final pendingData = <String, dynamic>{...payload, 'photo_id': ?newPhotoId};
     try {
       final row = await _backend.updateListing(
         rowId: existing.$id,
@@ -423,10 +430,7 @@ class MarketRepository {
       throw StateError('Only the seller can edit this listing.');
     }
     final now = DateTime.now().toUtc().toIso8601String();
-    final payload = <String, dynamic>{
-      ...data,
-      if (farmer != null) 'owner_user_id': farmer,
-    };
+    final payload = <String, dynamic>{...data, 'owner_user_id': ?farmer};
     if (pending.isCreate) {
       var photoId = pending.photoId ?? pending.id;
       var nextExtension = pending.extension;
@@ -673,11 +677,7 @@ class MarketRepository {
     }
     final row =
         returnedRow ??
-        _rowFromOp(
-          op,
-          existing: _cacheRow(store, op.id),
-          markPending: false,
-        );
+        _rowFromOp(op, existing: _cacheRow(store, op.id), markPending: false);
     await store.upsertCache(_stripPendingMarker(row));
     await store.removePending(op.id);
     if (op.isUpdate &&
@@ -752,10 +752,7 @@ class MarketRepository {
     }
     if (creates.isNotEmpty) {
       creates.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-      return [
-        for (final op in creates) _rowFromOp(op),
-        ...result,
-      ];
+      return [for (final op in creates) _rowFromOp(op), ...result];
     }
     return result;
   }
@@ -778,8 +775,8 @@ class MarketRepository {
       // listingPhoto falls back to row id when photo_id is absent.
     }
     final now = DateTime.now().toUtc().toIso8601String();
-    final createdAt = existing?.$createdAt ??
-        (op.createdAt.isNotEmpty ? op.createdAt : now);
+    final createdAt =
+        existing?.$createdAt ?? (op.createdAt.isNotEmpty ? op.createdAt : now);
     final updatedAt = op.updatedAt.isNotEmpty
         ? op.updatedAt
         : (existing?.$updatedAt ?? createdAt);

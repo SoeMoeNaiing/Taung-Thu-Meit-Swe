@@ -141,11 +141,12 @@ final farmerCloudSyncServiceProvider = Provider<FarmerCloudSyncService>((ref) {
 /// multiple full syncs. Automatic requests are ignored until [markStarted] is
 /// called by the startup bootstrap; manual syncs always run.
 class OfflineSyncCoordinator {
-  OfflineSyncCoordinator({
+  factory OfflineSyncCoordinator({
     required Ref ref,
     required void Function() onRevision,
-  }) : _ref = ref,
-       _onRevision = onRevision;
+  }) => OfflineSyncCoordinator._(ref, onRevision);
+
+  OfflineSyncCoordinator._(this._ref, this._onRevision);
 
   final Ref _ref;
   final void Function() _onRevision;
@@ -156,6 +157,7 @@ class OfflineSyncCoordinator {
   SyncRequest _queuedBeforeStart = SyncRequest.none;
   SyncRequest _next = SyncRequest.none;
   final List<Completer<int>> _followWaiters = <Completer<int>>[];
+  List<Completer<int>> _activeWaiters = <Completer<int>>[];
   Future<void>? _drainFuture;
 
   /// Request bus listener. Pre-start requests are held until [markStarted].
@@ -218,6 +220,7 @@ class OfflineSyncCoordinator {
         _next = SyncRequest.none;
         final waiters = List<Completer<int>>.of(_followWaiters);
         _followWaiters.clear();
+        _activeWaiters = waiters;
         var count = 0;
         Object? error;
         StackTrace? stack;
@@ -235,6 +238,7 @@ class OfflineSyncCoordinator {
             waiter.complete(count);
           }
         }
+        _activeWaiters = <Completer<int>>[];
         _bumpRevision();
       }
       if (_followWaiters.isNotEmpty && _next.isEmpty) {
@@ -317,8 +321,9 @@ class OfflineSyncCoordinator {
 
   void dispose() {
     _disposed = true;
-    final waiters = List<Completer<int>>.of(_followWaiters);
+    final waiters = <Completer<int>>[..._followWaiters, ..._activeWaiters];
     _followWaiters.clear();
+    _activeWaiters = <Completer<int>>[];
     for (final waiter in waiters) {
       if (!waiter.isCompleted) waiter.complete(0);
     }
