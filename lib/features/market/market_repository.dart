@@ -10,9 +10,12 @@ import '../../core/services/auth/session_provider.dart';
 import '../../core/services/sync/offline_sync_status.dart';
 import '../../core/services/sync/sync_hooks.dart';
 import 'market_backend.dart';
+import 'market_listing_rate_guard.dart';
 import 'market_local_store.dart';
 
 export 'market_backend.dart' show MarketPage, PhotoCleanupFailed;
+export 'market_listing_rate_guard.dart'
+    show MarketListingException, MarketListingRateGuard;
 
 String digits(String input) => input.trim().replaceAllMapped(
   RegExp('[၀-၉]'),
@@ -97,12 +100,17 @@ class MarketRepository {
     String? currentUserId,
     MarketLocalStore? localStore,
     MarketBackend? backend,
+    MarketListingRateGuard? rateGuard,
     void Function()? onLocalChange,
     void Function()? onSyncRequested,
   }) => MarketRepository._(
     currentUserId,
     localStore,
     backend ?? AppwriteMarketBackend(),
+    rateGuard ??
+        (localStore == null
+            ? null
+            : MarketListingRateGuard(prefs: localStore.prefs)),
     onLocalChange,
     onSyncRequested,
   );
@@ -111,6 +119,7 @@ class MarketRepository {
     this.currentUserId,
     this._localStore,
     this._backend,
+    this._rateGuard,
     this._onLocalChange,
     this._onSyncRequested,
   );
@@ -118,6 +127,7 @@ class MarketRepository {
   final String? currentUserId;
   final MarketBackend _backend;
   final MarketLocalStore? _localStore;
+  final MarketListingRateGuard? _rateGuard;
   final void Function()? _onLocalChange;
   final void Function()? _onSyncRequested;
 
@@ -138,6 +148,44 @@ class MarketRepository {
       _onSyncRequested?.call();
     } catch (_) {}
   }
+
+  String get _rateKey {
+    final farmer = _farmerUserId;
+    if (farmer != null) return farmer;
+    final id = currentUserId?.trim();
+    return id == null || id.isEmpty ? 'guest' : id;
+  }
+
+  Future<void> _reserveListingQuota() async {
+    final guard = _rateGuard;
+    if (guard == null) return;
+    final decision = await guard.reserve(_rateKey);
+    if (!decision.allowed) {
+      throw MarketListingException(
+        'rate_limited',
+        decision.scope == 'hour'
+            ? 'You have reached the hourly listing limit. Please try again later.'
+            : 'Too many listing changes in a short time. Please wait a moment and try again.',
+      );
+    }
+  }
+
+  void _ensureQueueCapacity(MarketLocalStore store) {
+    final maxQueued =
+        _rateGuard?.maxQueuedListings ??
+        MarketListingRateGuard.defaultMaxQueuedListings;
+    if (store.readPending().length >= maxQueued) {
+      throw const MarketListingException(
+        'queue_full',
+        'Too many changes are waiting to sync. Connect to the internet and try again.',
+      );
+    }
+  }
+
+  MarketListingException _serverRateLimited() => const MarketListingException(
+    'rate_limited',
+    'The market service is receiving too many changes right now. Please wait a moment and try again.',
+  );
 
   bool owns(models.Row row) {
     if (_localStore?.pendingFor(row.$id) != null) return true;
@@ -307,6 +355,7 @@ class MarketRepository {
       );
       final pending = store?.pendingFor(existing.$id);
       if (pending != null) {
+        await _reserveListingQuota();
         await _collapsePendingEdit(
           store!,
           pending,
@@ -319,6 +368,7 @@ class MarketRepository {
         return;
       }
     }
+    await _reserveListingQuota();
 
     final payload = <String, dynamic>{...data, 'owner_user_id': ?farmer};
     final now = DateTime.now().toUtc().toIso8601String();
@@ -345,7 +395,11 @@ class MarketRepository {
         _notifyLocalChange();
         return;
       } catch (error) {
+        if (error is AppwriteException && error.code == 429) {
+          throw _serverRateLimited();
+        }
         if (store != null && isOfflineNetworkError(error)) {
+          _ensureQueueCapacity(store);
           await _safeWritePhoto(store, photoId, photoBytes);
           await store.upsertPending(
             MarketPendingOp(
@@ -392,7 +446,11 @@ class MarketRepository {
       _notifyLocalChange();
       return;
     } catch (error) {
+      if (error is AppwriteException && error.code == 429) {
+        throw _serverRateLimited();
+      }
       if (store != null && isOfflineNetworkError(error)) {
+        _ensureQueueCapacity(store);
         if (newPhotoId != null && bytes != null) {
           await _safeWritePhoto(store, newPhotoId, bytes);
         }
@@ -547,7 +605,11 @@ class MarketRepository {
       _notifyLocalChange();
       return;
     } catch (error) {
+      if (error is AppwriteException && error.code == 429) {
+        throw _serverRateLimited();
+      }
       if (store != null && isOfflineNetworkError(error)) {
+        _ensureQueueCapacity(store);
         final now = DateTime.now().toUtc().toIso8601String();
         await store.upsertPending(
           MarketPendingOp(

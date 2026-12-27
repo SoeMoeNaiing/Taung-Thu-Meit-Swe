@@ -19,6 +19,19 @@ extension on BuildContext {
   );
 
   String? accessIssue(Object? error) {
+    if (error is MarketListingException) {
+      return switch (error.code) {
+        'rate_limited' => tr(
+          'Too many listing changes in a short time. Please wait a moment and try again.',
+          'ကြော်ငြာ ပြောင်းလဲမှုများ အလွန်များနေပါသည်။ ခဏစောင့်ပြီး ထပ်စမ်းပါ။',
+        ),
+        'queue_full' => tr(
+          'Too many changes are waiting to sync. Connect to the internet and try again.',
+          'အော့ဖ်လိုင်း ပြောင်းလဲမှုများ ပြည့်နေပါသည်။ အင်တာနက်ချိတ်ပြီး ထပ်စမ်းပါ။',
+        ),
+        _ => null,
+      };
+    }
     if (error is! AppwriteException) return null;
     return switch (error.type) {
       'user_auth_method_unsupported' => tr(

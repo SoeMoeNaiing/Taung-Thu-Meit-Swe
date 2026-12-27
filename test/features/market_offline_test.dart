@@ -270,17 +270,31 @@ class _Harness {
   final List<String> localChanges;
   final List<String> syncRequests;
 
-  static Future<_Harness> create() async {
+  static Future<_Harness> create({
+    DateTime Function()? clock,
+    int? maxPerMinute,
+    int? maxPerHour,
+    int? maxQueuedListings,
+  }) async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
     final photoDir = await Directory.systemTemp.createTemp('market_photos_');
     final backend = _FakeMarketBackend();
     final store = MarketLocalStore(prefs: prefs, photoDir: photoDir);
+    final guard = MarketListingRateGuard(
+      prefs: prefs,
+      clock: clock,
+      maxPerMinute: maxPerMinute ?? MarketListingRateGuard.defaultMaxPerMinute,
+      maxPerHour: maxPerHour ?? MarketListingRateGuard.defaultMaxPerHour,
+      maxQueuedListings:
+          maxQueuedListings ?? MarketListingRateGuard.defaultMaxQueuedListings,
+    );
     return _Harness._(
       prefs: prefs,
       photoDir: photoDir,
       backend: backend,
       store: store,
+      rateGuard: guard,
       localChanges: <String>[],
       syncRequests: <String>[],
     );
@@ -291,12 +305,14 @@ class _Harness {
     required this.photoDir,
     required this.backend,
     required this.store,
+    required MarketListingRateGuard rateGuard,
     required this.localChanges,
     required this.syncRequests,
   }) : repo = MarketRepository(
          currentUserId: 'farmer-1',
          localStore: store,
          backend: backend,
+         rateGuard: rateGuard,
          onLocalChange: () => localChanges.add('change'),
          onSyncRequested: () => syncRequests.add('sync'),
        );
@@ -306,7 +322,17 @@ class _Harness {
   }
 }
 
-Future<_Harness> _createHarness() => _Harness.create();
+Future<_Harness> _createHarness({
+  DateTime Function()? clock,
+  int? maxPerMinute,
+  int? maxPerHour,
+  int? maxQueuedListings,
+}) => _Harness.create(
+  clock: clock,
+  maxPerMinute: maxPerMinute,
+  maxPerHour: maxPerHour,
+  maxQueuedListings: maxQueuedListings,
+);
 
 MarketPendingOp _pendingCreate(
   String id,
@@ -673,4 +699,102 @@ void main() {
       expect(rows.map((row) => row.$id), ['r2']);
     },
   );
+
+  test(
+    'local listing rate guard blocks publishing before the backend',
+    () async {
+      var now = DateTime.utc(2026, 12, 27, 10);
+      final h = await _createHarness(clock: () => now, maxPerMinute: 2);
+      addTearDown(h.dispose);
+      final bytes = Uint8List.fromList([1, 2, 3]);
+      final data = {
+        'product': 'Rice',
+        'condition': 'dry',
+        'price_unit': 'viss',
+        'price_mmk': 1000,
+        'quantity_viss': 10,
+      };
+
+      await h.repo.save(bytes, 'jpg', data);
+      await h.repo.save(bytes, 'jpg', data);
+      expect(h.backend.createCalls, hasLength(2));
+
+      await expectLater(
+        h.repo.save(bytes, 'jpg', data),
+        throwsA(
+          isA<MarketListingException>().having(
+            (e) => e.code,
+            'code',
+            'rate_limited',
+          ),
+        ),
+      );
+      expect(h.backend.createCalls, hasLength(2));
+      expect(h.store.readPending(), isEmpty);
+
+      now = now.add(const Duration(minutes: 1, seconds: 1));
+      await h.repo.save(bytes, 'jpg', data);
+      expect(h.backend.createCalls, hasLength(3));
+    },
+  );
+
+  test('offline listing queue rejects new changes when full', () async {
+    final h = await _createHarness(maxQueuedListings: 1);
+    addTearDown(h.dispose);
+    h.backend.online = false;
+    final bytes = Uint8List.fromList([1, 2, 3]);
+    final data = {
+      'product': 'Rice',
+      'condition': 'dry',
+      'price_unit': 'viss',
+      'price_mmk': 1000,
+      'quantity_viss': 10,
+    };
+
+    await h.repo.save(bytes, 'jpg', data);
+    expect(h.store.readPending(), hasLength(1));
+
+    await expectLater(
+      h.repo.save(bytes, 'jpg', {...data, 'product': 'Maize'}),
+      throwsA(
+        isA<MarketListingException>().having(
+          (e) => e.code,
+          'code',
+          'queue_full',
+        ),
+      ),
+    );
+    expect(h.store.readPending(), hasLength(1));
+  });
+
+  test('server 429 surfaces as rate_limited instead of queueing', () async {
+    final h = await _createHarness();
+    addTearDown(h.dispose);
+    h.backend.createError = AppwriteException(
+      'Too many requests',
+      429,
+      'general_rate_limit_exceeded',
+    );
+    final bytes = Uint8List.fromList([1, 2, 3]);
+    final data = {
+      'product': 'Rice',
+      'condition': 'dry',
+      'price_unit': 'viss',
+      'price_mmk': 1000,
+      'quantity_viss': 10,
+    };
+
+    await expectLater(
+      h.repo.save(bytes, 'jpg', data),
+      throwsA(
+        isA<MarketListingException>().having(
+          (e) => e.code,
+          'code',
+          'rate_limited',
+        ),
+      ),
+    );
+    expect(h.store.readPending(), isEmpty);
+    expect(h.syncRequests, isEmpty);
+  });
 }
