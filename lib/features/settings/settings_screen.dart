@@ -257,7 +257,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                             maxLines: 1,
                             style: Theme.of(context).textTheme.titleLarge
                                 ?.copyWith(
-                                  color: colors.brandPrimary,
+                                  color: colors.brandStrong,
                                   fontWeight: FontWeight.w700,
                                   letterSpacing: 3,
                                 ),
@@ -309,7 +309,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               _restoreFeedback!,
               style: TextStyle(
                 color: _restoreSuccess
-                    ? colors.brandPrimary
+                    ? colors.brandStrong
                     : colors.accentHarvest,
                 fontWeight: FontWeight.w600,
               ),
@@ -344,7 +344,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   : Icons.cloud_done_outlined,
               foreground: hasPending
                   ? colors.accentHarvest
-                  : colors.brandPrimary,
+                  : colors.brandStrong,
               background: hasPending
                   ? colors.accentHarvestTint
                   : colors.brandTint,
@@ -396,7 +396,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     : Icons.location_searching_rounded,
                 size: 18,
                 color: _locationGranted
-                    ? colors.brandPrimary
+                    ? colors.brandStrong
                     : colors.accentInfo,
               ),
               const SizedBox(width: 8),
@@ -451,7 +451,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             title: l10n.settingsLanguageTitle,
             trailing: FarmPill(
               label: currentLanguage,
-              foreground: colors.brandPrimary,
+              foreground: colors.brandStrong,
               background: colors.brandTint,
             ),
           ),
@@ -502,7 +502,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             title: context.tr('Appearance', 'ပုံပန်းသဏ္ဌာန်'),
             trailing: FarmPill(
               label: modeLabel,
-              foreground: colors.brandPrimary,
+              foreground: colors.brandStrong,
               background: colors.brandTint,
             ),
           ),
@@ -624,7 +624,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     Icon(
                       Icons.verified_outlined,
                       size: 18,
-                      color: colors.brandPrimary,
+                      color: colors.brandStrong,
                     ),
                     const SizedBox(width: 8),
                     Expanded(
@@ -669,9 +669,7 @@ class _ThemeModeOption extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-    final foreground = selected
-        ? Theme.of(context).colorScheme.onPrimary
-        : colors.textMuted;
+    final foreground = selected ? colors.onBrand : colors.textMuted;
     return Semantics(
       button: true,
       selected: selected,

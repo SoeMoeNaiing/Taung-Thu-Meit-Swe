@@ -138,20 +138,32 @@ void main() {
       expect(tester.takeException(), isNull);
 
       final title = find.byKey(const Key('home_app_title'));
+      final logo = find.byKey(const Key('home_brand_logo'));
+      final medallion = find.byKey(const Key('home_brand_medallion'));
       final toggle = find.byKey(const Key('locale_toggle_button'));
       final settings = find.byKey(const Key('settings_button'));
       final topBar = find.byKey(const Key('home_top_bar'));
       expect(title, findsOneWidget);
+      expect(logo, findsOneWidget);
+      expect(medallion, findsOneWidget);
       expect(toggle, findsOneWidget);
       expect(settings, findsOneWidget);
       expect(topBar, findsOneWidget);
       expect(find.text('Taung Thu Mate Swe'), findsOneWidget);
       expect(tester.widget(topBar), isA<FarmGlassSurface>());
 
+      final logoImage = tester.widget<Image>(logo);
+      expect(logoImage.image, isA<AssetImage>());
+      expect((logoImage.image as AssetImage).assetName, 'assets/farmer.png');
       final barRect = tester.getRect(topBar);
+      final logoRect = tester.getRect(logo);
       final titleRect = tester.getRect(title);
       final toggleRect = tester.getRect(toggle);
       final settingsRect = tester.getRect(settings);
+      expect(logoRect.width, greaterThan(20));
+      expect(logoRect.height, greaterThan(20));
+      expect(logoRect.left, greaterThanOrEqualTo(barRect.left));
+      expect(logoRect.right, lessThanOrEqualTo(titleRect.left));
       expect(titleRect.left, greaterThanOrEqualTo(barRect.left));
       expect(titleRect.right, lessThanOrEqualTo(toggleRect.left));
       expect(toggleRect.right, lessThanOrEqualTo(settingsRect.left));

@@ -324,7 +324,7 @@ class _OrdersBodyState extends ConsumerState<_OrdersBody> {
           dimension: 24,
           child: CircularProgressIndicator(
             strokeWidth: 2.4,
-            color: colors.brandPrimary,
+            color: colors.brandStrong,
           ),
         ),
       ),
@@ -351,7 +351,7 @@ class _OrdersHeader extends StatelessWidget {
             iconSize: 20,
             radius: 12,
             background: colors.brandTint,
-            foreground: colors.brandPrimary,
+            foreground: colors.brandStrong,
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -589,7 +589,7 @@ class _OrderStatusStyle {
               ? context.tr('Confirmed', 'အတည်ပြုပြီး')
               : context.tr('Completed', 'ပြီးစီး'),
           background: colors.brandTint,
-          foreground: colors.brandPrimary,
+          foreground: colors.brandStrong,
         );
       case 'cancelled':
       case 'canceled':

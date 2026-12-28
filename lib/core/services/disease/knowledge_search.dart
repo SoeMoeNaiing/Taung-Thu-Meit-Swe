@@ -4,6 +4,8 @@
 /// advice and citations keep working offline from the cached knowledge bundle.
 library;
 
+import 'package:characters/characters.dart';
+
 import '../backend/public_api_models.dart';
 
 final RegExp _invisibleChars = RegExp(r'[\u200B-\u200D\u2060\uFEFF\u00AD]');
@@ -209,23 +211,58 @@ String cleanKnowledgeChunkText(String? value) {
       .trim();
 }
 
+/// Returns [value] limited to at most [maxGraphemes] user-perceived characters
+/// so Myanmar combining marks and stacked consonants are never split.
+String truncateKnowledgeGraphemes(
+  String value,
+  int maxGraphemes, {
+  String ellipsis = '…',
+}) {
+  if (maxGraphemes <= 0) return '';
+  final graphemes = value.characters;
+  if (graphemes.length <= maxGraphemes) return value;
+  return '${graphemes.take(maxGraphemes)}$ellipsis';
+}
+
+final RegExp _spaceBeforeMyanmarMark = RegExp(r'\s[\u102B-\u103E]');
+final RegExp _brokenMyanmarMarkRun = RegExp(
+  r'[\u102B\u102C]{2,}|[\u102D\u102E]{2,}|[\u103A]{2,}|[\u103A][\u102B\u102C]',
+);
+
+/// Conservative detector for the broken Myanmar Unicode seen in older
+/// knowledge chunks (for example `စပ ါးခင်ါးမ ာါးတွင်`). Valid Unicode Burmese
+/// never places whitespace before a dependent sign or stacks these vowel
+/// signs/asat twice.
+bool hasCorruptedKnowledgeText(String? value) {
+  final text = value ?? '';
+  if (text.isEmpty) return false;
+  return _spaceBeforeMyanmarMark.hasMatch(text) ||
+      _brokenMyanmarMarkRun.hasMatch(text);
+}
+
+bool isReadableKnowledgeText(String? value) =>
+    !hasCorruptedKnowledgeText(value);
+
 String _makeSnippet(String text, List<String> queryTokens, {int max = 300}) {
   final cleaned = cleanKnowledgeChunkText(text).replaceAll(RegExp(r'\s+'), ' ');
-  if (cleaned.length <= max) return cleaned;
+  final graphemes = cleaned.characters;
+  if (graphemes.length <= max) return cleaned;
   final lower = cleaned.toLowerCase();
   var start = 0;
   for (final token in queryTokens) {
     final index = lower.indexOf(token.toLowerCase());
     if (index >= 0) {
-      start = index - (max ~/ 3);
+      final safeIndex = index.clamp(0, cleaned.length);
+      final prefixGraphemes = cleaned.substring(0, safeIndex).characters.length;
+      start = prefixGraphemes - (max ~/ 3);
       if (start < 0) start = 0;
       break;
     }
   }
-  final maxStart = cleaned.length - max;
+  final maxStart = graphemes.length - max;
   if (start > maxStart) start = maxStart < 0 ? 0 : maxStart;
-  final slice = cleaned.substring(start, start + max).trim();
-  return '${start > 0 ? '…' : ''}$slice${start + max < cleaned.length ? '…' : ''}';
+  final slice = graphemes.skip(start).take(max).toString().trim();
+  return '${start > 0 ? '…' : ''}$slice${start + max < graphemes.length ? '…' : ''}';
 }
 
 List<String> _queryTokensOf(String query) {
@@ -409,6 +446,7 @@ List<KnowledgeSearchHit> searchCachedKnowledge({
         continue;
       }
       if (chunk.text.trim().isEmpty) continue;
+      if (hasCorruptedKnowledgeText(chunk.text)) continue;
       final cropHit = crop.isNotEmpty ? _cropMatches(document, crop) : false;
       if (crop.isNotEmpty && !cropHit && !_isBroadCrop(document)) continue;
 
@@ -566,9 +604,7 @@ List<RagMedicationGuidance> buildRagMedicationGuidance(
     results.add(
       RagMedicationGuidance(
         ingredient: ingredient,
-        detail: cleaned.length > 220
-            ? '${cleaned.substring(0, 217)}…'
-            : cleaned,
+        detail: truncateKnowledgeGraphemes(cleaned, 217),
         sourceTitle: hit.document.title,
         source: hit.document.source,
         documentId: hit.document.id,
@@ -580,6 +616,10 @@ List<RagMedicationGuidance> buildRagMedicationGuidance(
   }
 
   for (final hit in hits) {
+    if (hasCorruptedKnowledgeText(hit.snippet) ||
+        hasCorruptedKnowledgeText(hit.chunk.text)) {
+      continue;
+    }
     final rawText = '${hit.snippet}\n${hit.chunk.text}';
     final lower = rawText.toLowerCase();
     final sentences = rawText

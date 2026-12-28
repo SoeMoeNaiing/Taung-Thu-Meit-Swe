@@ -12,6 +12,8 @@ class AppColors extends ThemeExtension<AppColors> {
     required this.textMain,
     required this.textMuted,
     required this.brandPrimary,
+    required this.brandStrong,
+    required this.onBrand,
     required this.brandTint,
     required this.leafMid,
     required this.shadowSoft,
@@ -37,7 +39,15 @@ class AppColors extends ThemeExtension<AppColors> {
   final Color borderSubtle;
   final Color textMain;
   final Color textMuted;
+
+  /// Pale green primary action fill used for brand buttons and highlights.
   final Color brandPrimary;
+
+  /// Deep brand-green ink for text, icons and focus states on light surfaces.
+  final Color brandStrong;
+
+  /// High-contrast ink drawn on top of [brandPrimary] fills.
+  final Color onBrand;
   final Color brandTint;
   final Color leafMid;
   final Color shadowSoft;
@@ -67,7 +77,9 @@ class AppColors extends ThemeExtension<AppColors> {
     borderSubtle: Color(0xFFD6E7D4),
     textMain: Color(0xFF143327),
     textMuted: Color(0xFF51685B),
-    brandPrimary: Color(0xFF075B46),
+    brandPrimary: Color(0xFFA9DEB7),
+    brandStrong: Color(0xFF075B46),
+    onBrand: Color(0xFF0B3B2C),
     brandTint: Color(0xFFDBF1DF),
     leafMid: Color(0xFF2F7D5B),
     shadowSoft: Color(0x14053D2E),
@@ -80,9 +92,9 @@ class AppColors extends ThemeExtension<AppColors> {
     glassSurface: Color(0xC4FFFFFF),
     glassBorder: Color(0xB8FFFFFF),
     glassHighlight: Color(0x99FFFFFF),
-    heroStart: Color(0xFF064E3B),
-    heroEnd: Color(0xFF2F7D5B),
-    onHero: Color(0xFFFFFFFF),
+    heroStart: Color(0xFFDDF3E2),
+    heroEnd: Color(0xFFB7E5C4),
+    onHero: Color(0xFF0B3B2C),
   );
 
   static const AppColors dark = AppColors(
@@ -95,6 +107,8 @@ class AppColors extends ThemeExtension<AppColors> {
     textMain: Color(0xFFEAF7EF),
     textMuted: Color(0xFFA9C4B6),
     brandPrimary: Color(0xFF7FE3B7),
+    brandStrong: Color(0xFF9BF0C4),
+    onBrand: Color(0xFF042117),
     brandTint: Color(0xFF173A2E),
     leafMid: Color(0xFF56B894),
     shadowSoft: Color(0x66000000),
@@ -123,6 +137,8 @@ class AppColors extends ThemeExtension<AppColors> {
     Color? textMain,
     Color? textMuted,
     Color? brandPrimary,
+    Color? brandStrong,
+    Color? onBrand,
     Color? brandTint,
     Color? leafMid,
     Color? shadowSoft,
@@ -149,6 +165,8 @@ class AppColors extends ThemeExtension<AppColors> {
       textMain: textMain ?? this.textMain,
       textMuted: textMuted ?? this.textMuted,
       brandPrimary: brandPrimary ?? this.brandPrimary,
+      brandStrong: brandStrong ?? this.brandStrong,
+      onBrand: onBrand ?? this.onBrand,
       brandTint: brandTint ?? this.brandTint,
       leafMid: leafMid ?? this.leafMid,
       shadowSoft: shadowSoft ?? this.shadowSoft,
@@ -180,6 +198,8 @@ class AppColors extends ThemeExtension<AppColors> {
       textMain: Color.lerp(textMain, other.textMain, t)!,
       textMuted: Color.lerp(textMuted, other.textMuted, t)!,
       brandPrimary: Color.lerp(brandPrimary, other.brandPrimary, t)!,
+      brandStrong: Color.lerp(brandStrong, other.brandStrong, t)!,
+      onBrand: Color.lerp(onBrand, other.onBrand, t)!,
       brandTint: Color.lerp(brandTint, other.brandTint, t)!,
       leafMid: Color.lerp(leafMid, other.leafMid, t)!,
       shadowSoft: Color.lerp(shadowSoft, other.shadowSoft, t)!,
@@ -268,12 +288,12 @@ class AppTheme {
 
     final baseScheme =
         ColorScheme.fromSeed(
-          seedColor: colors.brandPrimary,
+          seedColor: colors.brandStrong,
           brightness: brightness,
           surface: colors.bgSurface,
         ).copyWith(
-          primary: colors.brandPrimary,
-          onPrimary: isDark ? const Color(0xFF042117) : Colors.white,
+          primary: colors.brandStrong,
+          onPrimary: isDark ? colors.onBrand : Colors.white,
           secondary: colors.accentInfo,
           onSecondary: isDark ? const Color(0xFF042117) : Colors.white,
           surface: colors.bgSurface,
@@ -373,11 +393,11 @@ class AppTheme {
 
     const pressAnimation = Duration(milliseconds: 150);
 
-    final onPrimary = baseScheme.onPrimary;
+    final onBrand = colors.onBrand;
     final filledStyle =
         FilledButton.styleFrom(
           backgroundColor: colors.brandPrimary,
-          foregroundColor: onPrimary,
+          foregroundColor: onBrand,
           minimumSize: const Size(0, 54),
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
           shape: RoundedRectangleBorder(
@@ -386,7 +406,7 @@ class AppTheme {
         ).merge(
           ButtonStyle(
             animationDuration: pressAnimation,
-            overlayColor: pressOverlay(onPrimary, pressed: 0.2),
+            overlayColor: pressOverlay(onBrand, pressed: 0.20),
             elevation: WidgetStateProperty.resolveWith(
               (states) => states.contains(WidgetState.pressed) ? 1 : 0,
             ),
@@ -404,8 +424,8 @@ class AppTheme {
       textTheme: textTheme,
       extensions: [colors],
       splashFactory: InkRipple.splashFactory,
-      splashColor: colors.brandPrimary.withValues(alpha: 0.10),
-      highlightColor: colors.brandPrimary.withValues(alpha: 0.06),
+      splashColor: colors.brandStrong.withValues(alpha: 0.10),
+      highlightColor: colors.brandStrong.withValues(alpha: 0.06),
       appBarTheme: AppBarTheme(
         backgroundColor: colors.bgSurface,
         foregroundColor: colors.textMain,
@@ -413,7 +433,7 @@ class AppTheme {
         scrolledUnderElevation: 0,
         surfaceTintColor: Colors.transparent,
         toolbarHeight: 60,
-        iconTheme: IconThemeData(color: colors.brandPrimary),
+        iconTheme: IconThemeData(color: colors.brandStrong),
         titleTextStyle: TextStyle(
           color: colors.textMain,
           fontFamily: fontFamily,
@@ -438,7 +458,7 @@ class AppTheme {
       outlinedButtonTheme: OutlinedButtonThemeData(
         style:
             OutlinedButton.styleFrom(
-              foregroundColor: colors.brandPrimary,
+              foregroundColor: colors.brandStrong,
               minimumSize: const Size(0, 52),
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               side: BorderSide(color: colors.borderSubtle, width: 1.2),
@@ -448,14 +468,14 @@ class AppTheme {
             ).merge(
               ButtonStyle(
                 animationDuration: pressAnimation,
-                overlayColor: pressOverlay(colors.brandPrimary),
+                overlayColor: pressOverlay(colors.brandStrong),
               ),
             ),
       ),
       textButtonTheme: TextButtonThemeData(
         style:
             TextButton.styleFrom(
-              foregroundColor: colors.brandPrimary,
+              foregroundColor: colors.brandStrong,
               minimumSize: const Size(0, 44),
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               shape: RoundedRectangleBorder(
@@ -464,19 +484,19 @@ class AppTheme {
             ).merge(
               ButtonStyle(
                 animationDuration: pressAnimation,
-                overlayColor: pressOverlay(colors.brandPrimary, pressed: 0.12),
+                overlayColor: pressOverlay(colors.brandStrong, pressed: 0.12),
               ),
             ),
       ),
       iconButtonTheme: IconButtonThemeData(
         style:
             IconButton.styleFrom(
-              foregroundColor: colors.brandPrimary,
+              foregroundColor: colors.brandStrong,
               minimumSize: const Size(44, 44),
             ).merge(
               ButtonStyle(
                 animationDuration: pressAnimation,
-                overlayColor: pressOverlay(colors.brandPrimary, pressed: 0.12),
+                overlayColor: pressOverlay(colors.brandStrong, pressed: 0.12),
               ),
             ),
       ),
@@ -489,7 +509,7 @@ class AppTheme {
             ),
           ),
           animationDuration: pressAnimation,
-          overlayColor: pressOverlay(colors.brandPrimary, pressed: 0.10),
+          overlayColor: pressOverlay(colors.brandStrong, pressed: 0.10),
         ),
       ),
       chipTheme: ChipThemeData(
@@ -506,14 +526,14 @@ class AppTheme {
           fontWeight: FontWeight.w500,
         ),
         secondaryLabelStyle: TextStyle(
-          color: colors.brandPrimary,
+          color: colors.brandStrong,
           fontFamily: fontFamily,
           fontFamilyFallback: fontFallback,
           fontSize: 13.5,
           fontWeight: FontWeight.w600,
         ),
         padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
-        checkmarkColor: colors.brandPrimary,
+        checkmarkColor: colors.brandStrong,
         pressElevation: 1,
         elevation: 0,
       ),
@@ -536,7 +556,7 @@ class AppTheme {
         ),
       ),
       progressIndicatorTheme: ProgressIndicatorThemeData(
-        color: colors.brandPrimary,
+        color: colors.brandStrong,
         linearTrackColor: colors.leafMint200,
         circularTrackColor: colors.leafMist50,
       ),
@@ -552,23 +572,23 @@ class AppTheme {
             fontFamilyFallback: fontFallback,
             fontSize: 12,
             fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-            color: selected ? colors.brandPrimary : colors.textMuted,
+            color: selected ? colors.brandStrong : colors.textMuted,
           );
         }),
         iconTheme: WidgetStateProperty.resolveWith((states) {
           final selected = states.contains(WidgetState.selected);
           return IconThemeData(
-            color: selected ? colors.brandPrimary : colors.textMuted,
+            color: selected ? colors.brandStrong : colors.textMuted,
           );
         }),
       ),
       navigationRailTheme: NavigationRailThemeData(
         backgroundColor: colors.bgSurface,
         indicatorColor: colors.brandTint,
-        selectedIconTheme: IconThemeData(color: colors.brandPrimary),
+        selectedIconTheme: IconThemeData(color: colors.brandStrong),
         unselectedIconTheme: IconThemeData(color: colors.textMuted),
         selectedLabelTextStyle: TextStyle(
-          color: colors.brandPrimary,
+          color: colors.brandStrong,
           fontFamily: fontFamily,
           fontFamilyFallback: fontFallback,
           fontWeight: FontWeight.w600,
@@ -597,7 +617,7 @@ class AppTheme {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(FarmLayout.radiusButton),
-          borderSide: BorderSide(color: colors.brandPrimary, width: 1.6),
+          borderSide: BorderSide(color: colors.brandStrong, width: 1.6),
         ),
       ),
       snackBarTheme: SnackBarThemeData(
@@ -608,10 +628,11 @@ class AppTheme {
           fontFamily: fontFamily,
           fontFamilyFallback: fontFallback,
         ),
+        actionTextColor: colors.brandPrimary,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
       listTileTheme: ListTileThemeData(
-        iconColor: colors.brandPrimary,
+        iconColor: colors.brandStrong,
         textColor: colors.textMain,
         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
         minVerticalPadding: 8,

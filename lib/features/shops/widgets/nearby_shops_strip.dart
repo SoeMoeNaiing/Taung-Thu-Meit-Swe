@@ -41,7 +41,7 @@ class NearbyShopsStrip extends ConsumerWidget {
               iconSize: 15,
               radius: 9,
               background: colors.leafMist50,
-              foreground: colors.brandPrimary,
+              foreground: colors.brandStrong,
             ),
             const SizedBox(width: 8),
             Expanded(
@@ -94,7 +94,7 @@ class NearbyShopsStrip extends ConsumerWidget {
                 width: 120,
                 child: LinearProgressIndicator(
                   minHeight: 4,
-                  color: colors.brandPrimary,
+                  color: colors.brandStrong,
                   backgroundColor: colors.leafMint200,
                 ),
               ),
@@ -178,7 +178,7 @@ class _NearbyShopCard extends StatelessWidget {
                       iconSize: 14,
                       radius: 8,
                       background: colors.brandTint,
-                      foreground: colors.brandPrimary,
+                      foreground: colors.brandStrong,
                     ),
                     const SizedBox(width: 6),
                     Expanded(

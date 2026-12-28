@@ -13,6 +13,30 @@ double _contrast(Color a, Color b) {
 }
 
 void main() {
+  test('light palette uses pale green fills with readable contrast', () {
+    const light = AppColors.light;
+    const dark = AppColors.dark;
+
+    expect(light.bgSurface.computeLuminance(), greaterThan(0.9));
+    expect(light.brandPrimary.computeLuminance(), greaterThan(0.5));
+    expect(_contrast(light.brandPrimary, light.onBrand), greaterThan(7));
+    expect(_contrast(light.brandStrong, light.bgSurface), greaterThan(4.5));
+    expect(_contrast(light.textMain, light.bgSurface), greaterThan(7));
+    expect(_contrast(light.textMuted, light.bgSurface), greaterThan(4.5));
+
+    // Light heroes are pale green with dark ink; dark heroes stay deep.
+    expect(light.heroStart.computeLuminance(), greaterThan(0.5));
+    expect(light.heroEnd.computeLuminance(), greaterThan(0.5));
+    expect(_contrast(light.heroStart, light.onHero), greaterThan(7));
+    expect(_contrast(light.heroEnd, light.onHero), greaterThan(4.5));
+    expect(light.heroStart, isNot(dark.heroStart));
+    expect(light.heroEnd, isNot(dark.heroEnd));
+
+    final lerped = light.lerp(dark, 0.5);
+    expect(lerped.heroStart, isNot(light.heroStart));
+    expect(lerped.onHero, isNotNull);
+  });
+
   test('dark palette keeps readable contrast and hero tokens', () {
     const light = AppColors.light;
     const dark = AppColors.dark;
@@ -22,27 +46,58 @@ void main() {
     expect(_contrast(dark.textMain, dark.bgSurface), greaterThan(7));
     expect(_contrast(dark.textMuted, dark.bgSurface), greaterThan(4.5));
     expect(_contrast(dark.brandPrimary, dark.bgSurface), greaterThan(4.5));
+    expect(_contrast(dark.brandPrimary, dark.onBrand), greaterThan(7));
+    expect(_contrast(dark.brandStrong, dark.bgSurface), greaterThan(4.5));
     expect(_contrast(dark.heroStart, dark.onHero), greaterThan(7));
     expect(_contrast(dark.heroEnd, dark.onHero), greaterThan(4.5));
     expect(light.heroStart, isNot(dark.heroStart));
-
-    final lerped = light.lerp(dark, 0.5);
-    expect(lerped.heroStart, isNot(light.heroStart));
-    expect(lerped.onHero, isNotNull);
   });
 
-  test('dark theme exposes onPrimary that contrasts with brandPrimary', () {
+  test('themes use readable primary actions and SnackBar actions', () {
     final light = AppTheme.light(languageCode: 'en');
     final dark = AppTheme.dark(languageCode: 'my');
 
     expect(light.brightness, Brightness.light);
     expect(dark.brightness, Brightness.dark);
+    expect(light.colorScheme.primary, AppColors.light.brandStrong);
+    expect(dark.colorScheme.primary, AppColors.dark.brandStrong);
+    expect(
+      _contrast(light.colorScheme.onPrimary, light.colorScheme.primary),
+      greaterThan(4.5),
+    );
     expect(
       _contrast(dark.colorScheme.onPrimary, dark.colorScheme.primary),
       greaterThan(4.5),
     );
     expect(light.colorScheme.onPrimary, Colors.white);
     expect(dark.filledButtonTheme.style!.minimumSize!.resolve({})!.height, 54);
+
+    final lightButton = light.filledButtonTheme.style!;
+    expect(
+      lightButton.backgroundColor!.resolve({}),
+      AppColors.light.brandPrimary,
+    );
+    expect(lightButton.foregroundColor!.resolve({}), AppColors.light.onBrand);
+    expect(
+      _contrast(
+        lightButton.foregroundColor!.resolve({})!,
+        lightButton.backgroundColor!.resolve({})!,
+      ),
+      greaterThan(7),
+    );
+
+    for (final (theme, colors) in [
+      (light, AppColors.light),
+      (dark, AppColors.dark),
+    ]) {
+      final snack = theme.snackBarTheme;
+      expect(snack.actionTextColor, colors.brandPrimary);
+      expect(snack.backgroundColor, isNotNull);
+      expect(
+        _contrast(snack.actionTextColor!, snack.backgroundColor!),
+        greaterThan(4.5),
+      );
+    }
   });
 
   test(

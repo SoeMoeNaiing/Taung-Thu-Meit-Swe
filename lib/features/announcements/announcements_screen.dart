@@ -204,7 +204,7 @@ class _AnnouncementCard extends StatelessWidget {
                   FarmPill(
                     label: township,
                     icon: Icons.location_on_outlined,
-                    foreground: colors.brandPrimary,
+                    foreground: colors.brandStrong,
                     background: colors.brandTint,
                     padding: const EdgeInsets.symmetric(
                       horizontal: 10,

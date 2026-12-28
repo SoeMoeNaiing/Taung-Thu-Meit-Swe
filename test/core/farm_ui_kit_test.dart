@@ -13,15 +13,25 @@ void main() {
       expect(colors.leafSurfaceAlt, const Color(0xFFF7FBF3));
       expect(colors.leafMist50, const Color(0xFFEAF6E7));
       expect(colors.borderSubtle, const Color(0xFFD6E7D4));
-      expect(colors.brandPrimary, const Color(0xFF075B46));
+      expect(colors.brandPrimary, const Color(0xFFA9DEB7));
+      expect(colors.brandStrong, const Color(0xFF075B46));
+      expect(colors.onBrand, const Color(0xFF0B3B2C));
       expect(colors.brandTint, const Color(0xFFDBF1DF));
+      expect(colors.heroStart, const Color(0xFFDDF3E2));
+      expect(colors.heroEnd, const Color(0xFFB7E5C4));
+      expect(colors.onHero, const Color(0xFF0B3B2C));
       expect(colors.accentHarvest, const Color(0xFFD97706));
       expect(colors.accentInfo, const Color(0xFF0284C7));
       expect(
         colors.copyWith(brandPrimary: Colors.black).brandPrimary,
         Colors.black,
       );
+      expect(
+        colors.copyWith(brandStrong: Colors.black).brandStrong,
+        Colors.black,
+      );
       expect(colors.lerp(colors, 0.5).bgPage, colors.bgPage);
+      expect(colors.lerp(AppColors.dark, 0.5).onBrand, isNotNull);
     },
   );
 
@@ -67,15 +77,29 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    final cardFinder = find.byKey(const Key('kit_card'));
+    expect(tester.widget(cardFinder), isA<FarmCard>());
+    expect(
+      find.descendant(of: cardFinder, matching: find.byType(BackdropFilter)),
+      findsOneWidget,
+    );
     final card = tester.widget<Card>(
-      find.descendant(
-        of: find.byKey(const Key('kit_card')),
-        matching: find.byType(Card),
-      ),
+      find.descendant(of: cardFinder, matching: find.byType(Card)),
     );
     final shape = card.shape! as RoundedRectangleBorder;
     expect(shape.borderRadius, BorderRadius.circular(16));
-    expect(card.color, AppColors.light.bgSurface);
+    expect(card.color, Colors.transparent);
+    final primary = tester.widget<FilledButton>(
+      find.byKey(const Key('kit_primary')),
+    );
+    expect(
+      primary.style!.backgroundColor!.resolve({}),
+      AppColors.light.brandPrimary,
+    );
+    expect(
+      primary.style!.foregroundColor!.resolve({}),
+      AppColors.light.onBrand,
+    );
     expect(tester.getSize(find.byKey(const Key('kit_primary'))).height, 54);
     expect(find.text('Card body'), findsOneWidget);
     expect(find.text('In stock'), findsOneWidget);

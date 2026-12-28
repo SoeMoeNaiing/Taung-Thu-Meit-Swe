@@ -42,7 +42,8 @@ class KnowledgeRepository {
     DateTime Function()? clock,
   }) : _clock = clock ?? DateTime.now;
 
-  static const String cacheKey = 'knowledge_cache_v1';
+  static const String cacheKey = 'knowledge_cache_v2';
+  static const String legacyCacheKey = 'knowledge_cache_v1';
   static const int _maxChangePages = 100;
   static const int _maxDocumentPages = 40;
 
@@ -180,6 +181,7 @@ class KnowledgeRepository {
       final page = await api.knowledgeDocument(documentId, cursor: next);
       if (page.document.id.isNotEmpty) info = page.document;
       for (final chunk in page.chunks) {
+        if (hasCorruptedKnowledgeText(chunk.text)) continue;
         final key = chunk.id.isNotEmpty
             ? chunk.id
             : '${chunk.position}:${chunk.text.hashCode}';
@@ -221,8 +223,20 @@ class KnowledgeRepository {
             limit: limit,
           )
           .timeout(timeout);
-      await _upsertHits(result.hits);
-      return result;
+      final cleanHits = result.hits
+          .where(
+            (hit) =>
+                !hasCorruptedKnowledgeText(hit.snippet) &&
+                !hasCorruptedKnowledgeText(hit.chunk.text),
+          )
+          .toList(growable: false);
+      await _upsertHits(cleanHits);
+      return KnowledgeSearchResult(
+        query: result.query,
+        hits: cleanHits,
+        version: result.version,
+        fromCache: result.fromCache,
+      );
     } catch (_) {
       return cachedSearch(
         query: query,
@@ -271,7 +285,9 @@ class KnowledgeRepository {
       final documentId = hit.document.id;
       if (documentId.isEmpty) continue;
       final chunk = hit.chunk;
-      final hasText = chunk.text.trim().isNotEmpty;
+      final hasText =
+          chunk.text.trim().isNotEmpty &&
+          !hasCorruptedKnowledgeText(chunk.text);
       final existing = byId[documentId];
       if (existing == null) {
         if (!hasText) continue;
@@ -354,7 +370,11 @@ class KnowledgeRepository {
           PublicKnowledgeDocument(
             document: document.document,
             chunks: document.chunks
-                .where((chunk) => chunk.text.trim().isNotEmpty)
+                .where(
+                  (chunk) =>
+                      chunk.text.trim().isNotEmpty &&
+                      !hasCorruptedKnowledgeText(chunk.text),
+                )
                 .toList(growable: false),
           ),
         );

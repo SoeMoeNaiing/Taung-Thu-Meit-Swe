@@ -205,7 +205,6 @@ class _LanguageSegment extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-    final onPrimary = Theme.of(context).colorScheme.onPrimary;
     return Expanded(
       child: SizedBox(
         height: height,
@@ -214,7 +213,7 @@ class _LanguageSegment extends StatelessWidget {
             duration: const Duration(milliseconds: 180),
             curve: Curves.easeOut,
             style: TextStyle(
-              color: selected ? onPrimary : colors.brandPrimary,
+              color: selected ? colors.onBrand : colors.brandStrong,
               fontSize: 12.5,
               fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
               letterSpacing: selected ? 0.2 : 0,
@@ -227,7 +226,9 @@ class _LanguageSegment extends StatelessWidget {
   }
 }
 
-/// Shared surface for the app: white card, soft leaf border, large radius.
+/// Shared surface for the app: a glass card with a soft green edge and large
+/// radius. The card renders its own glass layer internally so screens keep a
+/// single [FarmGlassSurface] only for standalone chrome/hero surfaces.
 class FarmCard extends StatelessWidget {
   const FarmCard({
     super.key,
@@ -251,18 +252,38 @@ class FarmCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final tint = color;
+    final baseTint = tint == null
+        ? colors.glassSurface
+        : Color.alphaBlend(
+            tint.withValues(alpha: isDark ? 0.72 : 0.64),
+            colors.glassSurface,
+          );
+    final edge =
+        borderColor ??
+        Color.lerp(
+          colors.glassBorder,
+          colors.borderSubtle,
+          isDark ? 0.25 : 0.55,
+        )!;
     final shape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(radius),
-      side: BorderSide(color: borderColor ?? colors.borderSubtle),
+      side: BorderSide(color: edge),
+    );
+    final glassGradient = LinearGradient(
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+      colors: [
+        Color.lerp(baseTint, colors.glassHighlight, isDark ? 0.36 : 0.48)!,
+        baseTint,
+        Color.lerp(baseTint, colors.brandTint, isDark ? 0.14 : 0.18)!,
+      ],
+      stops: const [0, 0.42, 1],
     );
 
-    return Card(
-      margin: margin,
-      color: color ?? colors.bgSurface,
-      elevation: 0,
-      surfaceTintColor: Colors.transparent,
-      clipBehavior: Clip.antiAlias,
-      shape: shape,
+    Widget content = Ink(
+      decoration: BoxDecoration(gradient: glassGradient),
       child: onTap == null
           ? Padding(padding: padding, child: child)
           : FarmPressable(
@@ -274,6 +295,40 @@ class FarmCard extends StatelessWidget {
               ),
             ),
     );
+
+    Widget card = ClipRRect(
+      borderRadius: BorderRadius.circular(radius),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+        child: Card(
+          margin: EdgeInsets.zero,
+          color: Colors.transparent,
+          elevation: 0,
+          surfaceTintColor: Colors.transparent,
+          clipBehavior: Clip.antiAlias,
+          shape: shape,
+          child: content,
+        ),
+      ),
+    );
+
+    card = DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(radius),
+        boxShadow: [
+          BoxShadow(
+            color: colors.shadowSoft,
+            blurRadius: 18,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: card,
+    );
+
+    return margin == EdgeInsets.zero
+        ? card
+        : Padding(padding: margin, child: card);
   }
 }
 
@@ -482,9 +537,7 @@ class FarmGlassSurface extends StatelessWidget {
               offset: const Offset(0, 10),
             ),
             BoxShadow(
-              color: colors.brandPrimary.withValues(
-                alpha: isDark ? 0.12 : 0.06,
-              ),
+              color: colors.brandStrong.withValues(alpha: isDark ? 0.12 : 0.08),
               blurRadius: 18,
               offset: const Offset(0, 4),
             ),
@@ -679,7 +732,9 @@ class FarmHeroCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-    final accent = accentColor ?? colors.brandPrimary;
+    final accent = accentColor ?? colors.brandStrong;
+    final badgeBackground = iconBackground ?? colors.brandPrimary;
+    final badgeForeground = iconForeground ?? colors.onBrand;
     return FarmCard(
       color: tintColor ?? colors.leafMist50,
       borderColor: accent.withValues(alpha: 0.22),
@@ -696,9 +751,8 @@ class FarmHeroCard extends StatelessWidget {
                 size: 48,
                 iconSize: 26,
                 radius: 14,
-                background: iconBackground ?? accent,
-                foreground:
-                    iconForeground ?? Theme.of(context).colorScheme.onPrimary,
+                background: badgeBackground,
+                foreground: badgeForeground,
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -761,7 +815,7 @@ class FarmIconBadge extends StatelessWidget {
       child: Icon(
         icon,
         size: iconSize ?? size * 0.5,
-        color: foreground ?? colors.brandPrimary,
+        color: foreground ?? colors.brandStrong,
       ),
     );
   }
@@ -797,7 +851,7 @@ class FarmSectionHeader extends StatelessWidget {
           iconSize: 15,
           radius: 9,
           background: iconBackground ?? colors.leafMist50,
-          foreground: iconColor ?? colors.brandPrimary,
+          foreground: iconColor ?? colors.brandStrong,
         ),
         const SizedBox(width: FarmLayout.gapSm),
         Expanded(
@@ -839,7 +893,7 @@ class FarmTipBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-    final tone = color ?? colors.brandPrimary;
+    final tone = color ?? colors.brandStrong;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
@@ -941,8 +995,7 @@ class FarmActionButton extends StatelessWidget {
       case FarmButtonVariant.primary:
         final style = FilledButton.styleFrom(
           backgroundColor: background ?? colors.brandPrimary,
-          foregroundColor:
-              foreground ?? Theme.of(context).colorScheme.onPrimary,
+          foregroundColor: foreground ?? colors.onBrand,
           minimumSize: Size(0, minHeight),
           padding:
               padding ??
@@ -968,7 +1021,7 @@ class FarmActionButton extends StatelessWidget {
       case FarmButtonVariant.soft:
         final style = FilledButton.styleFrom(
           backgroundColor: background ?? colors.brandTint,
-          foregroundColor: foreground ?? colors.brandPrimary,
+          foregroundColor: foreground ?? colors.brandStrong,
           minimumSize: Size(0, minHeight),
           padding:
               padding ??
@@ -993,7 +1046,7 @@ class FarmActionButton extends StatelessWidget {
               );
       case FarmButtonVariant.outline:
         final style = OutlinedButton.styleFrom(
-          foregroundColor: foreground ?? colors.brandPrimary,
+          foregroundColor: foreground ?? colors.brandStrong,
           backgroundColor: background,
           minimumSize: Size(0, minHeight),
           padding:
@@ -1023,7 +1076,7 @@ class FarmActionButton extends StatelessWidget {
               );
       case FarmButtonVariant.text:
         final style = TextButton.styleFrom(
-          foregroundColor: foreground ?? colors.brandPrimary,
+          foregroundColor: foreground ?? colors.brandStrong,
           backgroundColor: background,
           minimumSize: Size(0, minHeight),
           padding:
@@ -1081,7 +1134,7 @@ class FarmPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-    final fg = foreground ?? colors.brandPrimary;
+    final fg = foreground ?? colors.brandStrong;
     return Container(
       padding: padding,
       decoration: BoxDecoration(
@@ -1201,7 +1254,7 @@ class FarmEmptyState extends StatelessWidget {
               iconSize: 30,
               radius: 18,
               background: colors.leafMist50,
-              foreground: colors.brandPrimary,
+              foreground: colors.brandStrong,
             ),
             const SizedBox(height: 14),
             Text(

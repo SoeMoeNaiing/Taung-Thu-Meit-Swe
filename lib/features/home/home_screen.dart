@@ -8,6 +8,7 @@ import '../../core/i18n/l10n_ext.dart';
 import '../../core/i18n/locale_controller.dart';
 import '../../core/services/backend/announcements_repository.dart';
 import '../../core/services/backend/public_api_models.dart';
+import '../../core/services/disease/scan_session_controller.dart';
 import '../../core/services/location/device_location_service.dart';
 import '../../core/services/location/location_provider.dart';
 import '../../core/services/location/location_resolver.dart';
@@ -18,6 +19,7 @@ import '../../core/services/weather/weather_provider.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/farm_ui_kit.dart';
 import '../announcements/announcements_screen.dart';
+import '../disease/scan_progress_card.dart';
 import '../market/market_screen.dart';
 import '../shops/shops_tab.dart';
 import '../shops/widgets/nearby_shops_strip.dart';
@@ -210,14 +212,26 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final ribbonTint = Color.lerp(
+      colors.glassSurface,
+      colors.leafMist50,
+      isDark ? 0.34 : 0.42,
+    )!;
+    final ribbonBorder = Color.lerp(
+      colors.glassBorder,
+      colors.brandStrong,
+      isDark ? 0.28 : 0.22,
+    )!;
     return SafeArea(
       bottom: false,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
         child: FarmGlassSurface(
           key: const Key('home_top_bar'),
-          radius: 20,
+          radius: 22,
           blur: 22,
+          tintColor: ribbonTint,
+          borderColor: ribbonBorder,
           padding: EdgeInsets.symmetric(
             horizontal: compact ? 8 : 10,
             vertical: 6,
@@ -226,17 +240,47 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             height: 44,
             child: Row(
               children: [
-                if (!compact) ...[
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(12),
+                Container(
+                  key: const Key('home_brand_medallion'),
+                  width: 38,
+                  height: 38,
+                  padding: const EdgeInsets.all(2),
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [
+                        Color.lerp(
+                          colors.bgSurface,
+                          colors.brandPrimary,
+                          isDark ? 0.35 : 0.55,
+                        )!,
+                        colors.brandPrimary,
+                      ],
+                    ),
+                    border: Border.all(
+                      color: colors.brandStrong.withValues(
+                        alpha: isDark ? 0.35 : 0.28,
+                      ),
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: colors.shadowSoft,
+                        blurRadius: 8,
+                        offset: const Offset(0, 2),
+                      ),
+                    ],
+                  ),
+                  child: ClipOval(
                     child: Image.asset(
                       'assets/farmer.png',
-                      width: 36,
-                      height: 36,
+                      key: const Key('home_brand_logo'),
+                      fit: BoxFit.cover,
                     ),
                   ),
-                  const SizedBox(width: 10),
-                ],
+                ),
+                SizedBox(width: compact ? 7 : 9),
                 Expanded(
                   child: Text(
                     l10n.appTitle,
@@ -246,7 +290,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.titleMedium?.copyWith(
                       color: colors.textMain,
-                      fontSize: 16,
+                      fontSize: compact ? 14.5 : 16,
                       fontWeight: FontWeight.w700,
                       height: 1.15,
                       letterSpacing: -0.1,
@@ -293,13 +337,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 FarmLanguageToggle(
                   key: const Key('locale_toggle_button'),
                   localeCode: isMyanmar ? 'my' : 'en',
-                  width: compact ? 92 : 100,
+                  width: compact ? 88 : 100,
                   height: 44,
                   onChanged: (code) => ref
                       .read(localeControllerProvider.notifier)
                       .setLocale(Locale(code)),
                 ),
-                const SizedBox(width: 2),
+                const SizedBox(width: 3),
                 IconButton(
                   key: const Key('settings_button'),
                   tooltip: l10n.settingsTitle,
@@ -309,19 +353,26 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   ),
                   padding: EdgeInsets.zero,
                   style: IconButton.styleFrom(
-                    backgroundColor: colors.bgSurface.withValues(
-                      alpha: isDark ? 0.34 : 0.58,
+                    backgroundColor: Color.lerp(
+                      colors.bgSurface,
+                      colors.brandPrimary,
+                      isDark ? 0.24 : 0.52,
                     ),
+                    foregroundColor: colors.brandStrong,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(13),
-                      side: BorderSide(color: colors.glassBorder),
+                      side: BorderSide(
+                        color: colors.brandStrong.withValues(
+                          alpha: isDark ? 0.22 : 0.16,
+                        ),
+                      ),
                     ),
                   ),
                   onPressed: () => context.pushNamed('settings'),
                   icon: Icon(
                     Icons.settings_outlined,
                     size: 21,
-                    color: colors.brandPrimary,
+                    color: colors.brandStrong,
                   ),
                 ),
               ],
@@ -339,7 +390,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     bool isMyanmar,
     int pendingCount,
   ) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     return SafeArea(
       top: false,
       minimum: const EdgeInsets.fromLTRB(16, 0, 16, 10),
@@ -354,29 +404,24 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           backgroundColor: Colors.transparent,
           elevation: 0,
           surfaceTintColor: Colors.transparent,
-          indicatorColor: colors.brandPrimary.withValues(
-            alpha: isDark ? 0.26 : 0.13,
-          ),
+          indicatorColor: colors.brandTint,
           onDestinationSelected: _selectTab,
           destinations: [
             NavigationDestination(
               icon: const Icon(Icons.home_outlined),
-              selectedIcon: Icon(
-                Icons.home_rounded,
-                color: colors.brandPrimary,
-              ),
+              selectedIcon: Icon(Icons.home_rounded, color: colors.brandStrong),
               label: l10n.navAssistant,
             ),
             NavigationDestination(
               icon: const Icon(Icons.storefront_outlined),
-              selectedIcon: Icon(Icons.storefront, color: colors.brandPrimary),
+              selectedIcon: Icon(Icons.storefront, color: colors.brandStrong),
               label: l10n.navShops,
             ),
             NavigationDestination(
               icon: const Icon(Icons.shopping_basket_outlined),
               selectedIcon: Icon(
                 Icons.shopping_basket,
-                color: colors.brandPrimary,
+                color: colors.brandStrong,
               ),
               label: isMyanmar ? 'ဈေးကွက်' : 'Market',
             ),
@@ -391,7 +436,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 isLabelVisible: pendingCount > 0,
                 smallSize: 8,
                 backgroundColor: colors.accentHarvest,
-                child: Icon(Icons.inventory_2, color: colors.brandPrimary),
+                child: Icon(Icons.inventory_2, color: colors.brandStrong),
               ),
               label: l10n.navRecords,
             ),
@@ -420,32 +465,29 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           onDestinationSelected: _selectTab,
           labelType: NavigationRailLabelType.all,
           backgroundColor: Colors.transparent,
-          indicatorColor: colors.brandPrimary.withValues(alpha: 0.14),
+          indicatorColor: colors.brandTint,
           destinations: [
             NavigationRailDestination(
               icon: const Icon(Icons.home_outlined),
-              selectedIcon: Icon(
-                Icons.home_rounded,
-                color: colors.brandPrimary,
-              ),
+              selectedIcon: Icon(Icons.home_rounded, color: colors.brandStrong),
               label: Text(l10n.navAssistant),
             ),
             NavigationRailDestination(
               icon: const Icon(Icons.storefront_outlined),
-              selectedIcon: Icon(Icons.storefront, color: colors.brandPrimary),
+              selectedIcon: Icon(Icons.storefront, color: colors.brandStrong),
               label: Text(l10n.navShops),
             ),
             NavigationRailDestination(
               icon: const Icon(Icons.shopping_basket_outlined),
               selectedIcon: Icon(
                 Icons.shopping_basket,
-                color: colors.brandPrimary,
+                color: colors.brandStrong,
               ),
               label: Text(isMyanmar ? 'ဈေးကွက်' : 'Market'),
             ),
             NavigationRailDestination(
               icon: const Icon(Icons.inventory_2_outlined),
-              selectedIcon: Icon(Icons.inventory_2, color: colors.brandPrimary),
+              selectedIcon: Icon(Icons.inventory_2, color: colors.brandStrong),
               label: Text(l10n.navRecords),
             ),
           ],
@@ -681,7 +723,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       size: 40,
                       iconSize: 22,
                       radius: 12,
-                      foreground: colors.brandPrimary,
+                      foreground: colors.brandStrong,
                       background: colors.brandTint,
                     ),
                     const SizedBox(width: 12),
@@ -734,7 +776,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             height: 18,
                             child: CircularProgressIndicator(
                               strokeWidth: 2,
-                              color: Theme.of(context).colorScheme.onPrimary,
+                              color: colors.onBrand,
                             ),
                           )
                         : const Icon(Icons.my_location),
@@ -862,11 +904,25 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 announcementsRepository.cachedActive())
             .where((a) => a.matchesLocation(locationCandidates))
             .toList(growable: false);
+    final scanSession = ref.watch(scanSessionControllerProvider);
 
     return ListView(
       padding: EdgeInsets.only(top: topInset, bottom: bottomInset),
       children: [
         _buildDiseaseHero(context, l10n, colors),
+        if (scanSession.isRunning) ...[
+          const SizedBox(height: 12),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: ScanProgressCard(
+              key: const Key('home_active_scan_banner'),
+              keyPrefix: 'home_scan_progress',
+              state: scanSession,
+              compact: true,
+              onView: () => context.pushNamed('disease'),
+            ),
+          ),
+        ],
         const SizedBox(height: 16),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -899,7 +955,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             iconSize: 15,
                             radius: 9,
                             background: colors.brandTint,
-                            foreground: colors.brandPrimary,
+                            foreground: colors.brandStrong,
                           ),
                           const SizedBox(width: 8),
                           Expanded(
@@ -946,7 +1002,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                             .textTheme
                                             .labelSmall
                                             ?.copyWith(
-                                              color: colors.brandPrimary,
+                                              color: colors.brandStrong,
                                               fontWeight: FontWeight.w600,
                                               fontSize: 12.5,
                                             ),
@@ -1056,7 +1112,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                 const SizedBox(height: 6),
                                 _WeatherTipRow(
                                   icon: Icons.agriculture_outlined,
-                                  color: colors.brandPrimary,
+                                  color: colors.brandStrong,
                                   text: isMyanmar
                                       ? kNeutralWeatherTip.my
                                       : kNeutralWeatherTip.en,
@@ -1188,7 +1244,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               const SizedBox(width: 8),
               FarmPill(
                 label: countLabel,
-                foreground: colors.brandPrimary,
+                foreground: colors.brandStrong,
                 background: colors.brandTint,
               ),
             ],
@@ -1233,7 +1289,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               Text(
                 isMyanmar ? 'အားလုံးကြည့်ရန်' : 'View all',
                 style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                  color: colors.brandPrimary,
+                  color: colors.brandStrong,
                   fontWeight: FontWeight.w700,
                 ),
               ),
@@ -1241,7 +1297,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               Icon(
                 Icons.chevron_right_rounded,
                 size: 18,
-                color: colors.brandPrimary,
+                color: colors.brandStrong,
               ),
             ],
           ),
@@ -1256,7 +1312,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       icon: Icons.task_alt_rounded,
       title: context.tr('What to do now', 'ယခု လုပ်ဆောင်ရန်'),
       iconBackground: colors.leafMist50,
-      iconColor: colors.brandPrimary,
+      iconColor: colors.brandStrong,
     );
   }
 
@@ -1278,7 +1334,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       WeatherTipTone.cloudy ||
       WeatherTipTone.watch => colors.accentInfo,
       WeatherTipTone.heat => colors.accentHarvest,
-      WeatherTipTone.clear => colors.brandPrimary,
+      WeatherTipTone.clear => colors.brandStrong,
     };
   }
 
@@ -1288,7 +1344,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         actionKey: const Key('quick_buy_inputs_button'),
         icon: Icons.shopping_basket_outlined,
         label: context.tr('Buy supplies', 'ပစ္စည်းဝယ်ရန်'),
-        foreground: colors.brandPrimary,
+        foreground: colors.brandStrong,
         onTap: () => _selectTab(1),
       ),
       _QuickAction(
@@ -1302,7 +1358,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         actionKey: const Key('quick_records_button'),
         icon: Icons.inventory_2_outlined,
         label: context.tr('Records', 'မှတ်တမ်းများ'),
-        foreground: colors.brandPrimary,
+        foreground: colors.brandStrong,
         onTap: () => _selectTab(3),
       ),
     ];
@@ -1389,7 +1445,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     size: 38,
                     iconSize: 20,
                     radius: 11,
-                    foreground: colors.brandPrimary,
+                    foreground: colors.brandStrong,
                     background: colors.brandTint,
                   ),
                   const SizedBox(width: 12),
@@ -1454,7 +1510,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             key: const Key('voice_download_percent'),
                             style: Theme.of(context).textTheme.titleSmall
                                 ?.copyWith(
-                                  color: colors.brandPrimary,
+                                  color: colors.brandStrong,
                                   fontWeight: FontWeight.w800,
                                 ),
                           ),
@@ -1471,7 +1527,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           backgroundColor: colors.brandTint,
                           color: isPaused
                               ? colors.accentHarvest
-                              : colors.brandPrimary,
+                              : colors.brandStrong,
                         ),
                       ),
                       const SizedBox(height: 6),
@@ -1514,7 +1570,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                       : Icons.downloading_rounded,
                                   size: 15,
                                   color: model.ready
-                                      ? colors.brandPrimary
+                                      ? colors.brandStrong
                                       : colors.textMuted,
                                 ),
                               ),
@@ -1547,7 +1603,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                           .bodySmall
                                           ?.copyWith(
                                             color: model.ready
-                                                ? colors.brandPrimary
+                                                ? colors.brandStrong
                                                 : colors.textMuted,
                                             fontSize: 11.5,
                                           ),
@@ -1650,7 +1706,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       Icon(
                         Icons.offline_pin_rounded,
                         size: 18,
-                        color: colors.brandPrimary,
+                        color: colors.brandStrong,
                       ),
                       const SizedBox(width: 8),
                       Expanded(
@@ -1660,7 +1716,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                               : 'Saved offline · ${formatVoiceBytes(totalBytes)} · reuse anytime',
                           style: Theme.of(context).textTheme.bodySmall
                               ?.copyWith(
-                                color: colors.brandPrimary,
+                                color: colors.brandStrong,
                                 fontWeight: FontWeight.w600,
                               ),
                         ),
@@ -1679,7 +1735,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         ? voiceState.initProgress.clamp(0.0, 1.0)
                         : null,
                     backgroundColor: colors.brandTint,
-                    color: colors.brandPrimary,
+                    color: colors.brandStrong,
                   ),
                 ),
                 const SizedBox(height: 6),
@@ -1700,12 +1756,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   key: const Key('voice_talker_button'),
                   style: FilledButton.styleFrom(
                     backgroundColor: isInitializing
-                        ? colors.brandPrimary.withValues(alpha: 0.5)
+                        ? colors.brandStrong.withValues(alpha: 0.5)
                         : isListening
                         ? colors.accentHarvest
                         : isSpeaking
                         ? colors.accentInfo
-                        : colors.brandPrimary,
+                        : colors.brandStrong,
                   ),
                   onPressed:
                       (isBusy && !isListening && !isSpeaking) ||

@@ -197,14 +197,14 @@ class _ShopsTabState extends ConsumerState<ShopsTab> {
       label: Text(label),
       onDeleted: onDeleted,
       deleteIcon: const Icon(Icons.close, size: 16),
-      deleteIconColor: colors.brandPrimary,
+      deleteIconColor: colors.brandStrong,
       visualDensity: VisualDensity.standard,
       materialTapTargetSize: MaterialTapTargetSize.padded,
       labelStyle: Theme.of(context).textTheme.labelSmall
-          ?.copyWith(color: colors.brandPrimary, fontWeight: FontWeight.w600),
+          ?.copyWith(color: colors.brandStrong, fontWeight: FontWeight.w600),
       backgroundColor: colors.brandTint,
       selectedColor: colors.brandTint,
-      side: BorderSide(color: colors.brandPrimary.withValues(alpha: 0.18)),
+      side: BorderSide(color: colors.brandStrong.withValues(alpha: 0.18)),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
     );
   }
@@ -298,7 +298,7 @@ class _ShopsTabState extends ConsumerState<ShopsTab> {
                 key: const Key('open_orders_button'),
                 onPressed: () => context.push('/orders'),
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: colors.brandPrimary,
+                  foregroundColor: colors.brandStrong,
                   backgroundColor: colors.bgSurface.withValues(
                     alpha: isDark ? 0.42 : 0.82,
                   ),
@@ -306,7 +306,7 @@ class _ShopsTabState extends ConsumerState<ShopsTab> {
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   padding: const EdgeInsets.symmetric(horizontal: 10),
                   side: BorderSide(
-                    color: colors.brandPrimary.withValues(alpha: 0.26),
+                    color: colors.brandStrong.withValues(alpha: 0.26),
                   ),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14),
@@ -357,7 +357,7 @@ class _ShopsTabState extends ConsumerState<ShopsTab> {
               ),
               prefixIcon: Icon(
                 Icons.search,
-                color: colors.brandPrimary,
+                color: colors.brandStrong,
                 size: 21,
               ),
               prefixIconConstraints: const BoxConstraints(
@@ -388,7 +388,7 @@ class _ShopsTabState extends ConsumerState<ShopsTab> {
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(14),
-                borderSide: BorderSide(color: colors.brandPrimary, width: 1.6),
+                borderSide: BorderSide(color: colors.brandStrong, width: 1.6),
               ),
             ),
           ),
@@ -408,7 +408,7 @@ class _ShopsTabState extends ConsumerState<ShopsTab> {
               borderRadius: BorderRadius.circular(2),
               child: LinearProgressIndicator(
                 minHeight: 3,
-                color: colors.brandPrimary,
+                color: colors.brandStrong,
                 backgroundColor: colors.leafMint200,
               ),
             ),
@@ -431,7 +431,7 @@ class _ShopsTabState extends ConsumerState<ShopsTab> {
             key: const Key('shops_filters_button'),
             onPressed: catalog == null ? null : () => _openFilters(catalog),
             style: OutlinedButton.styleFrom(
-              foregroundColor: colors.brandPrimary,
+              foregroundColor: colors.brandStrong,
               backgroundColor: _hasActiveFilters
                   ? colors.brandTint
                   : colors.bgSurface.withValues(alpha: isDark ? 0.42 : 0.82),
@@ -439,7 +439,7 @@ class _ShopsTabState extends ConsumerState<ShopsTab> {
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               padding: const EdgeInsets.symmetric(horizontal: 12),
               side: BorderSide(
-                color: colors.brandPrimary.withValues(
+                color: colors.brandStrong.withValues(
                   alpha: _hasActiveFilters ? 0.55 : 0.22,
                 ),
                 width: 1.2,
@@ -479,7 +479,7 @@ class _ShopsTabState extends ConsumerState<ShopsTab> {
             key: const Key('clear_filters_button'),
             onPressed: _clearFilters,
             style: TextButton.styleFrom(
-              foregroundColor: colors.brandPrimary,
+              foregroundColor: colors.brandStrong,
               minimumSize: const Size(0, 44),
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               padding: const EdgeInsets.symmetric(horizontal: 10),
@@ -863,9 +863,7 @@ class _ModeButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-    final foreground = selected
-        ? Theme.of(context).colorScheme.onPrimary
-        : colors.brandPrimary;
+    final foreground = selected ? colors.onBrand : colors.brandStrong;
     return Semantics(
       button: true,
       selected: selected,
@@ -875,7 +873,9 @@ class _ModeButton extends StatelessWidget {
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(14),
           side: BorderSide(
-            color: selected ? colors.brandPrimary : colors.borderSubtle,
+            color: selected
+                ? colors.brandStrong.withValues(alpha: 0.45)
+                : colors.borderSubtle,
             width: selected ? 1.5 : 1.2,
           ),
         ),
@@ -1347,7 +1347,7 @@ class _ShopCard extends StatelessWidget {
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        color: colors.brandPrimary,
+                        color: colors.brandStrong,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -1382,7 +1382,7 @@ class _ShopCard extends StatelessWidget {
                           iconSize: 16,
                           radius: 9,
                           background: colors.brandTint,
-                          foreground: colors.brandPrimary,
+                          foreground: colors.brandStrong,
                         ),
                         const SizedBox(width: 8),
                         Expanded(
@@ -1560,7 +1560,7 @@ class _ProductDetailSheet extends ConsumerWidget {
                         alignment: Alignment.centerLeft,
                         child: FarmPill(
                           label: latest.category!.trim(),
-                          foreground: colors.brandPrimary,
+                          foreground: colors.brandStrong,
                           background: colors.brandTint,
                           padding: const EdgeInsets.symmetric(
                             horizontal: 10,
@@ -1627,7 +1627,7 @@ class _ProductDetailSheet extends ConsumerWidget {
                               style: Theme.of(context).textTheme.titleSmall
                                   ?.copyWith(
                                     color: orderable
-                                        ? colors.brandPrimary
+                                        ? colors.brandStrong
                                         : Theme.of(context).colorScheme.error,
                                     fontWeight: FontWeight.w600,
                                   ),
@@ -1858,7 +1858,7 @@ class _ShopDetailSheet extends ConsumerWidget {
                     }
                   },
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: colors.brandPrimary,
+                    foregroundColor: colors.brandStrong,
                     minimumSize: const Size(0, 48),
                     padding: const EdgeInsets.symmetric(horizontal: 12),
                     side: BorderSide(color: colors.borderSubtle),

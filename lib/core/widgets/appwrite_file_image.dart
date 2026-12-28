@@ -156,7 +156,7 @@ class _Placeholder extends StatelessWidget {
       height: height,
       color: colors.brandTint,
       alignment: Alignment.center,
-      child: Icon(icon, color: colors.brandPrimary, size: 30),
+      child: Icon(icon, color: colors.brandStrong, size: 30),
     );
   }
 }
@@ -175,7 +175,7 @@ class ProductImagePlaceholder extends StatelessWidget {
       alignment: Alignment.center,
       child: Icon(
         Icons.inventory_2_outlined,
-        color: colors.brandPrimary,
+        color: colors.brandStrong,
         size: size,
       ),
     );

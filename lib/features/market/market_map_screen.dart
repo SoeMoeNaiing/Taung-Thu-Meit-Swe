@@ -327,7 +327,7 @@ class _MapActionButton extends StatelessWidget {
       child: IconButton(
         tooltip: tooltip,
         onPressed: onPressed,
-        icon: Icon(icon, color: colors.brandPrimary),
+        icon: Icon(icon, color: colors.brandStrong),
       ),
     );
   }
@@ -365,7 +365,7 @@ class _LocationSheet extends StatelessWidget {
                 iconSize: 24,
                 radius: 13,
                 background: colors.brandTint,
-                foreground: colors.brandPrimary,
+                foreground: colors.brandStrong,
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -405,7 +405,7 @@ class _LocationSheet extends StatelessWidget {
                 key: const ValueKey('market_map_copy_coordinates'),
                 tooltip: t('Copy coordinates', 'ကိုဩဒိနိတ် ကူးယူရန်'),
                 onPressed: onCopy,
-                icon: Icon(Icons.copy_rounded, color: colors.brandPrimary),
+                icon: Icon(Icons.copy_rounded, color: colors.brandStrong),
               ),
             ],
           ),

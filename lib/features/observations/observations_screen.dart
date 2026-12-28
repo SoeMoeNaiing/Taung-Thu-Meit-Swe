@@ -150,7 +150,7 @@ class _ObservationsScreenState extends ConsumerState<ObservationsScreen> {
                             ),
                             prefixIcon: Icon(
                               Icons.search,
-                              color: colors.brandPrimary,
+                              color: colors.brandStrong,
                             ),
                             suffixIcon: _searchController.text.isEmpty
                                 ? null
@@ -328,7 +328,7 @@ class _ObservationsScreenState extends ConsumerState<ObservationsScreen> {
       side: BorderSide(color: colors.borderSubtle),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       labelStyle: Theme.of(context).textTheme.labelMedium?.copyWith(
-        color: selected ? colors.brandPrimary : colors.textMain,
+        color: selected ? colors.brandStrong : colors.textMain,
         fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
       ),
       onSelected: (_) => onTap(),
@@ -431,7 +431,7 @@ class _RecordsSummary extends StatelessWidget {
             iconSize: 18,
             radius: 10,
             background: colors.brandTint,
-            foreground: colors.brandPrimary,
+            foreground: colors.brandStrong,
           ),
           const SizedBox(width: 10),
           Expanded(
@@ -526,7 +526,7 @@ class _EmptyRecords extends StatelessWidget {
                 iconSize: 32,
                 radius: 20,
                 background: colors.brandTint,
-                foreground: colors.brandPrimary,
+                foreground: colors.brandStrong,
               ),
               const SizedBox(height: 12),
               Text(
@@ -624,13 +624,13 @@ class _ScanCard extends StatelessWidget {
                         color: colors.brandTint,
                         child: Icon(
                           Icons.broken_image_outlined,
-                          color: colors.brandPrimary,
+                          color: colors.brandStrong,
                         ),
                       ),
                     )
                   : ColoredBox(
                       color: colors.brandTint,
-                      child: Icon(Icons.biotech, color: colors.brandPrimary),
+                      child: Icon(Icons.biotech, color: colors.brandStrong),
                     ),
             ),
           ),
@@ -652,7 +652,7 @@ class _ScanCard extends StatelessWidget {
                                 ? context.tr('Healthy', 'ကျန်းမာ')
                                 : context.tr('Scan', 'စစ်ဆေးမှု'),
                             foreground: result.isHealthy
-                                ? colors.brandPrimary
+                                ? colors.brandStrong
                                 : colors.accentInfo,
                             background: result.isHealthy
                                 ? colors.brandTint
@@ -805,7 +805,7 @@ class _NoteCard extends StatelessWidget {
                   children: [
                     FarmPill(
                       label: note.cropType,
-                      foreground: colors.brandPrimary,
+                      foreground: colors.brandStrong,
                       background: colors.brandTint,
                       padding: const EdgeInsets.symmetric(
                         horizontal: 10,
@@ -818,7 +818,7 @@ class _NoteCard extends StatelessWidget {
                           ? Icons.cloud_done_outlined
                           : Icons.cloud_off_outlined,
                       foreground: isSynced
-                          ? colors.brandPrimary
+                          ? colors.brandStrong
                           : colors.accentHarvest,
                       background: isSynced
                           ? colors.brandTint
@@ -896,7 +896,7 @@ class _NoteDetailSheet extends StatelessWidget {
                 children: [
                   FarmPill(
                     label: note.cropType,
-                    foreground: colors.brandPrimary,
+                    foreground: colors.brandStrong,
                     background: colors.brandTint,
                     padding: const EdgeInsets.symmetric(
                       horizontal: 10,
@@ -947,7 +947,7 @@ class _NoteDetailSheet extends StatelessWidget {
                         ? colors.brandTint
                         : colors.accentHarvestTint,
                     foreground: isSynced
-                        ? colors.brandPrimary
+                        ? colors.brandStrong
                         : colors.accentHarvest,
                   ),
                   const SizedBox(width: 8),
@@ -955,7 +955,7 @@ class _NoteDetailSheet extends StatelessWidget {
                     isSynced ? l10n.badgeSynced : l10n.badgeOffline,
                     style: Theme.of(context).textTheme.labelMedium?.copyWith(
                       color: isSynced
-                          ? colors.brandPrimary
+                          ? colors.brandStrong
                           : colors.accentHarvest,
                       fontWeight: FontWeight.w600,
                     ),
@@ -1066,7 +1066,7 @@ class _NoteComposerSheetState extends ConsumerState<_NoteComposerSheet> {
                       iconSize: 21,
                       radius: 11,
                       background: colors.brandTint,
-                      foreground: colors.brandPrimary,
+                      foreground: colors.brandStrong,
                     ),
                     const SizedBox(width: 10),
                     Expanded(
@@ -1156,7 +1156,7 @@ class _NoteComposerSheetState extends ConsumerState<_NoteComposerSheet> {
                           height: 18,
                           child: CircularProgressIndicator(
                             strokeWidth: 2,
-                            color: Theme.of(context).colorScheme.onPrimary,
+                            color: context.appColors.onBrand,
                           ),
                         )
                       : const Icon(Icons.save_outlined),

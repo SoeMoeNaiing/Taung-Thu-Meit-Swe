@@ -54,16 +54,79 @@ extension on BuildContext {
 }
 
 class MarketBanner extends StatelessWidget {
-  const MarketBanner({super.key, required this.onTap, this.sell = false});
+  const MarketBanner({
+    super.key,
+    required this.onTap,
+    this.sell = false,
+    this.compact = false,
+  });
   final VoidCallback onTap;
   final bool sell;
+  final bool compact;
+
   @override
   Widget build(BuildContext context) {
     final t = context.tr;
     final colors = context.appColors;
+    if (compact) {
+      return ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 236),
+        child: FarmGlassSurface(
+          tintColor: Color.lerp(colors.glassSurface, colors.leafMist50, 0.5)!,
+          borderColor: colors.brandStrong.withValues(alpha: 0.20),
+          radius: 20,
+          blur: 16,
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          onTap: onTap,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              FarmIconBadge(
+                icon: Icons.agriculture_rounded,
+                size: 34,
+                iconSize: 18,
+                radius: 10,
+                background: colors.accentHarvestTint,
+                foreground: colors.accentHarvest,
+              ),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  sell
+                      ? t('Sell your harvest', 'သီးနှံရောင်းမည်')
+                      : t('Farmers’ market', 'တောင်သူဈေးကွက်'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                    color: colors.textMain,
+                    fontWeight: FontWeight.w700,
+                    height: 1.15,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Container(
+                width: 30,
+                height: 30,
+                decoration: BoxDecoration(
+                  color: colors.brandPrimary,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(
+                  sell ? Icons.add : Icons.arrow_forward,
+                  color: colors.onBrand,
+                  size: 18,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
     return FarmGlassSurface(
       tintColor: colors.leafMist50.withValues(alpha: 0.78),
-      borderColor: colors.brandPrimary.withValues(alpha: 0.16),
+      borderColor: colors.brandStrong.withValues(alpha: 0.16),
       radius: FarmLayout.radiusHero,
       padding: const EdgeInsets.all(16),
       onTap: onTap,
@@ -115,7 +178,7 @@ class MarketBanner extends StatelessWidget {
             ),
             child: Icon(
               sell ? Icons.add : Icons.arrow_forward,
-              color: Theme.of(context).colorScheme.onPrimary,
+              color: colors.onBrand,
               size: 20,
             ),
           ),
@@ -382,140 +445,212 @@ class _MarketFeedViewState extends ConsumerState<_MarketFeedView> {
     if (mounted) context.message('Listing published', 'ရောင်းရန် တင်ပြီးပါပြီ');
   }
 
+  static const double _wideBreakpoint = 720;
+  static const double _sidePanelWidth = 296;
+
+  EdgeInsets _listPadding({required bool wide}) {
+    return EdgeInsets.fromLTRB(
+      16,
+      16 + widget.topInset,
+      16 + (wide ? _sidePanelWidth + 16 : 0),
+      32 + widget.bottomInset + (wide ? 0 : 84),
+    );
+  }
+
+  Widget _withHarvestBanner(
+    BuildContext context,
+    Widget body, {
+    required bool wide,
+  }) {
+    final banner = wide
+        ? Positioned(
+            top: widget.topInset + 16,
+            right: 16,
+            width: _sidePanelWidth,
+            child: MarketBanner(sell: true, onTap: _openSell),
+          )
+        : Positioned(
+            right: 16,
+            bottom:
+                widget.bottomInset +
+                8 +
+                (widget.bottomInset == 0
+                    ? MediaQuery.paddingOf(context).bottom
+                    : 0),
+            child: MarketBanner(sell: true, compact: true, onTap: _openSell),
+          );
+
+    return Stack(
+      children: [
+        Positioned.fill(child: body),
+        banner,
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = context.tr;
     final feedAsync = ref.watch(marketFeedProvider);
     final feed = feedAsync.value;
 
-    if (feed == null) {
-      if (feedAsync.hasError) {
-        return RefreshIndicator(
-          onRefresh: () => ref.read(marketFeedProvider.notifier).refresh(),
-          child: ListView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: EdgeInsets.fromLTRB(
-              16,
-              16 + widget.topInset,
-              16,
-              32 + widget.bottomInset,
-            ),
-            children: [
-              MarketBanner(sell: true, onTap: _openSell),
-              const SizedBox(height: 18),
-              _RetryCard(
-                message:
-                    context.accessIssue(feedAsync.error) ??
-                    t(
-                      'Couldn’t load listings. Retry',
-                      'မရရှိပါ။ ထပ်ကြိုးစားပါ',
-                    ),
-                onRetry: () => ref.invalidate(marketFeedProvider),
-              ),
-            ],
-          ),
-        );
-      }
-      return RefreshIndicator(
-        onRefresh: () => ref.read(marketFeedProvider.notifier).refresh(),
-        child: ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: EdgeInsets.fromLTRB(
-            16,
-            16 + widget.topInset,
-            16,
-            32 + widget.bottomInset,
-          ),
-          children: [
-            MarketBanner(sell: true, onTap: _openSell),
-            const SizedBox(height: 32),
-            const Center(child: CircularProgressIndicator()),
-          ],
-        ),
-      );
-    }
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final wide = constraints.maxWidth >= _wideBreakpoint;
+        final padding = _listPadding(wide: wide);
 
-    final rows = feed.rows;
-    final trailingCount = rows.isEmpty ? 0 : 1;
-    return RefreshIndicator(
-      onRefresh: () => ref.read(marketFeedProvider.notifier).refresh(),
-      child: ListView.builder(
-        controller: _scroll,
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: EdgeInsets.fromLTRB(
-          16,
-          16 + widget.topInset,
-          16,
-          32 + widget.bottomInset,
-        ),
-        itemCount: 2 + rows.length + trailingCount,
-        itemBuilder: (context, index) {
-          if (index == 0) {
-            return MarketBanner(sell: true, onTap: _openSell);
-          }
-          if (index == 1) {
-            return Padding(
-              padding: const EdgeInsets.fromLTRB(0, 18, 0, 14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (feed.error != null) ...[
-                    _InlineError(
+        if (feed == null) {
+          if (feedAsync.hasError) {
+            return _withHarvestBanner(
+              context,
+              RefreshIndicator(
+                onRefresh: () =>
+                    ref.read(marketFeedProvider.notifier).refresh(),
+                child: ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: padding,
+                  children: [
+                    _RetryCard(
                       message:
-                          context.accessIssue(feed.error) ??
+                          context.accessIssue(feedAsync.error) ??
                           t(
-                            'Couldn’t refresh listings. Pull down to retry.',
-                            'မရရှိပါ။ အောက်သို့ဆွဲ၍ ထပ်ကြိုးစားပါ။',
+                            'Couldn’t load listings. Retry',
+                            'မရရှိပါ။ ထပ်ကြိုးစားပါ',
                           ),
-                    ),
-                    const SizedBox(height: 10),
-                  ],
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          t('Latest produce', 'အသစ်တင်ထားသော သီးနှံများ'),
-                          style: Theme.of(context).textTheme.titleLarge,
-                        ),
-                      ),
-                      if (rows.isNotEmpty)
-                        FarmPill(
-                          label: t('${rows.length} shown', '${rows.length} ခု'),
-                          foreground: context.appColors.brandPrimary,
-                          background: context.appColors.brandTint,
-                        ),
-                    ],
-                  ),
-                  if (rows.isEmpty) ...[
-                    const SizedBox(height: 22),
-                    FarmCard(
-                      padding: EdgeInsets.zero,
-                      child: FarmEmptyState(
-                        icon: Icons.agriculture_outlined,
-                        title: t(
-                          'No produce for sale yet. Add the first listing above.',
-                          'ရောင်းရန် သီးနှံမရှိသေးပါ။ အပေါ်မှ စတင်တင်နိုင်ပါသည်။',
-                        ),
-                      ),
+                      onRetry: () => ref.invalidate(marketFeedProvider),
                     ),
                   ],
-                ],
+                ),
               ),
+              wide: wide,
             );
           }
-          if (index >= 2 + rows.length) {
-            return _buildFooter(context, feed);
-          }
-          final row = rows[index - 2];
-          return Padding(
-            padding: const EdgeInsets.only(bottom: 14),
-            child: MarketListingCard(
-              row: row,
-              onChanged: () => ref.read(marketFeedProvider.notifier).refresh(),
+          return _withHarvestBanner(
+            context,
+            RefreshIndicator(
+              onRefresh: () => ref.read(marketFeedProvider.notifier).refresh(),
+              child: ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: padding,
+                children: const [
+                  SizedBox(height: 32),
+                  Center(child: CircularProgressIndicator()),
+                ],
+              ),
             ),
+            wide: wide,
           );
-        },
-      ),
+        }
+
+        final rows = feed.rows;
+        final trailingCount = rows.isEmpty ? 0 : 1;
+        final content = RefreshIndicator(
+          onRefresh: () => ref.read(marketFeedProvider.notifier).refresh(),
+          child: ListView.builder(
+            controller: _scroll,
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: padding,
+            itemCount: 1 + rows.length + trailingCount,
+            itemBuilder: (context, index) {
+              if (index == 0) {
+                if (rows.isEmpty) {
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 2),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (feed.error != null) ...[
+                          _InlineError(
+                            message:
+                                context.accessIssue(feed.error) ??
+                                t(
+                                  'Couldn’t refresh listings. Pull down to retry.',
+                                  'မရရှိပါ။ အောက်သို့ဆွဲ၍ ထပ်ကြိုးစားပါ။',
+                                ),
+                          ),
+                          const SizedBox(height: 10),
+                        ],
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                t('Latest produce', 'အသစ်တင်ထားသော သီးနှံများ'),
+                                style: Theme.of(context).textTheme.titleLarge,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 22),
+                        FarmCard(
+                          padding: EdgeInsets.zero,
+                          child: FarmEmptyState(
+                            icon: Icons.agriculture_outlined,
+                            title: t(
+                              'No produce for sale yet. Add the first listing above.',
+                              'ရောင်းရန် သီးနှံမရှိသေးပါ။ အပေါ်မှ စတင်တင်နိုင်ပါသည်။',
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                }
+                return Padding(
+                  padding: const EdgeInsets.fromLTRB(0, 0, 0, 14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (feed.error != null) ...[
+                        _InlineError(
+                          message:
+                              context.accessIssue(feed.error) ??
+                              t(
+                                'Couldn’t refresh listings. Pull down to retry.',
+                                'မရရှိပါ။ အောက်သို့ဆွဲ၍ ထပ်ကြိုးစားပါ။',
+                              ),
+                        ),
+                        const SizedBox(height: 10),
+                      ],
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              t('Latest produce', 'အသစ်တင်ထားသော သီးနှံများ'),
+                              style: Theme.of(context).textTheme.titleLarge,
+                            ),
+                          ),
+                          FarmPill(
+                            label: t(
+                              '${rows.length} shown',
+                              '${rows.length} ခု',
+                            ),
+                            foreground: context.appColors.brandStrong,
+                            background: context.appColors.brandTint,
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                );
+              }
+              if (index > rows.length) {
+                return _buildFooter(context, feed);
+              }
+              final row = rows[index - 1];
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 14),
+                child: MarketListingCard(
+                  row: row,
+                  onChanged: () =>
+                      ref.read(marketFeedProvider.notifier).refresh(),
+                ),
+              );
+            },
+          ),
+        );
+
+        return _withHarvestBanner(context, content, wide: wide);
+      },
     );
   }
 
@@ -755,13 +890,13 @@ class MarketListingCard extends ConsumerWidget {
                     iconSize: 14,
                     radius: 8,
                     background: colors.brandTint,
-                    foreground: colors.brandPrimary,
+                    foreground: colors.brandStrong,
                   ),
                   const SizedBox(width: 8),
                   Text(
                     t('Your post', 'သင်တင်ထားသော ပို့စ်'),
                     style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                      color: colors.brandPrimary,
+                      color: colors.brandStrong,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -865,9 +1000,9 @@ class MarketListingCard extends ConsumerWidget {
                     child: OutlinedButton.icon(
                       key: ValueKey('listing_map_${row.$id}'),
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: colors.brandPrimary,
+                        foregroundColor: colors.brandStrong,
                         side: BorderSide(
-                          color: colors.brandPrimary.withValues(alpha: 0.35),
+                          color: colors.brandStrong.withValues(alpha: 0.35),
                         ),
                         minimumSize: const Size(0, 40),
                         padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -887,7 +1022,7 @@ class MarketListingCard extends ConsumerWidget {
                     Expanded(
                       child: TextButton.icon(
                         style: TextButton.styleFrom(
-                          foregroundColor: colors.brandPrimary,
+                          foregroundColor: colors.brandStrong,
                           minimumSize: const Size(0, 44),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(12),
@@ -955,7 +1090,7 @@ class _PhotoFallback extends StatelessWidget {
             : Icon(
                 icon ?? Icons.image_outlined,
                 size: 38,
-                color: colors.brandPrimary,
+                color: colors.brandStrong,
               ),
       ),
     );
@@ -974,7 +1109,7 @@ class _Detail extends StatelessWidget {
       children: [
         Padding(
           padding: const EdgeInsets.only(top: 1),
-          child: Icon(icon, size: 18, color: context.appColors.brandPrimary),
+          child: Icon(icon, size: 18, color: context.appColors.brandStrong),
         ),
         const SizedBox(width: 8),
         Expanded(child: Text(text)),
@@ -1205,13 +1340,13 @@ class _SellScreenState extends ConsumerState<SellScreen> {
             iconSize: 28,
             radius: 16,
             background: colors.bgSurface,
-            foreground: colors.brandPrimary,
+            foreground: colors.brandStrong,
           ),
           const SizedBox(height: 8),
           Text(
             t('Add a clear crop photo', 'သီးနှံဓာတ်ပုံ ရှင်းလင်းစွာ ထည့်ပါ'),
             style: Theme.of(context).textTheme.bodySmall
-                ?.copyWith(color: colors.brandPrimary),
+                ?.copyWith(color: colors.brandStrong),
           ),
         ],
       ),
@@ -1504,7 +1639,7 @@ class _SellScreenState extends ConsumerState<SellScreen> {
                                             Icon(
                                               Icons.location_on_outlined,
                                               size: 17,
-                                              color: colors.brandPrimary,
+                                              color: colors.brandStrong,
                                             ),
                                             const SizedBox(width: 6),
                                             Expanded(

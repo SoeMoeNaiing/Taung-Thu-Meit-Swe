@@ -593,4 +593,243 @@ void main() {
     expect(manifestCalls, 2);
     expect(transport.calls, ['GET /public/knowledge/manifest']);
   });
+
+  test('legacy v1 cache is ignored and v2 key is used', () async {
+    expect(KnowledgeRepository.cacheKey, 'knowledge_cache_v2');
+    expect(KnowledgeRepository.legacyCacheKey, 'knowledge_cache_v1');
+    await prefs.setString(
+      KnowledgeRepository.legacyCacheKey,
+      jsonEncode({
+        'version': 9,
+        'documents': [
+          {
+            'document': _documentRow('doc_legacy', 'စပါးရောဂါ', 'စပါး'),
+            'chunks': [
+              _chunkRow(
+                'legacy_1',
+                'doc_legacy',
+                0,
+                'စပါးဂုတ်ကျိုးရောဂါ မန်ကိုဇက် မှိုသတ်ဆေး',
+              ),
+            ],
+          },
+        ],
+      }),
+    );
+    final repo = KnowledgeRepository(
+      api: AgrilinkPublicApi(
+        _MutableTransport((_, _, _) async => throw Exception('offline')),
+      ),
+      prefs: prefs,
+    );
+
+    expect(repo.cachedVersion, 0);
+    expect(repo.cachedDocuments(), isEmpty);
+    expect(repo.cachedSearch(query: 'စပါးဂုတ်ကျိုး').hits, isEmpty);
+    // Reading v2 must not mutate or delete the old cache blob.
+    expect(prefs.getString(KnowledgeRepository.legacyCacheKey), isNotNull);
+    expect(prefs.getString(KnowledgeRepository.cacheKey), isNull);
+  });
+
+  test('cache parse drops corrupted chunks but keeps clean ones', () async {
+    const corruptText = 'စပ ါးခင်ါးမ ာါးတွင် မန်ကိုဇက် မှိုသတ်ဆေးကို ဖျန်းပါ။';
+    await prefs.setString(
+      KnowledgeRepository.cacheKey,
+      jsonEncode({
+        'version': 4,
+        'documents': [
+          {
+            'document': _documentRow('doc_rice', 'စပါးဂုတ်ကျိုးရောဂါ', 'စပါး'),
+            'chunks': [
+              _chunkRow('chunk_corrupt', 'doc_rice', 0, corruptText),
+              _chunkRow(
+                'chunk_clean',
+                'doc_rice',
+                1,
+                'စပါးဂုတ်ကျိုးရောဂါအတွက် မန်ကိုဇက် မှိုသတ်ဆေးကို ဖျန်းပါ။',
+              ),
+            ],
+          },
+          {
+            'document': _documentRow('doc_bad', 'စပါးဂုတ်ကျိုးရောဂါ', 'စပါး'),
+            'chunks': [_chunkRow('only_bad', 'doc_bad', 0, corruptText)],
+          },
+        ],
+      }),
+    );
+    final repo = KnowledgeRepository(
+      api: AgrilinkPublicApi(
+        _MutableTransport((_, _, _) async => throw Exception('offline')),
+      ),
+      prefs: prefs,
+    );
+
+    expect(repo.cachedVersion, 4);
+    final docs = repo.cachedDocuments();
+    final rice = docs.firstWhere((doc) => doc.document.id == 'doc_rice');
+    expect(rice.chunks.map((chunk) => chunk.id), ['chunk_clean']);
+    final bad = docs.firstWhere((doc) => doc.document.id == 'doc_bad');
+    expect(bad.chunks, isEmpty);
+
+    final result = repo.cachedSearch(query: 'စပါးဂုတ်ကျိုးရောဂါ');
+    expect(result.hits, hasLength(1));
+    expect(result.hits.single.chunk.id, 'chunk_clean');
+  });
+
+  test('sync document fetch skips corrupted chunks', () async {
+    const corruptText = 'စပ ါးခင်ါးမ ာါးတွင် မန်ကိုဇက် မှိုသတ်ဆေးကို ဖျန်းပါ။';
+    final transport = _MutableTransport((method, path, _) async {
+      final uri = Uri.parse(path);
+      if (uri.path == '/public/knowledge/manifest') {
+        return _json({
+          'version': '1',
+          'embeddingModel': 'intfloat/multilingual-e5-small',
+          'dimensions': 384,
+        });
+      }
+      if (uri.path == '/public/knowledge/changes') {
+        return _json({
+          'rows': [
+            {
+              r'$id': 'v1',
+              'documentId': 'doc_rice',
+              'documentVersion': 1,
+              'action': 'publish',
+              'version': '1',
+              'runId': 'run-rice',
+            },
+          ],
+          'next': '1',
+          'hasMore': false,
+        });
+      }
+      if (uri.path == '/public/knowledge/documents/doc_rice') {
+        return _json({
+          'document': _documentRow(
+            'doc_rice',
+            'စပါးဂုတ်ကျိုးရောဂါ',
+            'စပါး',
+            runId: 'run-rice',
+          ),
+          'chunks': [
+            _chunkRow(
+              'chunk_corrupt',
+              'doc_rice',
+              0,
+              corruptText,
+              runId: 'run-rice',
+            ),
+            _chunkRow(
+              'chunk_clean',
+              'doc_rice',
+              1,
+              'စပါးဂုတ်ကျိုးရောဂါအတွက် မန်ကိုဇက် မှိုသတ်ဆေးကို ဖျန်းပါ။',
+              runId: 'run-rice',
+            ),
+          ],
+          'next': null,
+        });
+      }
+      throw Exception('Unexpected request $method $path');
+    });
+    final repo = KnowledgeRepository(
+      api: AgrilinkPublicApi(transport),
+      prefs: prefs,
+    );
+
+    final result = await repo.syncIfNeeded();
+    expect(result.version, 1);
+    expect(result.updated, isTrue);
+    expect(result.documentCount, 1);
+    final doc = repo.cachedDocuments().single;
+    expect(doc.chunks.map((chunk) => chunk.id), ['chunk_clean']);
+
+    final cached = repo.cachedSearch(query: 'စပါးဂုတ်ကျိုးရောဂါ');
+    expect(cached.hits.single.chunk.id, 'chunk_clean');
+  });
+
+  test(
+    'online search filters corrupted hits before returning or caching',
+    () async {
+      const corruptText =
+          'စပ ါးခင်ါးမ ာါးတွင် မန်ကိုဇက် မှိုသတ်ဆေးကို ဖျန်းပါ။';
+      const cleanText =
+          'စပါးဂုတ်ကျိုးရောဂါအတွက် မန်ကိုဇက် မှိုသတ်ဆေးကို ဖျန်းပါ။';
+      final transport = _MutableTransport((_, path, _) async {
+        expect(path, startsWith('/public/knowledge/search?'));
+        return _json({
+          'query': 'စပါးဂုတ်ကျိုးရောဂါ',
+          'version': '12',
+          'rows': [
+            {
+              'document': _documentRow(
+                'doc_clean',
+                'စပါးဂုတ်ကျိုးရောဂါ',
+                'စပါး',
+                runId: 'run-clean',
+              ),
+              'chunk': _chunkRow(
+                'chunk_clean',
+                'doc_clean',
+                0,
+                cleanText,
+                runId: 'run-clean',
+              ),
+              'score': 0.91,
+              'snippet': cleanText,
+              'matchedTerms': ['စပါးဂုတ်ကျိုးရောဂါ'],
+            },
+            {
+              'document': _documentRow(
+                'doc_corrupt_snippet',
+                'စပါးဂုတ်ကျိုးရောဂါ',
+                'စပါး',
+              ),
+              'chunk': _chunkRow(
+                'chunk_ok_text',
+                'doc_corrupt_snippet',
+                0,
+                cleanText,
+              ),
+              'score': 0.97,
+              'snippet': corruptText,
+            },
+            {
+              'document': _documentRow(
+                'doc_corrupt_chunk',
+                'စပါးဂုတ်ကျိုးရောဂါ',
+                'စပါး',
+              ),
+              'chunk': _chunkRow(
+                'chunk_bad',
+                'doc_corrupt_chunk',
+                0,
+                corruptText,
+              ),
+              'score': 0.95,
+              'snippet': cleanText,
+            },
+          ],
+        });
+      });
+      final repo = KnowledgeRepository(
+        api: AgrilinkPublicApi(transport),
+        prefs: prefs,
+      );
+
+      final result = await repo.search(query: 'စပါးဂုတ်ကျိုးရောဂါ');
+      expect(result.fromCache, isFalse);
+      expect(result.version, 12);
+      expect(result.hits, hasLength(1));
+      expect(result.hits.single.document.id, 'doc_clean');
+      expect(result.hits.single.chunk.id, 'chunk_clean');
+
+      final cachedDocs = repo.cachedDocuments();
+      expect(cachedDocs, hasLength(1));
+      expect(cachedDocs.single.document.id, 'doc_clean');
+      expect(cachedDocs.single.chunks.map((chunk) => chunk.id), [
+        'chunk_clean',
+      ]);
+    },
+  );
 }

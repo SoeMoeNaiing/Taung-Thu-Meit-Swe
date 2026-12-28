@@ -298,7 +298,7 @@ class _ProductBuySheetState extends ConsumerState<_ProductBuySheet> {
                   Text(
                     context.tr('Buy product', 'ပစ္စည်းဝယ်ရန်'),
                     style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                      color: colors.brandPrimary,
+                      color: colors.brandStrong,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -489,7 +489,7 @@ class _ProductBuySheetState extends ConsumerState<_ProductBuySheet> {
                         height: 18,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          color: Theme.of(context).colorScheme.onPrimary,
+                          color: context.appColors.onBrand,
                         ),
                       )
                     : const Icon(Icons.shopping_bag_outlined, size: 20),
@@ -520,7 +520,7 @@ class _ProductBuySheetState extends ConsumerState<_ProductBuySheet> {
             iconSize: 38,
             radius: 20,
             background: _queued ? colors.accentHarvestTint : colors.brandTint,
-            foreground: _queued ? colors.accentHarvest : colors.brandPrimary,
+            foreground: _queued ? colors.accentHarvest : colors.brandStrong,
           ),
         ),
         const SizedBox(height: 14),
@@ -637,7 +637,7 @@ class _QtyButton extends StatelessWidget {
       icon: Icon(icon, size: 22),
       style: IconButton.styleFrom(
         backgroundColor: colors.brandTint,
-        foregroundColor: colors.brandPrimary,
+        foregroundColor: colors.brandStrong,
         disabledBackgroundColor: colors.bgPage,
         disabledForegroundColor: colors.textMuted.withValues(alpha: 0.5),
         minimumSize: const Size(46, 46),
@@ -681,7 +681,7 @@ class _SuccessRow extends StatelessWidget {
             textAlign: TextAlign.right,
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
               fontWeight: emphasize ? FontWeight.w600 : FontWeight.w600,
-              color: emphasize ? colors.brandPrimary : colors.textMain,
+              color: emphasize ? colors.brandStrong : colors.textMain,
             ),
           ),
         ),

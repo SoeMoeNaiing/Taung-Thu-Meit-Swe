@@ -8,58 +8,32 @@ import 'package:path/path.dart' as p;
 
 import '../../core/i18n/l10n_ext.dart';
 import '../../core/services/ai/disease_detector.dart';
-import '../../core/services/ai/disease_providers.dart';
-import '../../core/services/ai/detection_outcome.dart';
-import '../../core/services/auth/session_provider.dart';
 import '../../core/services/backend/public_api_models.dart';
-import '../../core/services/disease/ai_logs_repository.dart';
-import '../../core/services/disease/scan_history.dart';
 import '../../core/services/disease/disease_data_service.dart';
 import '../../core/services/disease/knowledge_repository.dart';
 import '../../core/services/disease/knowledge_search.dart';
+import '../../core/services/disease/scan_session_controller.dart';
 import '../../core/services/location/device_location_service.dart';
-import '../../core/services/location/location_resolver.dart';
 import '../../core/services/location/location_provider.dart';
-import '../../core/services/sync/sync_hooks.dart';
+import '../../core/services/location/location_resolver.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/appwrite_file_image.dart';
 import '../../core/widgets/farm_ui_kit.dart';
 import '../../core/widgets/product_buy_sheet.dart';
-
-// Scans can complete after navigating back to Farm records.
-final _refreshScansProvider = Provider(
-  (ref) => ({required bool local}) {
-    if (!ref.mounted) return;
-    if (local) {
-      ref.invalidate(localScansProvider);
-    } else {
-      ref.invalidate(cloudScansProvider);
-    }
-  },
-);
+import 'scan_progress_card.dart';
 
 class DiseaseScreen extends ConsumerStatefulWidget {
   const DiseaseScreen({super.key});
+
   @override
   ConsumerState<DiseaseScreen> createState() => _DiseaseScreenState();
 }
 
 class _DiseaseScreenState extends ConsumerState<DiseaseScreen> {
   final ImagePicker _picker = ImagePicker();
-  XFile? _image;
-  DiseaseDetection? _result;
-  KnowledgeSearchResult? _knowledge;
-  List<RagMedicationGuidance> _guidance = const [];
-  bool _knowledgeLoading = false;
-  int _knowledgeRequest = 0;
-  bool _busy = false;
-  String? _error;
+  String? _pickedPath;
+  String? _pickedName;
   bool _locBusy = false;
-
-  List<SuggestedProduct>? _suggestions;
-  bool _suggestLoading = false;
-  String? _suggestError;
-  int _suggestRequest = 0;
 
   @override
   void initState() {
@@ -75,220 +49,33 @@ class _DiseaseScreenState extends ConsumerState<DiseaseScreen> {
     }
   }
 
-  void _clearKnowledge() {
-    _knowledgeRequest++;
-    _knowledge = null;
-    _guidance = const [];
-    _knowledgeLoading = false;
-  }
-
   Future<void> _pick(ImageSource source) async {
+    if (ref.read(scanSessionControllerProvider).isRunning) return;
     final f = await _picker.pickImage(
       source: source,
       maxWidth: 1024,
       imageQuality: 80,
     );
-    if (!mounted || f == null || _busy) return;
+    if (!mounted || f == null) return;
+    if (ref.read(scanSessionControllerProvider).isRunning) return;
+    ref.read(scanSessionControllerProvider.notifier).reset();
     setState(() {
-      _image = f;
-      _result = null;
-      _clearKnowledge();
-      _error = null;
-      _suggestions = null;
-      _suggestError = null;
-      _suggestLoading = false;
-      _suggestRequest++;
+      _pickedPath = f.path;
+      _pickedName = p.basename(f.path);
     });
   }
 
-  Future<void> _detect() async {
-    final image = _image;
-    if (image == null || _busy) return;
-    final userId = ref.read(currentUserIdProvider);
-    final history = ref.read(scanHistoryProvider);
-    final refresh = ref.read(_refreshScansProvider);
-    final logs = ref.read(aiLogsRepositoryProvider);
-    final imageName = p.basename(image.path);
-    final my = context.isMyanmar;
-    setState(() {
-      _busy = true;
-      _error = null;
-      _result = null;
-      _clearKnowledge();
-      _suggestions = null;
-      _suggestError = null;
-      _suggestLoading = false;
-      _suggestRequest++;
-    });
-    final sw = Stopwatch()..start();
-    DetectionOutcome outcome;
-    try {
-      final detector = await ref.read(diseaseDetectorProvider.future);
-      outcome = await detector
-          .detect(image.path)
-          .timeout(const Duration(minutes: 10));
-    } on TimeoutException {
-      outcome = DetectionOutcome.failure(
-        error: 'Offline crop check took too long. Please try again.',
-        errorCode: 'timeout',
-      );
-    } catch (e) {
-      outcome = DetectionOutcome.failure(error: e.toString());
-    }
-    sw.stop();
+  void _startScan() {
+    final session = ref.read(scanSessionControllerProvider);
+    if (session.isRunning) return;
+    final path = session.imagePath ?? _pickedPath;
+    if (path == null || path.isEmpty) return;
+    final name = session.imageName ?? _pickedName ?? p.basename(path);
     unawaited(
-      logs.log(
-        userId: userId,
-        imageName: imageName,
-        outcome: outcome,
-        durationMs: sw.elapsedMilliseconds,
-      ),
+      ref
+          .read(scanSessionControllerProvider.notifier)
+          .start(imagePath: path, imageName: name),
     );
-    final result = outcome.detection;
-    String? message = outcome.error;
-    if (result == null) {
-      if (outcome.httpStatus == 503 ||
-          (outcome.error?.contains('503') ?? false)) {
-        message = my
-            ? 'သီးနှံစစ်ဆေးမှု ယာယီမအားပါ။ ခဏစောင့်ပြီး ဤဓာတ်ပုံဖြင့် ထပ်စမ်းပါ။'
-            : 'Crop check is busy right now. Wait a moment and try this photo again.';
-      } else {
-        message = _friendlyDetectionError(outcome, my) ?? message;
-      }
-    }
-    if (result != null) {
-      try {
-        await history.save(userId, result, File(image.path));
-        refresh(local: true);
-        requestSyncFromWidget(ref, const SyncRequest(scans: true));
-      } catch (_) {
-        message = my
-            ? 'ဓာတ်ပုံနှင့် ရလဒ်ကို ဖုန်းတွင် မသိမ်းနိုင်ပါ။'
-            : 'Could not save this photo and result on your phone.';
-      }
-    }
-    if (!mounted) return;
-    setState(() {
-      _busy = false;
-      _error = message;
-      _result = result;
-    });
-    if (result != null && !result.isHealthy) {
-      unawaited(_loadKnowledge(result));
-    }
-  }
-
-  String? _friendlyDetectionError(DetectionOutcome outcome, bool my) {
-    switch (outcome.errorCode) {
-      case 'modelUnavailable':
-      case 'projectorMissing':
-        return my
-            ? 'အော့ဖ်လိုင်း သီးနှံစစ်ဆေးမှု အသင့်မဖြစ်သေးပါ။ ပင်မစာမျက်နှာမှ ဒေါင်းလုဒ်လုပ်ပြီး ထပ်စမ်းပါ။'
-            : 'Offline crop check is not ready yet. Download it from Home and try again.';
-      case 'visionUnsupported':
-        return my
-            ? 'ဤဖုန်းတွင် အော့ဖ်လိုင်း သီးနှံစစ်ဆေးမှုကို မလုပ်ဆောင်နိုင်ပါ။ အင်တာနက်ရသောအခါ ထပ်စမ်းပါ။'
-            : 'This phone cannot run offline crop checks. Try again when you are online.';
-      case 'generationFailed':
-        return my
-            ? 'အော့ဖ်လိုင်း သီးနှံစစ်ဆေးမှု မအောင်မြင်ပါ။ ထပ်စမ်းပါ။'
-            : 'Offline crop check failed. Please try again.';
-      case 'emptyResponse':
-        return my
-            ? 'သီးနှံစစ်ဆေးမှုမှ ရလဒ်မရရှိပါ။ ထပ်စမ်းပါ။'
-            : 'Crop check did not return a result. Please try again.';
-      case 'invalidJson':
-        return my
-            ? 'သီးနှံစစ်ဆေးမှု ရလဒ်ကို ဖတ်၍မရပါ။ ထပ်စမ်းပါ။'
-            : 'Could not read the crop check result. Please try again.';
-      case 'timeout':
-        return my
-            ? 'အော့ဖ်လိုင်း သီးနှံစစ်ဆေးမှု အချိန်ကြာမြင့်လွန်းပါသည်။ ထပ်စမ်းပါ။'
-            : 'Offline crop check took too long. Please try again.';
-      case 'imageInvalid':
-        return my
-            ? 'ဓာတ်ပုံကို ဖတ်၍မရပါ။ အခြားဓာတ်ပုံဖြင့် ထပ်စမ်းပါ။'
-            : 'This photo could not be read. Try another photo.';
-      default:
-        return my
-            ? 'ဤဓာတ်ပုံကို စစ်ဆေး၍မရပါ။ ထပ်စမ်းပါ။'
-            : 'Could not check this photo. Please try again.';
-    }
-  }
-
-  Future<void> _loadKnowledge(DiseaseDetection detection) async {
-    final request = ++_knowledgeRequest;
-    _suggestRequest++;
-    setState(() {
-      _knowledgeLoading = true;
-      _knowledge = null;
-      _guidance = const [];
-      _suggestions = null;
-      _suggestError = null;
-      _suggestLoading = true;
-    });
-    final repository = ref.read(knowledgeRepositoryProvider);
-    final disease = detection.disease.trim().isNotEmpty
-        ? detection.disease.trim()
-        : detection.plant.trim();
-    final crop = detection.plant.trim();
-    KnowledgeSearchResult result;
-    try {
-      result = await repository.search(
-        query: disease,
-        cropType: crop.isEmpty ? null : crop,
-        limit: 4,
-      );
-      if (result.hits.isEmpty && crop.isNotEmpty && disease.isNotEmpty) {
-        result = result.fromCache
-            ? repository.cachedSearch(query: disease, limit: 4)
-            : await repository.search(query: disease, limit: 4);
-      }
-    } catch (_) {
-      result = repository.cachedSearch(
-        query: disease,
-        cropType: crop.isEmpty ? null : crop,
-        limit: 4,
-      );
-    }
-    if (!mounted || request != _knowledgeRequest) return;
-    final guidance = buildRagMedicationGuidance(result.hits);
-    setState(() {
-      _knowledgeLoading = false;
-      _knowledge = result;
-      _guidance = guidance;
-    });
-    unawaited(_loadSuggestions(detection, result.hits));
-  }
-
-  Future<void> _loadSuggestions(
-    DiseaseDetection detection,
-    List<KnowledgeSearchHit> knowledgeHits,
-  ) async {
-    final request = ++_suggestRequest;
-    setState(() {
-      _suggestLoading = true;
-      _suggestError = null;
-    });
-    try {
-      final items = await ref
-          .read(diseaseDataServiceProvider)
-          .suggestProductsForDetection(detection, knowledgeHits: knowledgeHits);
-      if (!mounted || request != _suggestRequest) return;
-      setState(() {
-        _suggestLoading = false;
-        _suggestions = items;
-      });
-    } catch (_) {
-      if (!mounted || request != _suggestRequest) return;
-      setState(() {
-        _suggestLoading = false;
-        _suggestError = context.tr(
-          'Could not load suggested products.',
-          'အကြံပြု ပစ္စည်းများကို မရယူနိုင်ပါ။',
-        );
-      });
-    }
   }
 
   Future<void> _openBuy(SuggestedProduct suggestion) async {
@@ -312,10 +99,9 @@ class _DiseaseScreenState extends ConsumerState<DiseaseScreen> {
       shop: shop,
     );
     if (!mounted || placed != true) return;
-    final result = _result;
-    if (result != null) {
-      unawaited(_loadSuggestions(result, _knowledge?.hits ?? const []));
-    }
+    unawaited(
+      ref.read(scanSessionControllerProvider.notifier).refreshSuggestions(),
+    );
   }
 
   Future<void> _updateLocation() async {
@@ -340,7 +126,32 @@ class _DiseaseScreenState extends ConsumerState<DiseaseScreen> {
   Widget build(BuildContext context) {
     final loc = ref.watch(farmLocationControllerProvider).location;
     final colors = context.appColors;
-    final result = _result;
+    final session = ref.watch(scanSessionControllerProvider);
+    final running = session.isRunning;
+    final imagePath = session.imagePath ?? _pickedPath;
+    final result = session.result;
+    final my = context.isMyanmar;
+
+    final failureMessage = session.isFailed
+        ? scanErrorMessage(
+            my: my,
+            code: session.failureCode,
+            rawError: session.failureRaw,
+            httpStatus: session.failureHttpStatus,
+          )
+        : null;
+    final saveFailedMessage = session.saveFailed
+        ? context.tr(
+            'Could not save this photo and result on your phone.',
+            'ဓာတ်ပုံနှင့် ရလဒ်ကို ဖုန်းတွင် မသိမ်းနိုင်ပါ။',
+          )
+        : null;
+    final suggestionsFailedMessage = session.suggestionsFailed
+        ? context.tr(
+            'Could not load suggested products.',
+            'အကြံပြု ပစ္စည်းများကို မရယူနိုင်ပါ။',
+          )
+        : null;
 
     return Scaffold(
       appBar: AppBar(
@@ -356,7 +167,7 @@ class _DiseaseScreenState extends ConsumerState<DiseaseScreen> {
                   )
                 : Icon(
                     Icons.my_location,
-                    color: loc.isGps ? colors.brandPrimary : null,
+                    color: loc.isGps ? colors.brandStrong : null,
                   ),
             onPressed: _locBusy ? null : _updateLocation,
             tooltip: loc.isGps
@@ -370,46 +181,58 @@ class _DiseaseScreenState extends ConsumerState<DiseaseScreen> {
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
           children: [
             AbsorbPointer(
-              absorbing: _busy,
+              absorbing: running,
               child: _ImageCard(
-                image: _image,
-                busy: _busy,
+                imagePath: imagePath,
+                busy: running,
                 onGallery: () => _pick(ImageSource.gallery),
                 onCamera: () => _pick(ImageSource.camera),
               ),
             ),
             const SizedBox(height: 12),
             FilledButton.icon(
-              onPressed: (_image == null || _busy) ? null : _detect,
-              icon: _busy
+              onPressed: (imagePath == null || running) ? null : _startScan,
+              icon: running
                   ? SizedBox(
                       width: 18,
                       height: 18,
                       child: CircularProgressIndicator(
                         strokeWidth: 2,
-                        color: Theme.of(context).colorScheme.onPrimary,
+                        color: colors.onBrand,
                       ),
                     )
                   : const Icon(Icons.biotech),
               label: Text(
-                _busy
+                running
                     ? context.tr('Analyzing…', 'ခွဲခြမ်းစိတ်ဖြာနေသည်…')
                     : context.tr('Scan for disease', 'ရောဂါစစ်ဆေးရန်'),
               ),
             ),
-            if (_error != null) ...[
+            if (running) ...[
               const SizedBox(height: 12),
-              _ErrorCard(message: _error!),
+              ScanProgressCard(
+                key: const Key('disease_scan_progress_card'),
+                keyPrefix: 'disease_scan_progress',
+                state: session,
+                showLeaveNote: true,
+              ),
+            ],
+            if (failureMessage != null) ...[
+              const SizedBox(height: 12),
+              _ErrorCard(message: failureMessage),
               const SizedBox(height: 8),
               OutlinedButton.icon(
-                onPressed: (_busy || _image == null) ? null : _detect,
+                onPressed: (running || imagePath == null) ? null : _startScan,
                 icon: const Icon(Icons.refresh),
                 label: Text(context.tr('Try again', 'ထပ်စမ်းပါ')),
               ),
             ],
             if (result != null) ...[
               const SizedBox(height: 16),
-              if (_error == null)
+              if (saveFailedMessage != null) ...[
+                _ErrorCard(message: saveFailedMessage),
+                const SizedBox(height: 10),
+              ] else if (session.savedToRecords)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
                   child: Row(
@@ -417,42 +240,46 @@ class _DiseaseScreenState extends ConsumerState<DiseaseScreen> {
                       Icon(
                         Icons.cloud_done_outlined,
                         size: 16,
-                        color: colors.brandPrimary,
+                        color: colors.brandStrong,
                       ),
                       const SizedBox(width: 6),
-                      Text(
-                        context.tr(
-                          'Saved to Farm records',
-                          'လယ်ယာမှတ်တမ်းတွင် သိမ်းပြီးပါပြီ။',
-                        ),
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: colors.brandPrimary,
-                          fontWeight: FontWeight.w600,
+                      Expanded(
+                        child: Text(
+                          context.tr(
+                            'Saved to Farm records',
+                            'လယ်ယာမှတ်တမ်းတွင် သိမ်းပြီးပါပြီ။',
+                          ),
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(
+                                color: colors.brandStrong,
+                                fontWeight: FontWeight.w600,
+                              ),
                         ),
                       ),
                     ],
                   ),
                 ),
               DiseaseResultCard(result: result),
-              if (_knowledgeLoading || _knowledge != null) ...[
-                const SizedBox(height: 12),
-                KnowledgeEvidenceCard(
-                  loading: _knowledgeLoading,
-                  result: _knowledge,
-                  guidance: _guidance,
-                ),
-              ],
               if (!result.isHealthy) ...[
+                if (session.knowledgeLoading || session.knowledge != null) ...[
+                  const SizedBox(height: 12),
+                  KnowledgeEvidenceCard(
+                    loading: session.knowledgeLoading,
+                    result: session.knowledge,
+                    guidance: session.guidance,
+                  ),
+                ],
                 const SizedBox(height: 22),
                 _SuggestionsSection(
-                  loading: _suggestLoading,
-                  error: _suggestError,
-                  items: _suggestions,
+                  loading: session.suggestionsBusy,
+                  error: suggestionsFailedMessage,
+                  items: session.suggestions,
                   matched:
-                      _suggestions?.isNotEmpty == true &&
-                      _suggestions!.first.matched,
-                  onRetry: () =>
-                      _loadSuggestions(result, _knowledge?.hits ?? const []),
+                      session.suggestions?.isNotEmpty == true &&
+                      session.suggestions!.first.matched,
+                  onRetry: () => ref
+                      .read(scanSessionControllerProvider.notifier)
+                      .refreshSuggestions(),
                   onBuy: _openBuy,
                 ),
               ],
@@ -468,19 +295,19 @@ class _DiseaseScreenState extends ConsumerState<DiseaseScreen> {
 
 class _ImageCard extends StatelessWidget {
   const _ImageCard({
-    required this.image,
+    required this.imagePath,
     required this.busy,
     required this.onGallery,
     required this.onCamera,
   });
-  final XFile? image;
+  final String? imagePath;
   final bool busy;
   final VoidCallback onGallery;
   final VoidCallback onCamera;
 
   @override
   Widget build(BuildContext context) {
-    final hasImage = image != null;
+    final hasImage = imagePath != null;
     return FarmGlassSurface(
       padding: EdgeInsets.zero,
       radius: FarmLayout.radiusCard,
@@ -490,7 +317,7 @@ class _ImageCard extends StatelessWidget {
             aspectRatio: 4 / 3,
             child: hasImage
                 ? Image.file(
-                    File(image!.path),
+                    File(imagePath!),
                     fit: BoxFit.cover,
                     errorBuilder: (_, _, _) => _EmptyImagePlaceholder(),
                   )
@@ -549,7 +376,7 @@ class _EmptyImagePlaceholder extends StatelessWidget {
             iconSize: 30,
             radius: 20,
             background: colors.bgSurface,
-            foreground: colors.brandPrimary,
+            foreground: colors.brandStrong,
           ),
           const SizedBox(height: 12),
           Text(
@@ -693,21 +520,17 @@ class _KnowledgeBadge extends StatelessWidget {
       decoration: BoxDecoration(
         color: colors.leafMist50,
         borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: colors.brandPrimary.withValues(alpha: 0.25)),
+        border: Border.all(color: colors.brandStrong.withValues(alpha: 0.25)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(
-            Icons.offline_pin_outlined,
-            size: 13,
-            color: colors.brandPrimary,
-          ),
+          Icon(Icons.offline_pin_outlined, size: 13, color: colors.brandStrong),
           const SizedBox(width: 4),
           Text(
             label,
             style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              color: colors.brandPrimary,
+              color: colors.brandStrong,
               fontWeight: FontWeight.w600,
             ),
           ),
@@ -815,7 +638,7 @@ class _KnowledgeSourceTile extends StatelessWidget {
               Icon(
                 Icons.description_outlined,
                 size: 16,
-                color: colors.brandPrimary,
+                color: colors.brandStrong,
               ),
               const SizedBox(width: 6),
               Expanded(
@@ -1011,7 +834,7 @@ class _SuggestedProductCard extends StatelessWidget {
                   Text(
                     product.category!.trim(),
                     style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      color: colors.brandPrimary,
+                      color: colors.brandStrong,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -1123,7 +946,7 @@ class DiseaseResultCard extends StatelessWidget {
     return FarmCard(
       color: healthy ? colors.leafMist50 : colors.leafSurfaceAlt,
       borderColor: healthy
-          ? colors.brandPrimary.withValues(alpha: 0.3)
+          ? colors.brandStrong.withValues(alpha: 0.3)
           : colors.borderSubtle,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1138,7 +961,7 @@ class DiseaseResultCard extends StatelessWidget {
                 iconSize: 21,
                 radius: 12,
                 background: healthy ? colors.brandTint : colors.accentInfoTint,
-                foreground: healthy ? colors.brandPrimary : colors.accentInfo,
+                foreground: healthy ? colors.brandStrong : colors.accentInfo,
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -1153,11 +976,11 @@ class DiseaseResultCard extends StatelessWidget {
               const SizedBox(width: 8),
               FarmPill(
                 label: '${(result.confidence * 100).round()}%',
-                foreground: colors.brandPrimary,
+                foreground: colors.brandStrong,
                 background: colors.bgSurface,
                 borderColor: colors.borderSubtle,
                 labelStyle: Theme.of(context).textTheme.labelLarge?.copyWith(
-                  color: colors.brandPrimary,
+                  color: colors.brandStrong,
                   fontWeight: FontWeight.w600,
                 ),
               ),

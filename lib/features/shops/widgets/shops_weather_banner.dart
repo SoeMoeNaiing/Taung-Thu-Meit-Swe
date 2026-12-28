@@ -25,7 +25,7 @@ class ShopsWeatherBanner extends ConsumerWidget {
       WeatherTipTone.cloudy ||
       WeatherTipTone.watch => colors.accentInfo,
       WeatherTipTone.heat => colors.accentHarvest,
-      WeatherTipTone.clear => colors.brandPrimary,
+      WeatherTipTone.clear => colors.brandStrong,
     };
     final icon = switch (tip.tone) {
       WeatherTipTone.storm => Icons.thunderstorm_outlined,

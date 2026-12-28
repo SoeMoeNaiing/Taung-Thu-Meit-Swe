@@ -13,7 +13,7 @@ features:
 | Catalogue | `shops`, `products`, `categories` | 8 / 120 / 37 | Public read on shops/products. |
 | Buying | `shop_orders` | 36 | Used by the Flutter client today. |
 | Trusted orders | `orders`, `order_items`, `inventory_transactions` | 0 / 0 / 142 | Managed by `agrilink-api` and the shop portal. |
-| Knowledge | `knowledge_documents`, `knowledge_chunks`, `knowledge_versions`, `knowledge_sync_state` | 8 / 46 / 8 / 1 | Admin-only direct access; published docs are exposed through public Function routes. `disease_knowledge` is referenced in an older snapshot but is **not present live**. |
+| Knowledge | `knowledge_documents`, `knowledge_chunks`, `knowledge_versions`, `knowledge_sync_state` | 8 / 46 / 16 / 1 | Admin-only direct access; published docs are exposed through public Function routes. Current published version is 22 after the remediation pass (8 docs at document version 2, 46 chunks, 8 original + 8 remediation version rows). `disease_knowledge` is referenced in an older snapshot but is **not present live**. |
 | Market | `produce_listings` | 1 | Cursor-paginated client feed. |
 | Farmer data | `farmer_profiles`, `farmer_observations` | 1 / 6 | Local-first sync. |
 | Department | `announcements`, `crop_reports`, `service_requests`, `agro_shops`, `shop_medications` | 1 / 0 / 0 / 0 / 0 | Mostly empty; announcements has 1 expired test row. |
@@ -109,8 +109,9 @@ fallbacks. This was fixed in the Phase 4 deployment.
 ### Backend (live deployment `6b31138bec4565475b64`)
 
 - `GET /public/knowledge/manifest` no longer queries the missing
-  `disease_knowledge` table; it reports `version: "14"` from
-  `knowledge_sync_state.published` (8 published documents, 46 chunks).
+  `disease_knowledge` table; at Phase 4 deployment it reported `version: "14"`
+  from `knowledge_sync_state.published` (8 published documents, 46 chunks).
+  After the 2026-12-28 Burmese text remediation it reports `version: "22"`.
 - `GET /public/diseases` now derives entries from published knowledge documents.
 - `GET /public/knowledge/search?q=&crop=&category=&limit=` runs server-side
   lexical retrieval over published `knowledge_documents`/`knowledge_chunks`
@@ -124,8 +125,10 @@ fallbacks. This was fixed in the Phase 4 deployment.
 - Live checks passed for Burmese queries, English detector labels, crop-only
   browse, rare terms and unknown noise queries.
 - **Client:** `KnowledgeRepository` caches published documents/chunks under
-  `knowledge_cache_v1` using manifest → changes → documents sync, searches the
-  public route online-first (upserting returned hits into the cache), and falls
+  `knowledge_cache_v2` (after the corrupt-text remediation; see
+  `KNOWLEDGE_REMEDIATION.md`) using manifest → changes → documents sync,
+  searches the public route online-first (upserting returned hits into the
+  cache), and falls
   back to local lexical retrieval (`knowledge_search.dart`) when offline.
   `buildRagMedicationGuidance` only extracts treatment/medication excerpts from
   retrieved chunks and never invents drug names; `DiseaseScreen` displays a
@@ -181,6 +184,23 @@ fallbacks. This was fixed in the Phase 4 deployment.
   foreign-language fragments, so this validates the offline pipeline rather
   than field diagnosis accuracy. Reproduce with
   `VISION_SMOKE_IMAGE=/path/to/leaf.jpg flutter test tool/vision_smoke.dart --reporter expanded`.
+
+## Phase 6 — knowledge text remediation (live, 2026-12-28)
+
+- Rebuilt all 8 published knowledge documents from clean Burmese sources and
+  republished them at document `version: 2` with new `processingRunId`s,
+  refreshed content/search text, and 46 clean chunks re-embedded with the
+  manifest's multilingual-e5-small pipeline.
+- Publish sequence: new chunks created first → documents patched → 8 new
+  `knowledge_versions` rows inserted (`syncVersion` 15–22) →
+  `knowledge_sync_state.published.version` set to 22 → 46 stale chunks
+  deleted. Pre-repair rows were backed up first.
+- Verified live public routes after publication: manifest reports version 22;
+  `changes?after=14&until=22` returns the 8 republished documents; every
+  `documents/:id` route returns only clean v2 chunks matching `chunkCount`;
+  search returns clean non-empty results for known Burmese queries including
+  `မှိုသတ်ဆေး` and `စပါးဂုတ်ကျိုးရောဂါ`. Full details are in
+  `docs/KNOWLEDGE_REMEDIATION.md`.
 
 ## What this means for the plan
 
