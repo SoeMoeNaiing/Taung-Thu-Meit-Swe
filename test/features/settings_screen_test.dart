@@ -70,6 +70,10 @@ void main() {
   testWidgets('gear opens Settings with version and Records has no settings', (
     tester,
   ) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     await tester.binding.setSurfaceSize(const Size(360, 800));
     addTearDown(() => tester.binding.setSurfaceSize(null));
 
@@ -143,6 +147,17 @@ void main() {
     expect(find.text('Farm records'), findsOneWidget);
     expect(find.byType(ExpansionTile), findsNothing);
     expect(find.byKey(const Key('recovery_code_value')), findsNothing);
+    // Records has no top bar or settings gear; settings lives on Home.
+    expect(find.byKey(const Key('home_top_bar')), findsNothing);
+    expect(find.byKey(const Key('settings_button')), findsNothing);
+
+    final homeTab = find.descendant(
+      of: find.byType(NavigationBar),
+      matching: find.byIcon(Icons.home_outlined),
+    );
+    await tester.tap(homeTab);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
     expect(find.byKey(const Key('settings_button')), findsOneWidget);
 
     // Gear opens the dedicated Settings screen.

@@ -1,4 +1,6 @@
+import 'package:appwrite/models.dart' as models;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -12,8 +14,28 @@ import 'package:taung_thu_meit_swe/core/services/weather/weather_provider.dart';
 import 'package:taung_thu_meit_swe/core/theme/app_theme.dart';
 import 'package:taung_thu_meit_swe/core/widgets/farm_ui_kit.dart';
 import 'package:taung_thu_meit_swe/features/home/home_screen.dart';
+import 'package:taung_thu_meit_swe/features/market/market_repository.dart';
+import 'package:taung_thu_meit_swe/features/market/market_screen.dart';
 import 'package:taung_thu_meit_swe/features/observations/observations_controller.dart';
 import 'package:taung_thu_meit_swe/l10n/app_localizations.dart';
+
+class _EmptyMarket implements MarketRepository {
+  @override
+  bool owns(models.Row row) => false;
+
+  @override
+  Future<List<models.Row>> list() async => const [];
+
+  @override
+  Future<MarketPage> listPage({String? cursor, int limit = 12}) async =>
+      const MarketPage(rows: [], hasMore: false, nextCursor: null);
+
+  @override
+  Future<Uint8List> photo(String id) => throw UnimplementedError();
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
 
 ShopCatalog _catalog() {
   return ShopCatalog(
@@ -70,9 +92,14 @@ Future<void> _pumpShell(
   String locale = 'en',
   Brightness brightness = Brightness.light,
   Size size = const Size(360, 800),
+  double statusBarTop = 0,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1.0;
+  if (statusBarTop > 0) {
+    tester.view.padding = FakeViewPadding(top: statusBarTop);
+    addTearDown(tester.view.resetPadding);
+  }
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
   await tester.binding.setSurfaceSize(size);
@@ -98,6 +125,7 @@ Future<void> _pumpShell(
         announcementsProvider.overrideWith(
           (ref) async => const <Announcement>[],
         ),
+        marketProvider.overrideWithValue(_EmptyMarket()),
       ],
       child: MaterialApp(
         theme: brightness == Brightness.dark
@@ -151,6 +179,7 @@ void main() {
       expect(topBar, findsOneWidget);
       expect(find.text('Taung Thu Mate Swe'), findsOneWidget);
       expect(tester.widget(topBar), isA<FarmGlassSurface>());
+      expect(tester.widget<FarmGlassSurface>(topBar).blur, 14);
 
       final logoImage = tester.widget<Image>(logo);
       expect(logoImage.image, isA<AssetImage>());
@@ -174,7 +203,17 @@ void main() {
       final heroRect = tester.getRect(
         find.byKey(const Key('home_disease_hero')),
       );
-      expect(heroRect.top, greaterThanOrEqualTo(barRect.bottom));
+      // The hero is full-bleed from the top edge and passes behind the
+      // floating top bar; only its content clears the bar.
+      expect(heroRect.top, 0);
+      expect(heroRect.left, 0);
+      expect(heroRect.right, 360);
+      expect(heroRect.top, lessThan(barRect.top));
+      expect(heroRect.bottom, greaterThan(barRect.bottom));
+      expect(
+        tester.getRect(find.byKey(const Key('disease_scan_button'))).top,
+        greaterThan(barRect.bottom),
+      );
 
       expect(
         tester.widget(find.byKey(const Key('home_today_card'))),
@@ -225,9 +264,130 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       expect(find.byKey(const Key('shops_header_card')), findsOneWidget);
+      // Tab content does not carry the Home top bar.
+      expect(topBar, findsNothing);
+
+      final homeIcon = find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.byIcon(Icons.home_outlined),
+      );
+      await tester.tap(homeIcon);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(topBar, findsOneWidget);
       expect(topBarTop(), greaterThanOrEqualTo(0));
     },
   );
+
+  testWidgets(
+    'Home hero is flush under the status bar and leaves no gap when the bar hides',
+    (tester) async {
+      await _pumpShell(tester, statusBarTop: 24);
+      expect(tester.takeException(), isNull);
+
+      final topBar = find.byKey(const Key('home_top_bar'));
+      final hero = find.byKey(const Key('home_disease_hero'));
+      final scanButton = find.byKey(const Key('disease_scan_button'));
+
+      final barRect = tester.getRect(topBar);
+      final heroRect = tester.getRect(hero);
+      expect(heroRect.top, 0);
+      expect(heroRect.left, 0);
+      expect(heroRect.right, 360);
+      expect(barRect.top, greaterThanOrEqualTo(24));
+      expect(heroRect.top, lessThan(barRect.top));
+      expect(heroRect.bottom, greaterThan(barRect.bottom));
+      expect(tester.getRect(scanButton).top, greaterThan(barRect.bottom));
+
+      final scrollable = find.byType(ListView).first;
+      await tester.drag(scrollable, const Offset(0, -80));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      // The hidden bar slides fully above the top edge while scroll content
+      // still covers the top edge, so no blank strip is exposed.
+      expect(tester.getRect(topBar).bottom, lessThanOrEqualTo(0));
+      final scrolledHero = tester.getRect(hero);
+      expect(scrolledHero.top, lessThanOrEqualTo(0));
+      expect(scrolledHero.bottom, greaterThan(0));
+    },
+  );
+
+  testWidgets('Home status icons follow the hero behind the status bar', (
+    tester,
+  ) async {
+    await _pumpShell(tester, statusBarTop: 24);
+    expect(tester.takeException(), isNull);
+
+    SystemUiOverlayStyle overlayStyle() {
+      final region = tester.widget<AnnotatedRegion<SystemUiOverlayStyle>>(
+        find
+            .descendant(
+              of: find.byType(HomeScreen),
+              matching: find.byType(AnnotatedRegion<SystemUiOverlayStyle>),
+            )
+            .first,
+      );
+      return region.value;
+    }
+
+    // Light icons over the green hero, transparent status bar.
+    expect(overlayStyle().statusBarIconBrightness, Brightness.light);
+    expect(overlayStyle().statusBarColor, Colors.transparent);
+
+    final scrollable = find.byType(ListView).first;
+    await tester.drag(scrollable, const Offset(0, -420));
+    await tester.pumpAndSettle();
+    expect(overlayStyle().statusBarIconBrightness, Brightness.dark);
+
+    await tester.drag(scrollable, const Offset(0, 460));
+    await tester.pumpAndSettle();
+    expect(overlayStyle().statusBarIconBrightness, Brightness.light);
+  });
+
+  testWidgets('Only Home shows the floating top bar; tabs have no AppBar', (
+    tester,
+  ) async {
+    await _pumpShell(tester);
+    expect(tester.takeException(), isNull);
+    expect(find.byKey(const Key('home_top_bar')), findsOneWidget);
+    expect(find.byType(AppBar), findsNothing);
+
+    Future<void> tapDestination(IconData icon) async {
+      await tester.tap(
+        find.descendant(
+          of: find.byType(NavigationBar),
+          matching: find.byIcon(icon),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    }
+
+    await tapDestination(Icons.storefront_outlined);
+    expect(find.byKey(const Key('home_top_bar')), findsNothing);
+    expect(find.byType(AppBar), findsNothing);
+    expect(find.byKey(const Key('shops_header_card')), findsOneWidget);
+    // Tab content clears only the status bar, not a hidden top bar.
+    expect(
+      tester.getTopLeft(find.byKey(const Key('shops_header_card'))).dy,
+      lessThan(68),
+    );
+
+    await tapDestination(Icons.shopping_basket_outlined);
+    expect(find.byKey(const Key('home_top_bar')), findsNothing);
+    expect(find.byType(AppBar), findsNothing);
+    expect(find.byType(MarketScreen), findsOneWidget);
+
+    await tapDestination(Icons.inventory_2_outlined);
+    expect(find.byKey(const Key('home_top_bar')), findsNothing);
+    expect(find.byType(AppBar), findsNothing);
+    expect(find.byType(TabBar), findsOneWidget);
+
+    await tapDestination(Icons.home_outlined);
+    expect(find.byKey(const Key('home_top_bar')), findsOneWidget);
+    expect(find.byType(AppBar), findsNothing);
+  });
 
   testWidgets('Bottom navigation sits in a glass dock', (tester) async {
     await _pumpShell(tester);
@@ -236,6 +396,7 @@ void main() {
     final dock = find.byKey(const Key('farm_bottom_nav'));
     expect(dock, findsOneWidget);
     expect(tester.widget(dock), isA<FarmGlassSurface>());
+    expect(tester.widget<FarmGlassSurface>(dock).blur, 16);
     expect(
       find.descendant(of: dock, matching: find.byType(NavigationBar)),
       findsOneWidget,
@@ -256,6 +417,7 @@ void main() {
     final railPanel = find.byKey(const Key('farm_rail_nav'));
     expect(railPanel, findsOneWidget);
     expect(tester.widget(railPanel), isA<FarmGlassSurface>());
+    expect(tester.widget<FarmGlassSurface>(railPanel).blur, 14);
     expect(find.descendant(of: railPanel, matching: rail), findsOneWidget);
     expect(find.byKey(const Key('home_top_bar')), findsOneWidget);
   });
@@ -279,6 +441,7 @@ void main() {
         expect(weather, findsOneWidget);
         expect(tester.widget(header), isA<FarmGlassSurface>());
         expect(tester.widget(weather), isA<FarmGlassSurface>());
+        expect(tester.widget<FarmGlassSurface>(header).blur, 14);
         expect(tester.widget<FarmGlassSurface>(weather).blur, 14);
         expect(find.text('Today’s farm tip'), findsNothing);
         expect(find.text("Today's farm tip"), findsNothing);

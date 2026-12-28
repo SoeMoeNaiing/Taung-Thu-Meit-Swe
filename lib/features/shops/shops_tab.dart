@@ -274,7 +274,7 @@ class _ShopsTabState extends ConsumerState<ShopsTab> {
     return FarmGlassSurface(
       key: const Key('shops_header_card'),
       radius: 20,
-      blur: 20,
+      blur: 14,
       padding: const EdgeInsets.all(14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

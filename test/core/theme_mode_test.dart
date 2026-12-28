@@ -13,21 +13,34 @@ double _contrast(Color a, Color b) {
 }
 
 void main() {
-  test('light palette uses pale green fills with readable contrast', () {
+  test('light palette uses matte medium green with readable contrast', () {
     const light = AppColors.light;
     const dark = AppColors.dark;
 
     expect(light.bgSurface.computeLuminance(), greaterThan(0.9));
-    expect(light.brandPrimary.computeLuminance(), greaterThan(0.5));
-    expect(_contrast(light.brandPrimary, light.onBrand), greaterThan(7));
+    // Medium green: noticeably deeper than the old pale mint, but not dark.
+    final primaryLum = light.brandPrimary.computeLuminance();
+    expect(primaryLum, greaterThan(0.10));
+    expect(primaryLum, lessThan(0.30));
+    expect(light.brandPrimary, const Color(0xFF2F7D5B));
+    expect(light.onBrand, Colors.white);
+    expect(_contrast(light.brandPrimary, light.onBrand), greaterThan(4.5));
     expect(_contrast(light.brandStrong, light.bgSurface), greaterThan(4.5));
     expect(_contrast(light.textMain, light.bgSurface), greaterThan(7));
     expect(_contrast(light.textMuted, light.bgSurface), greaterThan(4.5));
+    expect(
+      _contrast(light.accentHarvest, light.accentHarvestTint),
+      greaterThan(4.5),
+    );
+    expect(_contrast(light.accentInfo, light.accentInfoTint), greaterThan(4.5));
 
-    // Light heroes are pale green with dark ink; dark heroes stay deep.
-    expect(light.heroStart.computeLuminance(), greaterThan(0.5));
-    expect(light.heroEnd.computeLuminance(), greaterThan(0.5));
-    expect(_contrast(light.heroStart, light.onHero), greaterThan(7));
+    // Light heroes use the same matte medium green with white ink.
+    expect(light.heroStart.computeLuminance(), greaterThan(0.1));
+    expect(light.heroStart.computeLuminance(), lessThan(0.3));
+    expect(light.heroEnd.computeLuminance(), greaterThan(0.1));
+    expect(light.heroEnd.computeLuminance(), lessThan(0.3));
+    expect(light.onHero, Colors.white);
+    expect(_contrast(light.heroStart, light.onHero), greaterThan(4.5));
     expect(_contrast(light.heroEnd, light.onHero), greaterThan(4.5));
     expect(light.heroStart, isNot(dark.heroStart));
     expect(light.heroEnd, isNot(dark.heroEnd));
@@ -37,23 +50,41 @@ void main() {
     expect(lerped.onHero, isNotNull);
   });
 
-  test('dark palette keeps readable contrast and hero tokens', () {
+  test('dark palette stays calm with readable contrast and muted glass', () {
     const light = AppColors.light;
     const dark = AppColors.dark;
 
-    expect(dark.bgPage.computeLuminance(), lessThan(0.05));
-    expect(dark.bgSurface.computeLuminance(), lessThan(0.08));
+    expect(dark.bgPage.computeLuminance(), lessThan(0.02));
+    expect(dark.bgSurface.computeLuminance(), lessThan(0.02));
+    // Muted sage accents avoid bright mint glare on dark surfaces.
+    expect(dark.brandPrimary.computeLuminance(), greaterThan(0.15));
+    expect(dark.brandPrimary.computeLuminance(), lessThan(0.35));
+    expect(dark.brandStrong.computeLuminance(), lessThan(0.35));
     expect(_contrast(dark.textMain, dark.bgSurface), greaterThan(7));
     expect(_contrast(dark.textMuted, dark.bgSurface), greaterThan(4.5));
     expect(_contrast(dark.brandPrimary, dark.bgSurface), greaterThan(4.5));
-    expect(_contrast(dark.brandPrimary, dark.onBrand), greaterThan(7));
+    expect(_contrast(dark.brandPrimary, dark.onBrand), greaterThan(4.5));
     expect(_contrast(dark.brandStrong, dark.bgSurface), greaterThan(4.5));
-    expect(_contrast(dark.heroStart, dark.onHero), greaterThan(7));
+    expect(
+      _contrast(dark.accentHarvest, dark.accentHarvestTint),
+      greaterThan(4.5),
+    );
+    expect(_contrast(dark.accentInfo, dark.accentInfoTint), greaterThan(4.5));
+    expect(_contrast(dark.heroStart, dark.onHero), greaterThan(4.5));
     expect(_contrast(dark.heroEnd, dark.onHero), greaterThan(4.5));
+    expect(dark.heroStart.computeLuminance(), lessThan(0.1));
+    expect(dark.heroEnd.computeLuminance(), lessThan(0.1));
     expect(light.heroStart, isNot(dark.heroStart));
+
+    // Glass is more opaque with a much subtler highlight in both themes,
+    // especially dark mode where reflections should stay quiet.
+    expect(dark.glassSurface.a, greaterThanOrEqualTo(0.9));
+    expect(dark.glassHighlight.a, lessThan(0.1));
+    expect(light.glassSurface.a, greaterThanOrEqualTo(0.9));
+    expect(light.glassHighlight.a, lessThan(0.2));
   });
 
-  test('themes use readable primary actions and SnackBar actions', () {
+  test('themes use readable actions, flat AppBars and SnackBars', () {
     final light = AppTheme.light(languageCode: 'en');
     final dark = AppTheme.dark(languageCode: 'my');
 
@@ -83,21 +114,43 @@ void main() {
         lightButton.foregroundColor!.resolve({})!,
         lightButton.backgroundColor!.resolve({})!,
       ),
-      greaterThan(7),
+      greaterThan(4.5),
     );
 
-    for (final (theme, colors) in [
-      (light, AppColors.light),
-      (dark, AppColors.dark),
+    for (final (theme, colors, snackAction) in [
+      (light, AppColors.light, AppColors.light.brandTint),
+      (dark, AppColors.dark, AppColors.dark.brandPrimary),
     ]) {
+      final appBar = theme.appBarTheme;
+      expect(appBar.backgroundColor, colors.bgPage);
+      expect(appBar.foregroundColor, colors.textMain);
+      expect(appBar.elevation, 0);
+      expect(appBar.scrolledUnderElevation, 0);
+      expect(appBar.shape, isNull);
+      expect(appBar.toolbarHeight, 60);
+      expect(appBar.systemOverlayStyle, isNotNull);
+      expect(appBar.systemOverlayStyle!.statusBarColor, Colors.transparent);
+      expect(
+        appBar.systemOverlayStyle!.systemNavigationBarColor,
+        colors.bgPage,
+      );
+
       final snack = theme.snackBarTheme;
-      expect(snack.actionTextColor, colors.brandPrimary);
+      expect(snack.actionTextColor, snackAction);
       expect(snack.backgroundColor, isNotNull);
       expect(
         _contrast(snack.actionTextColor!, snack.backgroundColor!),
         greaterThan(4.5),
       );
     }
+    expect(
+      light.appBarTheme.systemOverlayStyle!.statusBarIconBrightness,
+      Brightness.dark,
+    );
+    expect(
+      dark.appBarTheme.systemOverlayStyle!.statusBarIconBrightness,
+      Brightness.light,
+    );
   });
 
   test(

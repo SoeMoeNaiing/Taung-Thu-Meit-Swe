@@ -5,23 +5,30 @@ import 'package:taung_thu_meit_swe/core/widgets/farm_ui_kit.dart';
 
 void main() {
   test(
-    'farm palette keeps a pale green base with small warm and blue accents',
+    'farm palette uses matte medium green with small warm and blue accents',
     () {
       const colors = AppColors.light;
-      expect(colors.bgPage, const Color(0xFFF2F8EE));
+      const dark = AppColors.dark;
+      expect(colors.bgPage, const Color(0xFFF3F6F2));
       expect(colors.bgSurface, const Color(0xFFFFFFFF));
-      expect(colors.leafSurfaceAlt, const Color(0xFFF7FBF3));
-      expect(colors.leafMist50, const Color(0xFFEAF6E7));
-      expect(colors.borderSubtle, const Color(0xFFD6E7D4));
-      expect(colors.brandPrimary, const Color(0xFFA9DEB7));
-      expect(colors.brandStrong, const Color(0xFF075B46));
-      expect(colors.onBrand, const Color(0xFF0B3B2C));
-      expect(colors.brandTint, const Color(0xFFDBF1DF));
-      expect(colors.heroStart, const Color(0xFFDDF3E2));
-      expect(colors.heroEnd, const Color(0xFFB7E5C4));
-      expect(colors.onHero, const Color(0xFF0B3B2C));
-      expect(colors.accentHarvest, const Color(0xFFD97706));
-      expect(colors.accentInfo, const Color(0xFF0284C7));
+      expect(colors.leafSurfaceAlt, const Color(0xFFF8FAF7));
+      expect(colors.leafMist50, const Color(0xFFEAF1EB));
+      expect(colors.leafMint200, const Color(0xFFC9DECF));
+      expect(colors.borderSubtle, const Color(0xFFD3DFD5));
+      expect(colors.brandPrimary, const Color(0xFF2F7D5B));
+      expect(colors.brandStrong, const Color(0xFF1E5B42));
+      expect(colors.onBrand, const Color(0xFFFFFFFF));
+      expect(colors.brandTint, const Color(0xFFDCEBE0));
+      expect(colors.glassSurface, const Color(0xF0FFFFFF));
+      expect(colors.glassBorder, const Color(0xFFD5E1D7));
+      expect(colors.glassHighlight, const Color(0x24FFFFFF));
+      expect(colors.heroStart, const Color(0xFF2F7D5B));
+      expect(colors.heroEnd, const Color(0xFF33805D));
+      expect(colors.onHero, const Color(0xFFFFFFFF));
+      expect(colors.accentHarvest, const Color(0xFF9A5A08));
+      expect(colors.accentHarvestTint, const Color(0xFFFBEFD9));
+      expect(colors.accentInfo, const Color(0xFF176F96));
+      expect(colors.accentInfoTint, const Color(0xFFE1F1F7));
       expect(
         colors.copyWith(brandPrimary: Colors.black).brandPrimary,
         Colors.black,
@@ -32,8 +39,89 @@ void main() {
       );
       expect(colors.lerp(colors, 0.5).bgPage, colors.bgPage);
       expect(colors.lerp(AppColors.dark, 0.5).onBrand, isNotNull);
+
+      // Dark mode uses muted sage tokens and more opaque neutral glass.
+      expect(dark.bgPage, const Color(0xFF111713));
+      expect(dark.bgSurface, const Color(0xFF171F1A));
+      expect(dark.brandPrimary, const Color(0xFF5F9C7D));
+      expect(dark.brandStrong, const Color(0xFF73A188));
+      expect(dark.onBrand, const Color(0xFF08150E));
+      expect(dark.glassSurface, const Color(0xF01A221D));
+      expect(dark.glassBorder, const Color(0xFF33433A));
+      expect(dark.glassHighlight, const Color(0x14FFFFFF));
+      expect(dark.heroStart, const Color(0xFF274B39));
+      expect(dark.heroEnd, const Color(0xFF1F3B2E));
+      expect(dark.onHero, const Color(0xFFE7EFE9));
     },
   );
+
+  testWidgets('FarmAmbientBackground is a flat canvas with no glow layers', (
+    tester,
+  ) async {
+    for (final (theme, expected) in [
+      (AppTheme.light(), AppColors.light.bgPage),
+      (AppTheme.dark(), AppColors.dark.bgPage),
+    ]) {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: theme,
+          home: const FarmAmbientBackground(
+            child: SizedBox(key: Key('flat_canvas_child')),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final farm = find.byType(FarmAmbientBackground);
+      expect(farm, findsOneWidget);
+      expect(find.byKey(const Key('flat_canvas_child')), findsOneWidget);
+      final colored = find.descendant(
+        of: farm,
+        matching: find.byType(ColoredBox),
+      );
+      expect(colored, findsOneWidget);
+      expect(tester.widget<ColoredBox>(colored).color, expected);
+      expect(
+        find.descendant(of: farm, matching: find.byType(DecoratedBox)),
+        findsNothing,
+      );
+      expect(
+        find.descendant(of: farm, matching: find.byType(BackdropFilter)),
+        findsNothing,
+      );
+    }
+  });
+
+  testWidgets('glass chrome defaults to restrained blur without dark sheen', (
+    tester,
+  ) async {
+    for (final (theme, isDark) in [
+      (AppTheme.light(), false),
+      (AppTheme.dark(), true),
+    ]) {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: theme,
+          home: const Scaffold(
+            body: FarmGlassSurface(
+              key: Key('glass_surface'),
+              child: Text('Glass body'),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final glassFinder = find.byKey(const Key('glass_surface'));
+      expect(tester.widget<FarmGlassSurface>(glassFinder).blur, 12);
+      final sheen = find.descendant(
+        of: glassFinder,
+        matching: find.byType(Positioned),
+      );
+      expect(sheen, isDark ? findsNothing : findsOneWidget);
+      expect(tester.takeException(), isNull);
+    }
+  });
 
   testWidgets('farm kit renders rounded green surfaces with large targets', (
     tester,

@@ -1,19 +1,22 @@
 # Taung Thu Mate Swe — design system baseline
 
 Generated with the installed `ui-ux-pro-max` Flutter guidance and adapted to
-the existing farm identity. The pale-green brand palette remains the source of
-truth; the new layer adds dark mode, a strict 8-point rhythm, glass surfaces
-on every card, and navigation/back-button rules.
+the existing farm identity. The matte medium-green palette remains the source
+of truth; the system keeps dark mode, a strict 8-point rhythm, restrained glass
+surfaces on cards, a Home-only floating top bar, and navigation/back-button
+rules.
 
 ## Visual direction
 
-- **Style:** Organic Biophilic + layered glass. Calm, professional, high
-  contrast, no generic purple gradients.
+- **Style:** Organic Biophilic + restrained glass. Matte, calm, professional,
+  high contrast, no ambient glow layers or generic purple gradients.
 - **Hierarchy:** full-bleed hero on Home → clear section headers → one primary
   action per card → supporting metadata in muted text.
-- **Surfaces:** pale sage canvas, glass cards over soft mint/amber ambience,
-  mint tinted sections, pale-green primary actions with dark-green ink. Amber
-  only for price/attention; sky blue only for weather/disease information.
+- **Surfaces:** flat sage canvas, restrained glass cards, tinted sections,
+  medium-green primary actions with white ink in light mode. Dark mode uses
+  muted sage/green accents and higher-opacity neutral glass with a much quieter
+  highlight so surfaces do not glare. Amber only for price/attention; sky blue
+  only for weather/disease information.
 
 ## 8-point grid
 
@@ -46,67 +49,94 @@ generous line-height (1.5) from `AppTheme`.
 
 ## Color tokens
 
-Semantic roles: `brandPrimary` is the pale fill for primary actions and
-badges; `brandStrong` is the dark-green (light mode) / bright mint (dark mode)
-foreground for text, icons, focus and indicators; `onBrand` is the ink drawn
-on `brandPrimary` fills. `ColorScheme.primary` maps to `brandStrong` so white
-`onPrimary` stays readable in light mode. SnackBar action text uses
-`brandPrimary` against the dark SnackBar background in both themes.
+Semantic roles: `brandPrimary` is the matte medium-green fill for primary
+actions and badges; `brandStrong` is the deep brand green (light mode) / muted
+sage (dark mode) foreground for text, icons, focus and indicators; `onBrand`
+is the ink drawn on `brandPrimary` fills (white in light mode, near-black
+green in dark mode). `ColorScheme.primary` maps to `brandStrong` so `onPrimary`
+stays readable. SnackBar action text uses `brandTint` in light mode and
+`brandPrimary` in dark mode against the SnackBar background.
 
 Light tokens:
 
-- `bgPage`: `#F2F8EE`, `bgSurface`: `#FFFFFF`, `leafSurfaceAlt`: `#F7FBF3`
-- `leafMist50`: `#EAF6E7`, `brandTint`: `#DBF1DF`
-- `brandPrimary`: pale green `#A9DEB7`
-- `brandStrong`: deep brand green `#075B46`, `onBrand`: `#0B3B2C`
-- `textMain`: `#143327`, `textMuted`: `#51685B`, `borderSubtle`: `#D6E7D4`
-- Heroes are pale green: `heroStart` `#DDF3E2`, `heroEnd` `#B7E5C4`,
-  `onHero` `#0B3B2C`
+- `bgPage`: `#F3F6F2`, `bgSurface`: `#FFFFFF`, `leafSurfaceAlt`: `#F8FAF7`
+- `leafMist50`: `#EAF1EB`, `leafMint200`: `#C9DECF`, `brandTint`: `#DCEBE0`
+- `brandPrimary`: medium green `#2F7D5B`, `brandStrong`: `#1E5B42`
+- `onBrand`: `#FFFFFF`, `leafMid`: `#2F7D5B`
+- `textMain`: `#18261D`, `textMuted`: `#56665B`, `borderSubtle`: `#D3DFD5`,
+  `shadowSoft`: `#140E261B`
+- Accents: harvest `#9A5A08` on `#FBEFD9`; info `#176F96` on `#E1F1F7`
+- Heroes are matte medium green: `heroStart` `#2F7D5B`, `heroEnd` `#33805D`,
+  `onHero` `#FFFFFF`
+- Glass: `glassSurface` `#F0FFFFFF`, `glassBorder` `#FFD5E1D7`,
+  `glassHighlight` `#24FFFFFF`
 
 Dark tokens:
 
-- `bgPage`: deep forest ink (`#07130F`), `bgSurface`: raised pine (`#0E1F19`)
-- `leafSurfaceAlt`: `#0B1914`, `leafMist50`: `#122920`, `brandTint`: `#173A2E`
-- `brandPrimary`: bright mint (`#7FE3B7`), `brandStrong`: `#9BF0C4`,
-  `onBrand`: `#042117`
-- `textMain`: `#EAF7EF`, `textMuted`: `#A9C4B6`, `borderSubtle`: `#244438`
-- Heroes stay deep: `heroStart` `#103B2E`, `heroEnd` `#1B5C47`,
-  `onHero` `#EAF7EF`
-- Ambient glows: translucent mint and amber radial lights behind glass.
+- `bgPage`: calm forest ink (`#111713`), `bgSurface`: raised pine (`#171F1A`)
+- `leafSurfaceAlt`: `#141B16`, `leafMist50`: `#1C2720`,
+  `leafMint200`: `#2A3A30`, `brandTint`: `#22362A`
+- `brandPrimary`: muted sage `#5F9C7D`, `brandStrong`: `#73A188`,
+  `onBrand`: `#08150E`, `leafMid`: `#4F7E64`
+- `textMain`: `#DCE5DE`, `textMuted`: `#A2B0A6`, `borderSubtle`: `#2F3D34`,
+  `shadowSoft`: `#80000000`
+- Accents: harvest `#C6924D` on `#33291A`; info `#7CAEBF` on `#1B2C33`
+- Heroes stay deep and muted: `heroStart` `#274B39`, `heroEnd` `#1F3B2E`,
+  `onHero` `#E7EFE9`
+- Glass: `glassSurface` `#F01A221D` (94% opaque neutral), `glassBorder`
+  `#FF33433A`, `glassHighlight` `#14FFFFFF`
+- There are no ambient glow tokens or radial glow layers in either theme.
 
-Glass surfaces use `FarmGlassSurface` with a default 18px `BackdropFilter`
-blur, a subtle `glassSurface` tint, a diagonal `glassHighlight` wash, a 1px
-specular top edge, and dual soft shadows. `FarmCard` renders its own glass
-layer internally (`ClipRRect` + `BackdropFilter` blur 14 + transparent
-`Card` + gradient `Ink`), so every card is glassmorphic without nesting a
-`FarmGlassSurface` inside it. In dark mode the ambient background sits behind
-the glass so surfaces pick up a soft green/gold glow without reducing text
-contrast. Bottom sheets stay solid (`bgSurface`) for readability; all tappable
+`FarmAmbientBackground` stays as the screen wrapper API but renders only a
+flat `ColoredBox(bgPage)` — no gradient or glow layers. Glass surfaces use
+`FarmGlassSurface` with a default 12px `BackdropFilter` blur, a restrained
+diagonal `glassHighlight` wash, a 1px border, and a single soft shadow. Light
+mode keeps a faint top highlight line; dark mode omits the specular top line so
+cards stay calm. `FarmCard` renders its own glass layer internally (`ClipRRect`
++ `BackdropFilter` blur 10 + transparent `Card` + gradient `Ink` + single soft
+shadow), so every card is glassmorphic without nesting a `FarmGlassSurface`
+inside it. Bottom sheets stay solid (`bgSurface`) for readability; all tappable
 cards keep the same 44dp+ targets and readable semantic text tokens.
 
 ## Floating chrome and navigation
 
-- **Top bar:** `home_top_bar` is a floating glass pill inside `SafeArea` with
-  12px side margins and radius 22. It holds the farmer logo
-  (`home_brand_logo` in `home_brand_medallion`, 38px, from
-  `assets/farmer.png`), the brand title (`home_app_title`), a 44px language
-  toggle (`locale_toggle_button`), and a 44px settings button
-  (`settings_button`). The logo stays visible at all widths, including 360px;
-  below 480px the title uses a compact 14.5px size and the toggle narrows to
-  88px (100px on wider layouts); the pending-sync pill only appears at 600px
-  and wider. It auto-hides after 28px of downward scroll (once past 12px),
-  returns on upward scroll, at the top, or on tab change, and stays pinned on
-  the Records tab. Hidden state uses `AnimatedSlide` + `IgnorePointer` +
+- **Top bar:** `home_top_bar` appears only on Home (and on the onboarding
+  location gate while it is locked); Shops, Market, and Records have no top
+  bar. It is a floating glass pill (blur 14) inside `SafeArea` with 12px side
+  margins and radius 22. It holds the farmer logo (`home_brand_logo` in
+  `home_brand_medallion`, 38px, from `assets/farmer.png`), the brand title
+  (`home_app_title`), a 44px language toggle (`locale_toggle_button`), and a
+  44px settings button (`settings_button`). The logo stays visible at all
+  widths, including 360px; below 480px the title uses a compact 14.5px size
+  and the toggle narrows to 88px (100px on wider layouts); the pending-sync
+  pill only appears at 600px and wider. It auto-hides after 28px of downward
+  scroll (once past 12px), returns on upward scroll, at the top, or when
+  returning to Home. Hidden state uses `AnimatedSlide` + `IgnorePointer` +
   `ExcludeSemantics`.
-- **Bottom navigation:** `farm_bottom_nav` is a glass dock (radius 24, height
-  68, 44px targets) wrapping a transparent `NavigationBar`; `extendBody` is
-  true. A small amber badge appears on Records when notes are pending.
-- **Desktop rail:** at 760px and wider, `farm_rail_nav` wraps a transparent
-  `NavigationRail` in the same glass panel below the top inset. Do not set
-  `elevation: 0` on `NavigationRail`; leave elevation null.
-- **Insets:** shell tabs receive `topInset = statusBarTop + 68` and
-  `bottomInset = 96` on mobile (24 on rail) so content clears the floating
-  chrome.
+- **Home hero:** `home_disease_hero` is full-bleed from the very top edge
+  (y = 0, behind the status bar and the floating top bar), with a rounded
+  bottom edge and content cleared via `FarmFullBleedHero.topPadding =
+  topBarInset + 24`. Hiding the top bar therefore reveals the hero/canvas,
+  never a blank strip. The hero uses the matte medium-green gradient with
+  white ink, no radial highlight, and a low-opacity `assets/farmer.png`
+  watermark (12% light / 10% dark). Status icons switch to light while the
+  hero sits behind the status bar and back to dark once it scrolls past; dark
+  mode always uses light status icons.
+- **Pushed screens:** routes that need back/title navigation keep a flat
+  `AppBar` styled with `backgroundColor: bgPage`, zero elevation and no bottom
+  border, and a theme-matched `systemOverlayStyle`. Tab content has no
+  `AppBar`.
+- **Bottom navigation:** `farm_bottom_nav` is a glass dock (blur 16, radius
+  24, height 68, 44px targets) wrapping a transparent `NavigationBar`;
+  `extendBody` is true. A small amber badge appears on Records when notes are
+  pending.
+- **Desktop rail:** at 760px and wider, `farm_rail_nav` (blur 14) wraps a
+  transparent `NavigationRail` in the same glass panel below the per-tab top
+  inset. Do not set `elevation: 0` on `NavigationRail`; leave elevation null.
+- **Insets:** Home receives `topBarInset = statusBarTop + 68` as hero internal
+  padding; Shops, Market, and Records receive `topInset = statusBarTop + 12`
+  (no top-bar reservation). All mobile tabs receive `bottomInset = 96`
+  (24 on rail) so content clears the bottom chrome.
 - **Labels:** Home / Shops / Market / Records in English; ပင်မ / ဆိုင်များ /
   ဈေးကွက် / မှတ်တမ်း in Myanmar.
 
@@ -123,8 +153,8 @@ cards keep the same 44dp+ targets and readable semantic text tokens.
 
 ## Shops tab
 
-- **Header:** one glass `shops_header_card` holds the `Farm shop` title,
-  `My orders` action, `Supplies` / `Shops` mode switch, search field, a
+- **Header:** one glass `shops_header_card` (blur 14) holds the `Farm shop`
+  title, `My orders` action, `Supplies` / `Shops` mode switch, search field, a
   `Filter & sort` row, and active filter chips.
 - **Weather:** a slim glass `shops_weather_tip` strip (blur 14, no label)
   shows a short weather-based shopping hint and hides when weather is
@@ -143,10 +173,10 @@ cards keep the same 44dp+ targets and readable semantic text tokens.
 - **Wide (≥720px):** sticky right-side glass panel, 296px wide, offset
   `right: 16` and `top: topInset + 16`. Feed list padding reserves
   `16 + 296 + 16 = 328px` on the right so cards never sit under the panel.
-- **Phone (<720px):** compact floating glass pill (`maxWidth: 236`), offset
-  `right: 16`, `bottom: bottomInset + 8` (plus any safe-area bottom when
-  `bottomInset == 0`) so it sits above the bottom navigation dock. Feed list
-  adds 84px bottom padding for the pill.
+- **Phone (<720px):** compact floating glass pill (blur 12, `maxWidth: 236`),
+  offset `right: 16`, `bottom: bottomInset + 8` (plus any safe-area bottom
+  when `bottomInset == 0`) so it sits above the bottom navigation dock. Feed
+  list adds 84px bottom padding for the pill.
 - Tapping either variant pushes `SellScreen`. `MarketScreen(onlyMine: true)`
   (Records → My posts) intentionally has no harvest banner.
 - Banner copy: “Sell your harvest” / “သီးနှံရောင်းမည်”, with the 1 tin = 15
@@ -188,7 +218,8 @@ cards keep the same 44dp+ targets and readable semantic text tokens.
 ## Component rules
 
 - Reuse `farm_ui_kit.dart` and theme tokens; screens do not invent one-off
-  colors or radii.
+  colors or radii, and do not add ambient glow/gradient backgrounds or bright
+  specular reflections in dark mode.
 - All tappables are at least 44dp high; primary buttons 48–54dp.
 - Respect 360px width in English and Myanmar, including wide test fonts.
 - Decorative icons are hidden from semantics; icon-only controls have labels.

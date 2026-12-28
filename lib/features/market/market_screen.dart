@@ -75,7 +75,7 @@ class MarketBanner extends StatelessWidget {
           tintColor: Color.lerp(colors.glassSurface, colors.leafMist50, 0.5)!,
           borderColor: colors.brandStrong.withValues(alpha: 0.20),
           radius: 20,
-          blur: 16,
+          blur: 12,
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
           onTap: onTap,
           child: Row(

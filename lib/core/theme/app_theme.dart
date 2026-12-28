@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 @immutable
 class AppColors extends ThemeExtension<AppColors> {
@@ -21,13 +22,11 @@ class AppColors extends ThemeExtension<AppColors> {
     required this.accentHarvestTint,
     required this.accentInfo,
     required this.accentInfoTint,
-    this.ambientGlowA = const Color(0x00075B46),
-    this.ambientGlowB = const Color(0x00D97706),
-    this.glassSurface = const Color(0xCCFFFFFF),
-    this.glassBorder = const Color(0x80FFFFFF),
-    this.glassHighlight = const Color(0x66FFFFFF),
-    this.heroStart = const Color(0xFF075B46),
-    this.heroEnd = const Color(0xFF2F7D5B),
+    this.glassSurface = const Color(0xF0FFFFFF),
+    this.glassBorder = const Color(0xFFD5E1D7),
+    this.glassHighlight = const Color(0x24FFFFFF),
+    this.heroStart = const Color(0xFF2F7D5B),
+    this.heroEnd = const Color(0xFF33805D),
     this.onHero = const Color(0xFFFFFFFF),
   });
 
@@ -40,7 +39,7 @@ class AppColors extends ThemeExtension<AppColors> {
   final Color textMain;
   final Color textMuted;
 
-  /// Pale green primary action fill used for brand buttons and highlights.
+  /// Medium green primary action fill used for brand buttons and highlights.
   final Color brandPrimary;
 
   /// Deep brand-green ink for text, icons and focus states on light surfaces.
@@ -56,9 +55,7 @@ class AppColors extends ThemeExtension<AppColors> {
   final Color accentInfo;
   final Color accentInfoTint;
 
-  /// Soft radial lights rendered behind layered glass surfaces.
-  final Color ambientGlowA;
-  final Color ambientGlowB;
+  /// Restrained glass tint, border and subtle top wash.
   final Color glassSurface;
   final Color glassBorder;
   final Color glassHighlight;
@@ -69,61 +66,57 @@ class AppColors extends ThemeExtension<AppColors> {
   final Color onHero;
 
   static const AppColors light = AppColors(
-    bgPage: Color(0xFFF2F8EE),
+    bgPage: Color(0xFFF3F6F2),
     bgSurface: Color(0xFFFFFFFF),
-    leafSurfaceAlt: Color(0xFFF7FBF3),
-    leafMist50: Color(0xFFEAF6E7),
-    leafMint200: Color(0xFFC4E7C8),
-    borderSubtle: Color(0xFFD6E7D4),
-    textMain: Color(0xFF143327),
-    textMuted: Color(0xFF51685B),
-    brandPrimary: Color(0xFFA9DEB7),
-    brandStrong: Color(0xFF075B46),
-    onBrand: Color(0xFF0B3B2C),
-    brandTint: Color(0xFFDBF1DF),
+    leafSurfaceAlt: Color(0xFFF8FAF7),
+    leafMist50: Color(0xFFEAF1EB),
+    leafMint200: Color(0xFFC9DECF),
+    borderSubtle: Color(0xFFD3DFD5),
+    textMain: Color(0xFF18261D),
+    textMuted: Color(0xFF56665B),
+    brandPrimary: Color(0xFF2F7D5B),
+    brandStrong: Color(0xFF1E5B42),
+    onBrand: Color(0xFFFFFFFF),
+    brandTint: Color(0xFFDCEBE0),
     leafMid: Color(0xFF2F7D5B),
-    shadowSoft: Color(0x14053D2E),
-    accentHarvest: Color(0xFFD97706),
-    accentHarvestTint: Color(0xFFFEF3C7),
-    accentInfo: Color(0xFF0284C7),
-    accentInfoTint: Color(0xFFE0F2FE),
-    ambientGlowA: Color(0x362F7D5B),
-    ambientGlowB: Color(0x22D97706),
-    glassSurface: Color(0xC4FFFFFF),
-    glassBorder: Color(0xB8FFFFFF),
-    glassHighlight: Color(0x99FFFFFF),
-    heroStart: Color(0xFFDDF3E2),
-    heroEnd: Color(0xFFB7E5C4),
-    onHero: Color(0xFF0B3B2C),
+    shadowSoft: Color(0x140E261B),
+    accentHarvest: Color(0xFF9A5A08),
+    accentHarvestTint: Color(0xFFFBEFD9),
+    accentInfo: Color(0xFF176F96),
+    accentInfoTint: Color(0xFFE1F1F7),
+    glassSurface: Color(0xF0FFFFFF),
+    glassBorder: Color(0xFFD5E1D7),
+    glassHighlight: Color(0x24FFFFFF),
+    heroStart: Color(0xFF2F7D5B),
+    heroEnd: Color(0xFF33805D),
+    onHero: Color(0xFFFFFFFF),
   );
 
   static const AppColors dark = AppColors(
-    bgPage: Color(0xFF07130F),
-    bgSurface: Color(0xFF0E1F19),
-    leafSurfaceAlt: Color(0xFF0B1914),
-    leafMist50: Color(0xFF122920),
-    leafMint200: Color(0xFF1F4739),
-    borderSubtle: Color(0xFF244438),
-    textMain: Color(0xFFEAF7EF),
-    textMuted: Color(0xFFA9C4B6),
-    brandPrimary: Color(0xFF7FE3B7),
-    brandStrong: Color(0xFF9BF0C4),
-    onBrand: Color(0xFF042117),
-    brandTint: Color(0xFF173A2E),
-    leafMid: Color(0xFF56B894),
-    shadowSoft: Color(0x66000000),
-    accentHarvest: Color(0xFFF5B04C),
-    accentHarvestTint: Color(0xFF3A2A12),
-    accentInfo: Color(0xFF5CC8F5),
-    accentInfoTint: Color(0xFF123042),
-    ambientGlowA: Color(0x5934C391),
-    ambientGlowB: Color(0x3BD97706),
-    glassSurface: Color(0x9410211B),
-    glassBorder: Color(0x477FE3B7),
-    glassHighlight: Color(0x2E7FE3B7),
-    heroStart: Color(0xFF103B2E),
-    heroEnd: Color(0xFF1B5C47),
-    onHero: Color(0xFFEAF7EF),
+    bgPage: Color(0xFF111713),
+    bgSurface: Color(0xFF171F1A),
+    leafSurfaceAlt: Color(0xFF141B16),
+    leafMist50: Color(0xFF1C2720),
+    leafMint200: Color(0xFF2A3A30),
+    borderSubtle: Color(0xFF2F3D34),
+    textMain: Color(0xFFDCE5DE),
+    textMuted: Color(0xFFA2B0A6),
+    brandPrimary: Color(0xFF5F9C7D),
+    brandStrong: Color(0xFF73A188),
+    onBrand: Color(0xFF08150E),
+    brandTint: Color(0xFF22362A),
+    leafMid: Color(0xFF4F7E64),
+    shadowSoft: Color(0x80000000),
+    accentHarvest: Color(0xFFC6924D),
+    accentHarvestTint: Color(0xFF33291A),
+    accentInfo: Color(0xFF7CAEBF),
+    accentInfoTint: Color(0xFF1B2C33),
+    glassSurface: Color(0xF01A221D),
+    glassBorder: Color(0xFF33433A),
+    glassHighlight: Color(0x14FFFFFF),
+    heroStart: Color(0xFF274B39),
+    heroEnd: Color(0xFF1F3B2E),
+    onHero: Color(0xFFE7EFE9),
   );
 
   @override
@@ -146,8 +139,6 @@ class AppColors extends ThemeExtension<AppColors> {
     Color? accentHarvestTint,
     Color? accentInfo,
     Color? accentInfoTint,
-    Color? ambientGlowA,
-    Color? ambientGlowB,
     Color? glassSurface,
     Color? glassBorder,
     Color? glassHighlight,
@@ -174,8 +165,6 @@ class AppColors extends ThemeExtension<AppColors> {
       accentHarvestTint: accentHarvestTint ?? this.accentHarvestTint,
       accentInfo: accentInfo ?? this.accentInfo,
       accentInfoTint: accentInfoTint ?? this.accentInfoTint,
-      ambientGlowA: ambientGlowA ?? this.ambientGlowA,
-      ambientGlowB: ambientGlowB ?? this.ambientGlowB,
       glassSurface: glassSurface ?? this.glassSurface,
       glassBorder: glassBorder ?? this.glassBorder,
       glassHighlight: glassHighlight ?? this.glassHighlight,
@@ -211,8 +200,6 @@ class AppColors extends ThemeExtension<AppColors> {
       )!,
       accentInfo: Color.lerp(accentInfo, other.accentInfo, t)!,
       accentInfoTint: Color.lerp(accentInfoTint, other.accentInfoTint, t)!,
-      ambientGlowA: Color.lerp(ambientGlowA, other.ambientGlowA, t)!,
-      ambientGlowB: Color.lerp(ambientGlowB, other.ambientGlowB, t)!,
       glassSurface: Color.lerp(glassSurface, other.glassSurface, t)!,
       glassBorder: Color.lerp(glassBorder, other.glassBorder, t)!,
       glassHighlight: Color.lerp(glassHighlight, other.glassHighlight, t)!,
@@ -285,6 +272,15 @@ class AppTheme {
     final lineHeight = isMyanmar ? 1.5 : 1.4;
     final fontFamily = isMyanmar ? 'NotoSansMyanmar' : 'NotoSans';
     final fontFallback = isMyanmar ? ['NotoSans'] : ['NotoSansMyanmar'];
+    final statusOverlayStyle =
+        (isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark)
+            .copyWith(
+              statusBarColor: Colors.transparent,
+              systemNavigationBarColor: colors.bgPage,
+              systemNavigationBarIconBrightness: isDark
+                  ? Brightness.light
+                  : Brightness.dark,
+            );
 
     final baseScheme =
         ColorScheme.fromSeed(
@@ -295,7 +291,7 @@ class AppTheme {
           primary: colors.brandStrong,
           onPrimary: isDark ? colors.onBrand : Colors.white,
           secondary: colors.accentInfo,
-          onSecondary: isDark ? const Color(0xFF042117) : Colors.white,
+          onSecondary: isDark ? colors.onBrand : Colors.white,
           surface: colors.bgSurface,
           onSurface: colors.textMain,
           onSurfaceVariant: colors.textMuted,
@@ -427,11 +423,12 @@ class AppTheme {
       splashColor: colors.brandStrong.withValues(alpha: 0.10),
       highlightColor: colors.brandStrong.withValues(alpha: 0.06),
       appBarTheme: AppBarTheme(
-        backgroundColor: colors.bgSurface,
+        backgroundColor: colors.bgPage,
         foregroundColor: colors.textMain,
         elevation: 0,
         scrolledUnderElevation: 0,
         surfaceTintColor: Colors.transparent,
+        systemOverlayStyle: statusOverlayStyle,
         toolbarHeight: 60,
         iconTheme: IconThemeData(color: colors.brandStrong),
         titleTextStyle: TextStyle(
@@ -441,7 +438,6 @@ class AppTheme {
           fontSize: 17,
           fontWeight: FontWeight.w600,
         ),
-        shape: Border(bottom: BorderSide(color: colors.borderSubtle, width: 1)),
       ),
       cardTheme: CardThemeData(
         color: colors.bgSurface,
@@ -628,7 +624,7 @@ class AppTheme {
           fontFamily: fontFamily,
           fontFamilyFallback: fontFallback,
         ),
-        actionTextColor: colors.brandPrimary,
+        actionTextColor: isDark ? colors.brandPrimary : colors.brandTint,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
       listTileTheme: ListTileThemeData(

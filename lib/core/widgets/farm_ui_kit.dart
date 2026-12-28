@@ -275,9 +275,9 @@ class FarmCard extends StatelessWidget {
       begin: Alignment.topLeft,
       end: Alignment.bottomRight,
       colors: [
-        Color.lerp(baseTint, colors.glassHighlight, isDark ? 0.36 : 0.48)!,
+        Color.lerp(baseTint, colors.glassHighlight, isDark ? 0.12 : 0.20)!,
         baseTint,
-        Color.lerp(baseTint, colors.brandTint, isDark ? 0.14 : 0.18)!,
+        Color.lerp(baseTint, colors.brandTint, isDark ? 0.08 : 0.12)!,
       ],
       stops: const [0, 0.42, 1],
     );
@@ -299,7 +299,7 @@ class FarmCard extends StatelessWidget {
     Widget card = ClipRRect(
       borderRadius: BorderRadius.circular(radius),
       child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+        filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
         child: Card(
           margin: EdgeInsets.zero,
           color: Colors.transparent,
@@ -318,8 +318,8 @@ class FarmCard extends StatelessWidget {
         boxShadow: [
           BoxShadow(
             color: colors.shadowSoft,
-            blurRadius: 18,
-            offset: const Offset(0, 6),
+            blurRadius: 14,
+            offset: const Offset(0, 4),
           ),
         ],
       ),
@@ -332,8 +332,8 @@ class FarmCard extends StatelessWidget {
   }
 }
 
-/// Root backdrop with soft ambient radial lights. Place behind glass surfaces
-/// so dark-mode cards pick up a subtle mint/amber glow without hurting contrast.
+/// Flat page canvas behind app content. Keeps the `FarmAmbientBackground`
+/// wrapper API for existing screens without adding gradients or glow layers.
 class FarmAmbientBackground extends StatelessWidget {
   const FarmAmbientBackground({super.key, required this.child});
 
@@ -341,85 +341,11 @@ class FarmAmbientBackground extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.appColors;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [
-            Color.lerp(colors.bgPage, colors.ambientGlowA, 0.48) ??
-                colors.bgPage,
-            colors.bgPage,
-            Color.lerp(colors.bgPage, colors.ambientGlowB, 0.28) ??
-                colors.bgPage,
-          ],
-          stops: const [0, 0.42, 1],
-        ),
-      ),
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          IgnorePointer(
-            child: Stack(
-              children: [
-                Positioned(
-                  top: -110,
-                  right: -96,
-                  child: _AmbientGlow(color: colors.ambientGlowA, size: 320),
-                ),
-                Positioned(
-                  top: 260,
-                  left: -130,
-                  child: _AmbientGlow(color: colors.ambientGlowB, size: 300),
-                ),
-                if (isDark)
-                  Positioned(
-                    bottom: -90,
-                    right: -80,
-                    child: _AmbientGlow(
-                      color: colors.ambientGlowA.withValues(alpha: 0.72),
-                      size: 280,
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          child,
-        ],
-      ),
-    );
+    return ColoredBox(color: context.appColors.bgPage, child: child);
   }
 }
 
-class _AmbientGlow extends StatelessWidget {
-  const _AmbientGlow({required this.color, required this.size});
-
-  final Color color;
-  final double size;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        gradient: RadialGradient(
-          colors: [
-            color,
-            color.withValues(alpha: color.a * 0.45),
-            color.withValues(alpha: 0),
-          ],
-          stops: const [0, 0.52, 1],
-        ),
-      ),
-    );
-  }
-}
-
-/// Translucent blurred surface layered over [FarmAmbientBackground]. Use for
+/// Restrained blurred surface layered over the flat page canvas. Use for
 /// floating chrome and hero-adjacent cards; dense lists should keep using
 /// [FarmCard] for contrast.
 class FarmGlassSurface extends StatelessWidget {
@@ -429,7 +355,7 @@ class FarmGlassSurface extends StatelessWidget {
     this.padding = const EdgeInsets.all(16),
     this.margin = EdgeInsets.zero,
     this.radius = FarmLayout.radiusHero,
-    this.blur = 18,
+    this.blur = 12,
     this.tintColor,
     this.borderColor,
     this.onTap,
@@ -457,15 +383,14 @@ class FarmGlassSurface extends StatelessWidget {
       side: BorderSide(color: edge, width: 1),
     );
 
-    // A top-left specular wash gives the surface a deliberate glass edge
-    // instead of looking like a flat translucent card.
+    // A restrained top-left wash keeps a glass edge without a bright sheen.
     final glassGradient = LinearGradient(
       begin: Alignment.topLeft,
       end: Alignment.bottomRight,
       colors: [
-        Color.lerp(baseTint, colors.glassHighlight, isDark ? 0.42 : 0.55)!,
+        Color.lerp(baseTint, colors.glassHighlight, isDark ? 0.12 : 0.20)!,
         baseTint,
-        Color.lerp(baseTint, colors.brandTint, isDark ? 0.16 : 0.22)!,
+        Color.lerp(baseTint, colors.brandTint, isDark ? 0.06 : 0.10)!,
       ],
       stops: const [0, 0.42, 1],
     );
@@ -482,26 +407,27 @@ class FarmGlassSurface extends StatelessWidget {
         ),
         child: Stack(
           children: [
-            Positioned(
-              top: 0,
-              left: 18,
-              right: 18,
-              child: IgnorePointer(
-                child: Container(
-                  height: 1,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(1),
-                    gradient: LinearGradient(
-                      colors: [
-                        colors.glassHighlight.withValues(alpha: 0),
-                        colors.glassHighlight,
-                        colors.glassHighlight.withValues(alpha: 0),
-                      ],
+            if (!isDark)
+              Positioned(
+                top: 0,
+                left: 18,
+                right: 18,
+                child: IgnorePointer(
+                  child: Container(
+                    height: 1,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(1),
+                      gradient: LinearGradient(
+                        colors: [
+                          colors.glassHighlight.withValues(alpha: 0),
+                          colors.glassHighlight,
+                          colors.glassHighlight.withValues(alpha: 0),
+                        ],
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
             if (onTap == null)
               Padding(padding: padding, child: child)
             else
@@ -533,13 +459,8 @@ class FarmGlassSurface extends StatelessWidget {
           boxShadow: [
             BoxShadow(
               color: colors.shadowSoft,
-              blurRadius: 26,
-              offset: const Offset(0, 10),
-            ),
-            BoxShadow(
-              color: colors.brandStrong.withValues(alpha: isDark ? 0.12 : 0.08),
-              blurRadius: 18,
-              offset: const Offset(0, 4),
+              blurRadius: isDark ? 18 : 22,
+              offset: Offset(0, isDark ? 6 : 8),
             ),
           ],
         ),
@@ -553,8 +474,8 @@ class FarmGlassSurface extends StatelessWidget {
   }
 }
 
-/// Full-bleed editorial hero with gradient, ambient highlights and one primary
-/// action. The caller supplies the action button so contrast colors stay clear.
+/// Full-bleed matte hero with one primary action. The caller supplies the
+/// action button so contrast colors stay clear.
 class FarmFullBleedHero extends StatelessWidget {
   const FarmFullBleedHero({
     super.key,
@@ -564,6 +485,7 @@ class FarmFullBleedHero extends StatelessWidget {
     this.action,
     this.badge,
     this.assetImage = 'assets/farmer.png',
+    this.topPadding = 24,
   });
 
   final IconData icon;
@@ -572,6 +494,10 @@ class FarmFullBleedHero extends StatelessWidget {
   final Widget? action;
   final Widget? badge;
   final String? assetImage;
+
+  /// Space above the hero content. Callers extending the hero behind the
+  /// status bar or floating chrome pass their full top clearance here.
+  final double topPadding;
 
   @override
   Widget build(BuildContext context) {
@@ -589,38 +515,19 @@ class FarmFullBleedHero extends StatelessWidget {
         ),
         child: Stack(
           children: [
-            Positioned(
-              top: -72,
-              right: -56,
-              child: IgnorePointer(
-                child: Container(
-                  width: 232,
-                  height: 232,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: RadialGradient(
-                      colors: [
-                        colors.onHero.withValues(alpha: isDark ? 0.20 : 0.16),
-                        colors.onHero.withValues(alpha: 0),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
             if (assetImage != null)
               Positioned(
                 right: 4,
                 bottom: 4,
                 child: IgnorePointer(
                   child: Opacity(
-                    opacity: isDark ? 0.12 : 0.16,
+                    opacity: isDark ? 0.10 : 0.12,
                     child: Image.asset(assetImage!, width: 132, height: 132),
                   ),
                 ),
               ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 24, 20, 28),
+              padding: EdgeInsets.fromLTRB(20, topPadding, 20, 28),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -664,7 +571,7 @@ class FarmFullBleedHero extends StatelessWidget {
                               style: Theme.of(context).textTheme.bodySmall
                                   ?.copyWith(
                                     color: colors.onHero.withValues(
-                                      alpha: 0.86,
+                                      alpha: 0.97,
                                     ),
                                     fontSize: 13.5,
                                     height: 1.42,
@@ -706,7 +613,7 @@ class FarmBackButton extends StatelessWidget {
   }
 }
 
-/// Pale mint hero used for the primary action on a screen.
+/// Tinted hero card used for the primary action on a screen.
 class FarmHeroCard extends StatelessWidget {
   const FarmHeroCard({
     super.key,

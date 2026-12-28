@@ -41,7 +41,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   DateTime? _lastExitBackAt;
   bool _locationSetupWasCompleted = false;
   bool _topBarVisible = true;
+  bool _heroBehindStatusBar = true;
   double _scrollAccumulator = 0;
+  final GlobalKey _heroMeasureKey = GlobalKey();
 
   // First-time / offline location picker state
   String _selectedRegionId = kMyanmarRegions.first.id;
@@ -71,9 +73,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 
   bool _handleScrollNotification(ScrollNotification notification) {
-    // Records keeps its pinned tabs; other tabs hide the floating bar while
-    // scrolling down and bring it back on scroll up or near the top.
-    if (_selectedIndex == 3 || notification.metrics.axis != Axis.vertical) {
+    // Only Home carries the floating top bar; it hides while scrolling down
+    // and returns on scroll up or near the top.
+    if (_selectedIndex != 0 || notification.metrics.axis != Axis.vertical) {
       return false;
     }
     if (notification.depth != 0) return false;
@@ -81,8 +83,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       _scrollAccumulator = 0;
     }
     if (notification is ScrollUpdateNotification) {
-      final delta = notification.scrollDelta ?? 0;
       final pixels = notification.metrics.pixels;
+      final heroBox = _heroMeasureKey.currentContext?.findRenderObject();
+      final statusTop = MediaQuery.paddingOf(context).top;
+      final heroBehindStatusBar =
+          heroBox is! RenderBox || pixels <= heroBox.size.height - statusTop;
+      if (heroBehindStatusBar != _heroBehindStatusBar) {
+        setState(() => _heroBehindStatusBar = heroBehindStatusBar);
+      }
+      final delta = notification.scrollDelta ?? 0;
       if (pixels <= 12) {
         _setTopBarVisible(true);
         _scrollAccumulator = 0;
@@ -102,11 +111,19 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   void _handleBack(bool didPop, Object? result) {
     if (didPop) return;
     if (_tabHistory.isNotEmpty) {
-      setState(() => _selectedIndex = _tabHistory.removeLast());
+      setState(() {
+        _selectedIndex = _tabHistory.removeLast();
+        _topBarVisible = true;
+        _scrollAccumulator = 0;
+      });
       return;
     }
     if (_selectedIndex != 0) {
-      setState(() => _selectedIndex = 0);
+      setState(() {
+        _selectedIndex = 0;
+        _topBarVisible = true;
+        _scrollAccumulator = 0;
+      });
       return;
     }
     final now = DateTime.now();
@@ -229,7 +246,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         child: FarmGlassSurface(
           key: const Key('home_top_bar'),
           radius: 22,
-          blur: 22,
+          blur: 14,
           tintColor: ribbonTint,
           borderColor: ribbonBorder,
           padding: EdgeInsets.symmetric(
@@ -396,7 +413,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       child: FarmGlassSurface(
         key: const Key('farm_bottom_nav'),
         radius: 24,
-        blur: 24,
+        blur: 16,
         padding: const EdgeInsets.all(3),
         child: NavigationBar(
           selectedIndex: _selectedIndex,
@@ -458,7 +475,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       child: FarmGlassSurface(
         key: const Key('farm_rail_nav'),
         radius: 24,
-        blur: 22,
+        blur: 14,
         padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
         child: NavigationRail(
           selectedIndex: _selectedIndex,
@@ -523,163 +540,190 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final screenWidth = MediaQuery.sizeOf(context).width;
     final useRail = screenWidth >= 760 && !isLockedToOnboarding;
 
-    return PopScope(
-      canPop: false,
-      onPopInvokedWithResult: _handleBack,
-      child: Scaffold(
-        extendBody: true,
-        body: FarmAmbientBackground(
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final useRailLayout =
-                  constraints.maxWidth >= 760 && !isLockedToOnboarding;
-              final statusTop = MediaQuery.paddingOf(context).top;
-              final topInset = statusTop + 68;
-              final bottomInset = useRailLayout ? 24.0 : 96.0;
-              final topBar = _buildTopBar(
-                context,
-                l10n,
-                colors,
-                isMyanmar,
-                isLockedToOnboarding,
-                pendingCount,
-                compact: constraints.maxWidth < 480,
-                showPendingBadge: constraints.maxWidth >= 600,
-              );
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final useHeroStatusIcons =
+        !isLockedToOnboarding && _selectedIndex == 0 && _heroBehindStatusBar;
+    final statusOverlayStyle =
+        (isDark || useHeroStatusIcons
+                ? SystemUiOverlayStyle.light
+                : SystemUiOverlayStyle.dark)
+            .copyWith(
+              statusBarColor: Colors.transparent,
+              systemNavigationBarColor: colors.bgPage,
+              systemNavigationBarIconBrightness: isDark
+                  ? Brightness.light
+                  : Brightness.dark,
+            );
 
-              Widget shellContent;
-              if (isLockedToOnboarding) {
-                shellContent = Padding(
-                  padding: EdgeInsets.only(top: topInset),
-                  child: _buildRequiredLocationGate(
-                    context,
-                    l10n,
-                    colors,
-                    isMyanmar,
-                    canCancel: _locationSetupWasCompleted,
-                  ),
-                );
-              } else {
-                final tabs = IndexedStack(
-                  index: _selectedIndex,
-                  children: [
-                    _buildAssistantFrontScreen(
-                      context,
-                      l10n,
-                      colors,
-                      isMyanmar,
-                      locationState,
-                      topInset: topInset,
-                      bottomInset: bottomInset,
-                    ),
-                    ShopsTab(topInset: topInset, bottomInset: bottomInset),
-                    if (_selectedIndex == 2)
-                      MarketScreen(topInset: topInset, bottomInset: bottomInset)
-                    else
-                      const SizedBox.shrink(),
-                    if (_selectedIndex == 3)
-                      DefaultTabController(
-                        length: 2,
-                        child: Column(
-                          children: [
-                            Padding(
-                              padding: EdgeInsets.only(top: topInset),
-                              child: TabBar(
-                                tabs: [
-                                  Tab(
-                                    text: isMyanmar
-                                        ? 'ကျွန်ုပ်၏ပို့စ်များ'
-                                        : 'My posts',
-                                  ),
-                                  Tab(
-                                    text: isMyanmar
-                                        ? 'လယ်ယာမှတ်တမ်း'
-                                        : 'Farm records',
-                                  ),
-                                ],
-                              ),
-                            ),
-                            Expanded(
-                              child: TabBarView(
-                                children: [
-                                  MarketScreen(
-                                    onlyMine: true,
-                                    bottomInset: bottomInset,
-                                  ),
-                                  ObservationsScreen(
-                                    showAppBar: false,
-                                    bottomInset: bottomInset,
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      )
-                    else
-                      const SizedBox.shrink(),
-                  ],
-                );
-                final scrollableTabs = NotificationListener<ScrollNotification>(
-                  onNotification: _handleScrollNotification,
-                  child: tabs,
-                );
-                if (!useRailLayout) {
-                  shellContent = scrollableTabs;
-                } else {
-                  shellContent = Row(
-                    children: [
-                      _buildGlassRail(
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: statusOverlayStyle,
+      child: PopScope(
+        canPop: false,
+        onPopInvokedWithResult: _handleBack,
+        child: Scaffold(
+          extendBody: true,
+          body: FarmAmbientBackground(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final useRailLayout =
+                    constraints.maxWidth >= 760 && !isLockedToOnboarding;
+                final statusTop = MediaQuery.paddingOf(context).top;
+                final topBarInset = statusTop + 68;
+                final tabTopInset = statusTop + 12;
+                final bottomInset = useRailLayout ? 24.0 : 96.0;
+                final showTopBar = isLockedToOnboarding || _selectedIndex == 0;
+                final topBar = showTopBar
+                    ? _buildTopBar(
                         context,
                         l10n,
                         colors,
                         isMyanmar,
-                        topInset,
+                        isLockedToOnboarding,
+                        pendingCount,
+                        compact: constraints.maxWidth < 480,
+                        showPendingBadge: constraints.maxWidth >= 600,
+                      )
+                    : null;
+
+                Widget shellContent;
+                if (isLockedToOnboarding) {
+                  shellContent = Padding(
+                    padding: EdgeInsets.only(top: topBarInset),
+                    child: _buildRequiredLocationGate(
+                      context,
+                      l10n,
+                      colors,
+                      isMyanmar,
+                      canCancel: _locationSetupWasCompleted,
+                    ),
+                  );
+                } else {
+                  final tabs = IndexedStack(
+                    index: _selectedIndex,
+                    children: [
+                      _buildAssistantFrontScreen(
+                        context,
+                        l10n,
+                        colors,
+                        isMyanmar,
+                        locationState,
+                        topInset: topBarInset,
+                        bottomInset: bottomInset,
                       ),
-                      VerticalDivider(width: 1, color: colors.borderSubtle),
-                      Expanded(
-                        child: Center(
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 1100),
-                            child: scrollableTabs,
+                      ShopsTab(topInset: tabTopInset, bottomInset: bottomInset),
+                      if (_selectedIndex == 2)
+                        MarketScreen(
+                          topInset: tabTopInset,
+                          bottomInset: bottomInset,
+                        )
+                      else
+                        const SizedBox.shrink(),
+                      if (_selectedIndex == 3)
+                        DefaultTabController(
+                          length: 2,
+                          child: Column(
+                            children: [
+                              Padding(
+                                padding: EdgeInsets.only(top: tabTopInset),
+                                child: TabBar(
+                                  tabs: [
+                                    Tab(
+                                      text: isMyanmar
+                                          ? 'ကျွန်ုပ်၏ပို့စ်များ'
+                                          : 'My posts',
+                                    ),
+                                    Tab(
+                                      text: isMyanmar
+                                          ? 'လယ်ယာမှတ်တမ်း'
+                                          : 'Farm records',
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Expanded(
+                                child: TabBarView(
+                                  children: [
+                                    MarketScreen(
+                                      onlyMine: true,
+                                      bottomInset: bottomInset,
+                                    ),
+                                    ObservationsScreen(
+                                      showAppBar: false,
+                                      bottomInset: bottomInset,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        )
+                      else
+                        const SizedBox.shrink(),
+                    ],
+                  );
+                  final scrollableTabs =
+                      NotificationListener<ScrollNotification>(
+                        onNotification: _handleScrollNotification,
+                        child: tabs,
+                      );
+                  if (!useRailLayout) {
+                    shellContent = scrollableTabs;
+                  } else {
+                    shellContent = Row(
+                      children: [
+                        _buildGlassRail(
+                          context,
+                          l10n,
+                          colors,
+                          isMyanmar,
+                          _selectedIndex == 0 ? topBarInset : tabTopInset,
+                        ),
+                        VerticalDivider(width: 1, color: colors.borderSubtle),
+                        Expanded(
+                          child: Center(
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 1100),
+                              child: scrollableTabs,
+                            ),
+                          ),
+                        ),
+                      ],
+                    );
+                  }
+                }
+
+                return Stack(
+                  children: [
+                    Positioned.fill(child: shellContent),
+                    if (topBar != null)
+                      Positioned(
+                        top: 0,
+                        left: 0,
+                        right: 0,
+                        child: AnimatedSlide(
+                          offset: _topBarVisible
+                              ? Offset.zero
+                              : const Offset(0, -1.4),
+                          duration: const Duration(milliseconds: 220),
+                          curve: Curves.easeOutCubic,
+                          child: IgnorePointer(
+                            ignoring: !_topBarVisible,
+                            child: ExcludeSemantics(
+                              excluding: !_topBarVisible,
+                              child: topBar,
+                            ),
                           ),
                         ),
                       ),
-                    ],
-                  );
-                }
-              }
-
-              return Stack(
-                children: [
-                  Positioned.fill(child: shellContent),
-                  Positioned(
-                    top: 0,
-                    left: 0,
-                    right: 0,
-                    child: AnimatedSlide(
-                      offset: _topBarVisible
-                          ? Offset.zero
-                          : const Offset(0, -1.4),
-                      duration: const Duration(milliseconds: 220),
-                      curve: Curves.easeOutCubic,
-                      child: IgnorePointer(
-                        ignoring: !_topBarVisible,
-                        child: ExcludeSemantics(
-                          excluding: !_topBarVisible,
-                          child: topBar,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              );
-            },
+                  ],
+                );
+              },
+            ),
           ),
+          bottomNavigationBar: isLockedToOnboarding || useRail
+              ? null
+              : _buildBottomNav(context, l10n, colors, isMyanmar, pendingCount),
         ),
-        bottomNavigationBar: isLockedToOnboarding || useRail
-            ? null
-            : _buildBottomNav(context, l10n, colors, isMyanmar, pendingCount),
       ),
     );
   }
@@ -907,9 +951,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final scanSession = ref.watch(scanSessionControllerProvider);
 
     return ListView(
-      padding: EdgeInsets.only(top: topInset, bottom: bottomInset),
+      padding: EdgeInsets.only(bottom: bottomInset),
       children: [
-        _buildDiseaseHero(context, l10n, colors),
+        SizedBox(
+          key: _heroMeasureKey,
+          child: _buildDiseaseHero(context, l10n, colors, topInset: topInset),
+        ),
         if (scanSession.isRunning) ...[
           const SizedBox(height: 12),
           Padding(
@@ -1152,8 +1199,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   Widget _buildDiseaseHero(
     BuildContext context,
     AppLocalizations l10n,
-    AppColors colors,
-  ) {
+    AppColors colors, {
+    required double topInset,
+  }) {
     return FarmFullBleedHero(
       key: const Key('home_disease_hero'),
       icon: Icons.biotech_outlined,
@@ -1162,6 +1210,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         'Take a photo of a sick leaf. See what to do next.',
         'နာနေသော အရွက်ကို ဓာတ်ပုံရိုက်ပါ။ နောက်ဘာလုပ်ရမလဲ ကြည့်ပါ။',
       ),
+      topPadding: topInset + 24,
       action: FarmActionButton(
         buttonKey: const Key('disease_scan_button'),
         label: context.tr('Scan a leaf', 'အရွက်စစ်ဆေးမည်'),
