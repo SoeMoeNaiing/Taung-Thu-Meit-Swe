@@ -143,11 +143,13 @@ class _ShopsAppBarDelegate extends SliverPersistentHeaderDelegate {
   // FarmGlassSurface draws a 1px border and 1px Material shape edge.
   static const double _surfaceBorder = 2;
 
-  double get _barHeight =>
+  static double barHeightFor({required bool hasChips}) =>
       verticalPadding * 2 +
       _surfaceBorder +
       rowHeight +
       (hasChips ? chipGap + chipHeight : 0);
+
+  double get _barHeight => barHeightFor(hasChips: hasChips);
 
   double get _extent => topInset + _barHeight;
 
@@ -163,28 +165,16 @@ class _ShopsAppBarDelegate extends SliverPersistentHeaderDelegate {
     double shrinkOffset,
     bool overlapsContent,
   ) {
-    // The pocket bar floats over scrolling content; only the status-bar inset
-    // above it is painted with the page canvas so status icons stay readable.
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        Positioned(
-          top: 0,
-          left: 0,
-          right: 0,
-          height: topInset,
-          child: ColoredBox(color: context.appColors.bgPage),
-        ),
-        Padding(
-          padding: EdgeInsets.fromLTRB(
-            horizontalInset,
-            topInset,
-            horizontalInset,
-            0,
-          ),
-          child: SizedBox(height: _barHeight, child: bar),
-        ),
-      ],
+    // The whole header stays transparent so the ambient canvas reaches the top
+    // edge and scrolling content can pass beneath the floating glass capsule.
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        horizontalInset,
+        topInset,
+        horizontalInset,
+        0,
+      ),
+      child: SizedBox(height: _barHeight, child: bar),
     );
   }
 
@@ -945,6 +935,10 @@ class _ShopsTabState extends ConsumerState<ShopsTab> {
 
     return RefreshIndicator(
       onRefresh: _refresh,
+      edgeOffset:
+          widget.topInset +
+          _ShopsAppBarDelegate.barHeightFor(hasChips: hasActiveChips) +
+          8,
       child: CustomScrollView(
         key: const Key('shops_scroll_view'),
         physics: const AlwaysScrollableScrollPhysics(),

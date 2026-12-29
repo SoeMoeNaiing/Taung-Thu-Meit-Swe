@@ -266,6 +266,13 @@ void main() {
     // A single compact row keeps the catalog visible.
     expect(tester.getSize(appBar).height, lessThan(80));
 
+    // The refresh spinner appears below the floating command bar instead of
+    // behind it, while the header itself stays transparent edge-to-edge.
+    final refresh = tester.widget<RefreshIndicator>(
+      find.byType(RefreshIndicator),
+    );
+    expect(refresh.edgeOffset, greaterThan(12 + 58));
+
     // The title lives in the scrolling catalog, not the pinned bar.
     final catalogHeader = find.byKey(const Key('shops_catalog_header'));
     expect(catalogHeader, findsOneWidget);
@@ -434,7 +441,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     expect(strip.hitTestable(), findsOneWidget);
-    expect(tester.getTopLeft(find.byKey(const Key('shops_app_bar'))).dy, 12);
+    expect(tester.getTopLeft(find.byKey(const Key('shops_app_bar'))).dy, 8);
     expect(pageView().controller!.page, closeTo(1, 0.001));
   });
 

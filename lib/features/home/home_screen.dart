@@ -817,6 +817,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 final statusTop = MediaQuery.paddingOf(context).top;
                 final topBarInset = statusTop + 68;
                 final tabTopInset = statusTop + 12;
+                final shopsTopInset = statusTop + 8;
                 final bottomInset = useRailLayout ? 24.0 : 96.0;
                 final showTopBar = isLockedToOnboarding || _selectedIndex == 0;
                 final topBar = showTopBar
@@ -858,7 +859,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         bottomInset: bottomInset,
                       ),
                     ),
-                    ShopsTab(topInset: tabTopInset, bottomInset: bottomInset),
+                    ShopsTab(topInset: shopsTopInset, bottomInset: bottomInset),
                     MarketScreen(
                       topInset: tabTopInset,
                       bottomInset: bottomInset,

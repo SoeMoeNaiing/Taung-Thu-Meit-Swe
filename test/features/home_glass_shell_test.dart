@@ -404,6 +404,26 @@ void main() {
     expect(find.byType(AppBar), findsNothing);
   });
 
+  testWidgets('Shops stays full-screen under the status bar', (tester) async {
+    await _pumpShell(tester, statusBarTop: 24);
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.byIcon(Icons.storefront_outlined),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+
+    final appBar = find.byKey(const Key('shops_app_bar'));
+    expect(appBar, findsOneWidget);
+    // The capsule floats 8px below the status-bar safe area while the ambient
+    // canvas reaches the top edge without an opaque strip.
+    expect(tester.getTopLeft(appBar).dy, 32);
+  });
+
   testWidgets('Bottom navigation sits in a glass dock', (tester) async {
     await _pumpShell(tester);
     expect(tester.takeException(), isNull);

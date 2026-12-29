@@ -174,9 +174,10 @@ tappable cards keep the same 44dp+ targets and readable semantic text tokens.
   transparent `NavigationRail` in the same glass panel below the per-tab top
   inset. Do not set `elevation: 0` on `NavigationRail`; leave elevation null.
 - **Insets:** Home receives `topBarInset = statusBarTop + 68` as hero internal
-  padding; Shops, Market, and Records receive `topInset = statusBarTop + 12`
-  (no top-bar reservation). All mobile tabs receive `bottomInset = 96`
-  (24 on rail) so content clears the bottom chrome.
+  padding; Shops receives `topInset = statusBarTop + 8` so its floating capsule
+  sits closer to the status bar, while Market and Records receive
+  `topInset = statusBarTop + 12` (no top-bar reservation). All mobile tabs
+  receive `bottomInset = 96` (24 on rail) so content clears the bottom chrome.
 - **Labels:** Home / Shops / Market / Records in English; ပင်မ / ဆိုင်များ /
   ဈေးကွက် / မှတ်တမ်း in Myanmar.
 
@@ -211,8 +212,10 @@ tappable cards keep the same 44dp+ targets and readable semantic text tokens.
   Refreshing draws a 2dp progress line at the bar bottom without changing its
   height. The `Farm shop` title and item/shop count move to the scrolling
   catalog header (`shops_catalog_header`), so the title scrolls away while the
-  command bar stays pinned. The top status-bar inset is painted with the page
-  canvas. There is no separate collapsible header card.
+  command bar stays pinned. The header paints no background: the ambient
+  canvas reaches the top edge behind the status bar, content scrolls beneath
+  the floating capsule, and `RefreshIndicator.edgeOffset` places the refresh
+  spinner below the bar. There is no separate collapsible header card.
 - **No Shops weather tip:** the Shops tab has no weather banner or shopping
   tip. Weather advice remains on Home only. `NearbyShopsStrip` also lives on
   Home only.
