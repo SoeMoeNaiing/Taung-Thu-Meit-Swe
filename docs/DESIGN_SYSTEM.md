@@ -127,9 +127,26 @@ cards keep the same 44dp+ targets and readable semantic text tokens.
   border, and a theme-matched `systemOverlayStyle`. Tab content has no
   `AppBar`.
 - **Bottom navigation:** `farm_bottom_nav` is a glass dock (blur 16, radius
-  24, height 68, 44px targets) wrapping a transparent `NavigationBar`;
-  `extendBody` is true. A small amber badge appears on Records when notes are
-  pending.
+  24, height 68, 44px targets) wrapping a transparent `NavigationBar` whose
+  Material indicator stays transparent in both the widget and
+  `navigationBarTheme`; `extendBody` is true. Behind it,
+  `farm_bottom_nav_indicator` is a sliding frosted-glass capsule (`FarmGlassSurface`,
+  blur 8, radius 20, no shadow, brand-tinted) positioned under the selected
+  tab and following the pager position. Tapping a destination or quick action
+  animates the page and capsule in 280ms (`easeOutCubic`); dragging
+  horizontally on the dock switches one adjacent tab past about a third of a
+  slot (or on a short fling). A small amber badge appears on Records when notes
+  are pending.
+- **Tab pager:** Home, Shops, Market, and Records live in a horizontal
+  `PageView`; tapping or swiping left/right changes tabs with the same tab
+  history and back behavior. Pages use `AutomaticKeepAliveClientMixin` so
+  visited scroll/filter state survives, with per-page `TickerMode` muted while
+  offscreen so background spinners do not animate. Inner horizontal
+  scrollables (nearby-shops strip, Records `TabBarView`, Shops filter chips)
+  keep their own horizontal gestures. The Home top-bar scroll listener is
+  scoped to the Home page inside the pager so its `depth == 0` vertical check
+  keeps working. Onboarding location lock replaces the pager entirely, so no
+  swipe or dock is available until location setup finishes.
 - **Desktop rail:** at 760px and wider, `farm_rail_nav` (blur 14) wraps a
   transparent `NavigationRail` in the same glass panel below the per-tab top
   inset. Do not set `elevation: 0` on `NavigationRail`; leave elevation null.
@@ -145,7 +162,8 @@ cards keep the same 44dp+ targets and readable semantic text tokens.
 - Every pushed route has a visible back control; Android back pops the current
   route.
 - On the tab shell, back returns through the user's tab history before leaving
-  the app; exiting from Home requires a second back within two seconds.
+  the app; tab swipes and dock drags add the same history entries as taps, and
+  exiting from Home requires a second back within two seconds.
 - Back never silently discards a multi-step flow or jumps directly to Home
   when a previous screen exists.
 - Bottom navigation uses at least 44dp targets, safe-area padding, and the

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
@@ -39,6 +41,11 @@ class HomeScreen extends ConsumerStatefulWidget {
 class _HomeScreenState extends ConsumerState<HomeScreen> {
   int _selectedIndex = 0;
   final List<int> _tabHistory = <int>[];
+  final PageController _pageController = PageController();
+  final ValueNotifier<double> _pagePosition = ValueNotifier<double>(0);
+  int _programmaticPageAnimations = 0;
+  int _navDragStartIndex = 0;
+  double _navDragDx = 0;
   DateTime? _lastExitBackAt;
   bool _locationSetupWasCompleted = false;
   bool _topBarVisible = true;
@@ -52,6 +59,30 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   bool _gpsLoading = false;
   bool _gpsFallbackVisible = false;
 
+  @override
+  void initState() {
+    super.initState();
+    _pageController.addListener(_handlePageControllerChanged);
+  }
+
+  @override
+  void dispose() {
+    _pageController.removeListener(_handlePageControllerChanged);
+    _pageController.dispose();
+    _pagePosition.dispose();
+    super.dispose();
+  }
+
+  void _handlePageControllerChanged() {
+    if (!_pageController.hasClients) return;
+    final page = _pageController.page;
+    if (page == null) return;
+    final clamped = page.clamp(0.0, 3.0);
+    if ((clamped - _pagePosition.value).abs() > 0.0005) {
+      _pagePosition.value = clamped;
+    }
+  }
+
   void _selectTab(int index) {
     if (index == _selectedIndex) return;
     setState(() {
@@ -63,6 +94,73 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       _topBarVisible = true;
       _scrollAccumulator = 0;
     });
+    _animateToPage(index);
+  }
+
+  void _animateToPage(int index) {
+    if (!_pageController.hasClients) {
+      _pagePosition.value = index.toDouble();
+      return;
+    }
+    unawaited(_runPageAnimation(index));
+  }
+
+  Future<void> _runPageAnimation(int index) async {
+    _programmaticPageAnimations++;
+    try {
+      await _pageController.animateToPage(
+        index,
+        duration: const Duration(milliseconds: 280),
+        curve: Curves.easeOutCubic,
+      );
+    } catch (_) {
+      // A route change or shell rebuild can cancel an in-flight animation.
+    } finally {
+      _programmaticPageAnimations--;
+    }
+  }
+
+  void _handlePageChanged(int index) {
+    if (_programmaticPageAnimations > 0) return;
+    if (index == _selectedIndex) return;
+    setState(() {
+      _tabHistory.add(_selectedIndex);
+      if (_tabHistory.length > 16) {
+        _tabHistory.removeAt(0);
+      }
+      _selectedIndex = index;
+      _topBarVisible = true;
+      _scrollAccumulator = 0;
+    });
+  }
+
+  void _handleNavDragStart(DragStartDetails details) {
+    _navDragStartIndex = _selectedIndex;
+    _navDragDx = 0;
+  }
+
+  void _handleNavDragUpdate(DragUpdateDetails details, double slotWidth) {
+    _navDragDx += details.delta.dx;
+    if (slotWidth <= 0) return;
+    final threshold = slotWidth < 48 ? slotWidth * 0.5 : slotWidth * 0.36;
+    final steps = _navDragDx.abs() < threshold ? 0 : (_navDragDx < 0 ? 1 : -1);
+    final target = (_navDragStartIndex + steps).clamp(0, 3);
+    if (target != _selectedIndex) {
+      _selectTab(target);
+    }
+  }
+
+  void _handleNavDragEnd(DragEndDetails details) {
+    if (_navDragDx.abs() < 12) {
+      final velocity = details.primaryVelocity ?? 0;
+      if (velocity.abs() > 250) {
+        final target = (_selectedIndex + (velocity < 0 ? 1 : -1)).clamp(0, 3);
+        if (target != _selectedIndex) {
+          _selectTab(target);
+        }
+      }
+    }
+    _navDragDx = 0;
   }
 
   void _setTopBarVisible(bool visible) {
@@ -112,11 +210,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   void _handleBack(bool didPop, Object? result) {
     if (didPop) return;
     if (_tabHistory.isNotEmpty) {
+      final target = _tabHistory.removeLast();
       setState(() {
-        _selectedIndex = _tabHistory.removeLast();
+        _selectedIndex = target;
         _topBarVisible = true;
         _scrollAccumulator = 0;
       });
+      _animateToPage(target);
       return;
     }
     if (_selectedIndex != 0) {
@@ -125,6 +225,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         _topBarVisible = true;
         _scrollAccumulator = 0;
       });
+      _animateToPage(0);
       return;
     }
     final now = DateTime.now();
@@ -408,6 +509,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     bool isMyanmar,
     int pendingCount,
   ) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final indicatorTint = Color.lerp(
+      colors.glassSurface,
+      colors.brandTint,
+      isDark ? 0.55 : 0.62,
+    )!;
+    final indicatorBorder = colors.brandStrong.withValues(
+      alpha: isDark ? 0.30 : 0.18,
+    );
     return SafeArea(
       top: false,
       minimum: const EdgeInsets.fromLTRB(16, 0, 16, 10),
@@ -416,49 +526,114 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         radius: 24,
         blur: 16,
         padding: const EdgeInsets.all(3),
-        child: NavigationBar(
-          selectedIndex: _selectedIndex,
-          height: 68,
-          backgroundColor: Colors.transparent,
-          elevation: 0,
-          surfaceTintColor: Colors.transparent,
-          indicatorColor: colors.brandTint,
-          onDestinationSelected: _selectTab,
-          destinations: [
-            NavigationDestination(
-              icon: const Icon(Icons.home_outlined),
-              selectedIcon: Icon(Icons.home_rounded, color: colors.brandStrong),
-              label: l10n.navAssistant,
-            ),
-            NavigationDestination(
-              icon: const Icon(Icons.storefront_outlined),
-              selectedIcon: Icon(Icons.storefront, color: colors.brandStrong),
-              label: l10n.navShops,
-            ),
-            NavigationDestination(
-              icon: const Icon(Icons.shopping_basket_outlined),
-              selectedIcon: Icon(
-                Icons.shopping_basket,
-                color: colors.brandStrong,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final slotWidth = constraints.maxWidth / 4;
+            return GestureDetector(
+              behavior: HitTestBehavior.translucent,
+              onHorizontalDragStart: _handleNavDragStart,
+              onHorizontalDragUpdate: (details) =>
+                  _handleNavDragUpdate(details, slotWidth),
+              onHorizontalDragEnd: _handleNavDragEnd,
+              child: Stack(
+                alignment: Alignment.topLeft,
+                children: [
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      child: LayoutBuilder(
+                        builder: (context, layerConstraints) {
+                          final width = layerConstraints.maxWidth;
+                          final slot = width / 4;
+                          final capsuleWidth = slot - 8;
+                          return ValueListenableBuilder<double>(
+                            valueListenable: _pagePosition,
+                            builder: (context, page, _) {
+                              final position = page.clamp(0.0, 3.0);
+                              return Stack(
+                                children: [
+                                  Positioned(
+                                    left: position * slot + 4,
+                                    top: 4,
+                                    width: capsuleWidth,
+                                    height: 60,
+                                    child: FarmGlassSurface(
+                                      key: const Key(
+                                        'farm_bottom_nav_indicator',
+                                      ),
+                                      radius: 20,
+                                      blur: 8,
+                                      padding: EdgeInsets.zero,
+                                      shadow: false,
+                                      tintColor: indicatorTint,
+                                      borderColor: indicatorBorder,
+                                      child: const SizedBox.expand(),
+                                    ),
+                                  ),
+                                ],
+                              );
+                            },
+                          );
+                        },
+                      ),
+                    ),
+                  ),
+                  NavigationBar(
+                    selectedIndex: _selectedIndex,
+                    height: 68,
+                    backgroundColor: Colors.transparent,
+                    elevation: 0,
+                    surfaceTintColor: Colors.transparent,
+                    indicatorColor: Colors.transparent,
+                    onDestinationSelected: _selectTab,
+                    destinations: [
+                      NavigationDestination(
+                        icon: const Icon(Icons.home_outlined),
+                        selectedIcon: Icon(
+                          Icons.home_rounded,
+                          color: colors.brandStrong,
+                        ),
+                        label: l10n.navAssistant,
+                      ),
+                      NavigationDestination(
+                        icon: const Icon(Icons.storefront_outlined),
+                        selectedIcon: Icon(
+                          Icons.storefront,
+                          color: colors.brandStrong,
+                        ),
+                        label: l10n.navShops,
+                      ),
+                      NavigationDestination(
+                        icon: const Icon(Icons.shopping_basket_outlined),
+                        selectedIcon: Icon(
+                          Icons.shopping_basket,
+                          color: colors.brandStrong,
+                        ),
+                        label: isMyanmar ? 'ဈေးကွက်' : 'Market',
+                      ),
+                      NavigationDestination(
+                        icon: Badge(
+                          isLabelVisible: pendingCount > 0,
+                          smallSize: 8,
+                          backgroundColor: colors.accentHarvest,
+                          child: const Icon(Icons.inventory_2_outlined),
+                        ),
+                        selectedIcon: Badge(
+                          isLabelVisible: pendingCount > 0,
+                          smallSize: 8,
+                          backgroundColor: colors.accentHarvest,
+                          child: Icon(
+                            Icons.inventory_2,
+                            color: colors.brandStrong,
+                          ),
+                        ),
+                        label: l10n.navRecords,
+                      ),
+                    ],
+                  ),
+                ],
               ),
-              label: isMyanmar ? 'ဈေးကွက်' : 'Market',
-            ),
-            NavigationDestination(
-              icon: Badge(
-                isLabelVisible: pendingCount > 0,
-                smallSize: 8,
-                backgroundColor: colors.accentHarvest,
-                child: const Icon(Icons.inventory_2_outlined),
-              ),
-              selectedIcon: Badge(
-                isLabelVisible: pendingCount > 0,
-                smallSize: 8,
-                backgroundColor: colors.accentHarvest,
-                child: Icon(Icons.inventory_2, color: colors.brandStrong),
-              ),
-              label: l10n.navRecords,
-            ),
-          ],
+            );
+          },
         ),
       ),
     );
@@ -599,10 +774,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     ),
                   );
                 } else {
-                  final tabs = IndexedStack(
-                    index: _selectedIndex,
-                    children: [
-                      _buildAssistantFrontScreen(
+                  final pages = <Widget>[
+                    NotificationListener<ScrollNotification>(
+                      onNotification: _handleScrollNotification,
+                      child: _buildAssistantFrontScreen(
                         context,
                         l10n,
                         colors,
@@ -611,64 +786,66 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         topInset: topBarInset,
                         bottomInset: bottomInset,
                       ),
-                      ShopsTab(topInset: tabTopInset, bottomInset: bottomInset),
-                      if (_selectedIndex == 2)
-                        MarketScreen(
-                          topInset: tabTopInset,
-                          bottomInset: bottomInset,
-                        )
-                      else
-                        const SizedBox.shrink(),
-                      if (_selectedIndex == 3)
-                        DefaultTabController(
-                          length: 2,
-                          child: Column(
-                            children: [
-                              Padding(
-                                padding: EdgeInsets.only(top: tabTopInset),
-                                child: TabBar(
-                                  tabs: [
-                                    Tab(
-                                      text: isMyanmar
-                                          ? 'ကျွန်ုပ်၏ပို့စ်များ'
-                                          : 'My posts',
-                                    ),
-                                    Tab(
-                                      text: isMyanmar
-                                          ? 'လယ်ယာမှတ်တမ်း'
-                                          : 'Farm records',
-                                    ),
-                                  ],
+                    ),
+                    ShopsTab(topInset: tabTopInset, bottomInset: bottomInset),
+                    MarketScreen(
+                      topInset: tabTopInset,
+                      bottomInset: bottomInset,
+                    ),
+                    DefaultTabController(
+                      length: 2,
+                      child: Column(
+                        children: [
+                          Padding(
+                            padding: EdgeInsets.only(top: tabTopInset),
+                            child: TabBar(
+                              tabs: [
+                                Tab(
+                                  text: isMyanmar
+                                      ? 'ကျွန်ုပ်၏ပို့စ်များ'
+                                      : 'My posts',
                                 ),
-                              ),
-                              Expanded(
-                                child: TabBarView(
-                                  children: [
-                                    MarketScreen(
-                                      onlyMine: true,
-                                      bottomInset: bottomInset,
-                                    ),
-                                    ObservationsScreen(
-                                      showAppBar: false,
-                                      bottomInset: bottomInset,
-                                    ),
-                                  ],
+                                Tab(
+                                  text: isMyanmar
+                                      ? 'လယ်ယာမှတ်တမ်း'
+                                      : 'Farm records',
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
-                        )
-                      else
-                        const SizedBox.shrink(),
+                          Expanded(
+                            child: TabBarView(
+                              children: [
+                                MarketScreen(
+                                  onlyMine: true,
+                                  bottomInset: bottomInset,
+                                ),
+                                ObservationsScreen(
+                                  showAppBar: false,
+                                  bottomInset: bottomInset,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ];
+                  final tabs = PageView(
+                    controller: _pageController,
+                    onPageChanged: _handlePageChanged,
+                    physics: const PageScrollPhysics(),
+                    children: [
+                      for (var index = 0; index < pages.length; index++)
+                        _KeepAliveTabPage(
+                          key: ValueKey<String>('home_tab_page_$index'),
+                          active: _selectedIndex == index,
+                          child: pages[index],
+                        ),
                     ],
                   );
-                  final scrollableTabs =
-                      NotificationListener<ScrollNotification>(
-                        onNotification: _handleScrollNotification,
-                        child: tabs,
-                      );
                   if (!useRailLayout) {
-                    shellContent = scrollableTabs;
+                    shellContent = tabs;
                   } else {
                     shellContent = Row(
                       children: [
@@ -684,7 +861,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           child: Center(
                             child: ConstrainedBox(
                               constraints: const BoxConstraints(maxWidth: 1100),
-                              child: scrollableTabs,
+                              child: tabs,
                             ),
                           ),
                         ),
@@ -1648,6 +1825,32 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         },
       ),
     );
+  }
+}
+
+class _KeepAliveTabPage extends StatefulWidget {
+  const _KeepAliveTabPage({
+    super.key,
+    required this.child,
+    required this.active,
+  });
+
+  final Widget child;
+  final bool active;
+
+  @override
+  State<_KeepAliveTabPage> createState() => _KeepAliveTabPageState();
+}
+
+class _KeepAliveTabPageState extends State<_KeepAliveTabPage>
+    with AutomaticKeepAliveClientMixin<_KeepAliveTabPage> {
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return TickerMode(enabled: widget.active, child: widget.child);
   }
 }
 

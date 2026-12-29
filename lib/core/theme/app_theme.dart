@@ -558,7 +558,9 @@ class AppTheme {
       ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: colors.bgSurface,
-        indicatorColor: colors.brandTint,
+        // The shell draws a sliding frosted-glass capsule behind the selected
+        // destination, so the stock Material indicator stays transparent.
+        indicatorColor: Colors.transparent,
         elevation: 0,
         surfaceTintColor: Colors.transparent,
         labelTextStyle: WidgetStateProperty.resolveWith((states) {

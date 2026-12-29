@@ -1,0 +1,331 @@
+import 'dart:typed_data';
+
+import 'package:appwrite/models.dart' as models;
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:taung_thu_meit_swe/core/i18n/locale_controller.dart';
+import 'package:taung_thu_meit_swe/core/models/weather_snapshot.dart';
+import 'package:taung_thu_meit_swe/core/services/backend/announcements_repository.dart';
+import 'package:taung_thu_meit_swe/core/services/backend/public_api_models.dart';
+import 'package:taung_thu_meit_swe/core/services/disease/disease_data_service.dart';
+import 'package:taung_thu_meit_swe/core/services/shops/nearby_shops_service.dart';
+import 'package:taung_thu_meit_swe/core/services/shops/shop_catalog.dart';
+import 'package:taung_thu_meit_swe/core/services/weather/weather_provider.dart';
+import 'package:taung_thu_meit_swe/core/theme/app_theme.dart';
+import 'package:taung_thu_meit_swe/core/widgets/farm_ui_kit.dart';
+import 'package:taung_thu_meit_swe/features/home/home_screen.dart';
+import 'package:taung_thu_meit_swe/features/market/market_repository.dart';
+import 'package:taung_thu_meit_swe/features/observations/observations_controller.dart';
+import 'package:taung_thu_meit_swe/l10n/app_localizations.dart';
+
+class _EmptyMarket implements MarketRepository {
+  @override
+  bool owns(models.Row row) => false;
+
+  @override
+  Future<List<models.Row>> list() async => const [];
+
+  @override
+  Future<MarketPage> listPage({String? cursor, int limit = 12}) async =>
+      const MarketPage(rows: [], hasMore: false, nextCursor: null);
+
+  @override
+  Future<Uint8List> photo(String id) => throw UnimplementedError();
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+List<NearbyShop> _nearbyShops() => [
+  for (var i = 0; i < 5; i++)
+    NearbyShop(
+      shop: Shop(
+        id: 'nearby-$i',
+        name: 'Agro Shop $i',
+        township: 'Taungoo',
+        lat: 18.94 + i * 0.01,
+        lng: 96.43 + i * 0.01,
+        status: 'verified',
+      ),
+      products: const [],
+      inStockCount: i + 1,
+      score: 10.0 - i,
+      distanceKm: 1.0 + i,
+    ),
+];
+
+Future<void> _pumpShell(
+  WidgetTester tester, {
+  bool onboarded = true,
+  String locale = 'en',
+}) async {
+  tester.view.physicalSize = const Size(360, 800);
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+  await tester.binding.setSurfaceSize(const Size(360, 800));
+  addTearDown(() => tester.binding.setSurfaceSize(null));
+  SharedPreferences.setMockInitialValues({
+    'app_locale_code': locale,
+    if (onboarded) ...{
+      'farm_location_onboarding_done_v1': true,
+      'farm_location_is_gps_v1': true,
+      'farm_location_region_id_v1': 'bago',
+      'farm_location_town_id_v1': 'taungoo',
+      'farm_location_lat_v1': 18.942134,
+      'farm_location_lng_v1': 96.4378,
+    },
+  });
+  final prefs = await SharedPreferences.getInstance();
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        sharedPreferencesProvider.overrideWithValue(prefs),
+        userObservationsStreamProvider.overrideWith((_) => Stream.value([])),
+        shopCatalogProvider.overrideWith(
+          (ref) async => const ShopCatalog(products: [], shops: []),
+        ),
+        nearbyShopsProvider.overrideWith(
+          (ref) => AsyncValue<List<NearbyShop>>.data(_nearbyShops()),
+        ),
+        currentWeatherProvider.overrideWith(
+          (ref) async => WeatherSnapshot(
+            temperatureCelsius: 30,
+            weatherCode: 1,
+            fetchedAt: DateTime.utc(2026, 12, 27),
+            rainChancePercent: 20,
+          ),
+        ),
+        announcementsProvider.overrideWith(
+          (ref) async => const <Announcement>[],
+        ),
+        marketProvider.overrideWithValue(_EmptyMarket()),
+      ],
+      child: MaterialApp(
+        theme: AppTheme.light(languageCode: locale),
+        locale: Locale(locale),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        home: const HomeScreen(),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+Finder _navIcon(IconData icon) => find.descendant(
+  of: find.byType(NavigationBar),
+  matching: find.byIcon(icon),
+);
+
+Finder _homeVerticalScrollable() => find
+    .descendant(
+      of: find
+          .descendant(
+            of: find.byType(HomeScreen),
+            matching: find.byType(ListView),
+          )
+          .first,
+      matching: find.byType(Scrollable),
+    )
+    .first;
+
+void main() {
+  testWidgets(
+    'swiping the pager switches tabs and slides the glass highlight',
+    (tester) async {
+      await _pumpShell(tester);
+      expect(tester.takeException(), isNull);
+
+      final nav = tester.widget<NavigationBar>(find.byType(NavigationBar));
+      expect(nav.selectedIndex, 0);
+      expect(nav.indicatorColor, Colors.transparent);
+      expect(
+        Theme.of(tester.element(find.byType(NavigationBar)))
+            .navigationBarTheme
+            .indicatorColor,
+        Colors.transparent,
+      );
+
+      final indicator = find.byKey(const Key('farm_bottom_nav_indicator'));
+      expect(indicator, findsOneWidget);
+      expect(tester.widget(indicator), isA<FarmGlassSurface>());
+      expect(tester.widget<FarmGlassSurface>(indicator).blur, 8);
+      final homeIndicatorX = tester.getCenter(indicator).dx;
+
+      await tester.fling(find.byType(PageView), const Offset(-240, 0), 1200);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(const Key('shops_header_card')), findsOneWidget);
+      expect(find.byKey(const Key('home_disease_hero')), findsNothing);
+      expect(find.byKey(const Key('home_top_bar')), findsNothing);
+      expect(
+        tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+        1,
+      );
+      final shopsIndicatorX = tester.getCenter(indicator).dx;
+      expect(shopsIndicatorX, greaterThan(homeIndicatorX + 20));
+
+      await tester.fling(find.byType(PageView), const Offset(240, 0), 1200);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(const Key('home_disease_hero')), findsOneWidget);
+      expect(find.byKey(const Key('home_top_bar')), findsOneWidget);
+      expect(
+        tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+        0,
+      );
+      expect(tester.getCenter(indicator).dx, closeTo(homeIndicatorX, 1.0));
+    },
+  );
+
+  testWidgets(
+    'tapping animates the highlight; dragging the dock changes tabs',
+    (tester) async {
+      await _pumpShell(tester);
+      final indicator = find.byKey(const Key('farm_bottom_nav_indicator'));
+      final startX = tester.getCenter(indicator).dx;
+
+      await tester.tap(_navIcon(Icons.storefront_outlined));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 90));
+      final midX = tester.getCenter(indicator).dx;
+      await tester.pumpAndSettle();
+      final endX = tester.getCenter(indicator).dx;
+      expect(tester.takeException(), isNull);
+      expect(midX, greaterThan(startX + 1));
+      expect(midX, lessThan(endX - 1));
+      expect(find.byKey(const Key('shops_header_card')), findsOneWidget);
+
+      final dock = find.byKey(const Key('farm_bottom_nav'));
+      await tester.drag(dock, const Offset(120, 0));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(const Key('home_disease_hero')), findsOneWidget);
+      expect(
+        tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+        0,
+      );
+
+      await tester.drag(dock, const Offset(-120, 0));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(const Key('shops_header_card')), findsOneWidget);
+      expect(
+        tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+        1,
+      );
+      expect(tester.getCenter(indicator).dx, closeTo(endX, 1.0));
+    },
+  );
+
+  testWidgets(
+    'Home keeps its scroll state and inner horizontal strip scrolls',
+    (tester) async {
+      await _pumpShell(tester);
+      final homeScrollable = _homeVerticalScrollable();
+      await tester.drag(find.byType(ListView).first, const Offset(0, -260));
+      await tester.pumpAndSettle();
+      final homePixels = tester
+          .state<ScrollableState>(homeScrollable)
+          .position
+          .pixels;
+      expect(homePixels, greaterThan(0));
+
+      await tester.tap(_navIcon(Icons.storefront_outlined));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('shops_header_card')), findsOneWidget);
+      await tester.tap(_navIcon(Icons.home_outlined));
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .state<ScrollableState>(_homeVerticalScrollable())
+            .position
+            .pixels,
+        closeTo(homePixels, 0.5),
+      );
+
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('nearby_shops_strip')),
+        140,
+        scrollable: _homeVerticalScrollable(),
+      );
+      await tester.pumpAndSettle();
+      final stripList = find.descendant(
+        of: find.byKey(const Key('nearby_shops_strip')),
+        matching: find.byType(ListView),
+      );
+      expect(stripList, findsOneWidget);
+      final stripScrollable = find
+          .descendant(of: stripList, matching: find.byType(Scrollable))
+          .first;
+      expect(tester.state<ScrollableState>(stripScrollable).position.pixels, 0);
+      await tester.drag(stripList, const Offset(-140, 0));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(
+        tester.state<ScrollableState>(stripScrollable).position.pixels,
+        greaterThan(0),
+      );
+      expect(
+        tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+        0,
+      );
+      expect(find.byKey(const Key('shops_header_card')), findsNothing);
+    },
+  );
+
+  testWidgets('inner Records TabBarView swipes without leaving Records', (
+    tester,
+  ) async {
+    await _pumpShell(tester);
+    await tester.tap(_navIcon(Icons.inventory_2_outlined));
+    await tester.pumpAndSettle();
+    expect(find.byType(TabBarView), findsOneWidget);
+    expect(
+      tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+      3,
+    );
+
+    await tester.fling(find.byType(TabBarView), const Offset(-240, 0), 1200);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(
+      tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+      3,
+    );
+    expect(find.byKey(const Key('shops_header_card')), findsNothing);
+    expect(find.byKey(const Key('home_disease_hero')), findsNothing);
+  });
+
+  testWidgets('swiping between tabs participates in back history', (
+    tester,
+  ) async {
+    await _pumpShell(tester);
+    await tester.fling(find.byType(PageView), const Offset(-240, 0), 1200);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('shops_header_card')), findsOneWidget);
+
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 320));
+    expect(find.byKey(const Key('home_disease_hero')), findsOneWidget);
+    expect(find.byKey(const Key('home_exit_hint')), findsNothing);
+    expect(
+      tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+      0,
+    );
+  });
+
+  testWidgets('onboarding location gate stays locked without a pager', (
+    tester,
+  ) async {
+    await _pumpShell(tester, onboarded: false);
+    expect(find.byKey(const Key('required_location_gate')), findsOneWidget);
+    expect(find.byType(PageView), findsNothing);
+    expect(find.byType(NavigationBar), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+}
