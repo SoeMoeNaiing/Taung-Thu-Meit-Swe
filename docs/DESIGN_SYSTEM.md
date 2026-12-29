@@ -259,22 +259,22 @@ tappable cards keep the same 44dp+ targets and readable semantic text tokens.
 ## Offline AI downloads
 
 - **Entry points:** Settings → Offline AI card (`settings_offline_ai_card`) is
-  the quiet management surface with status, progress, error, and
+  the full management surface with status, progress, error, and
   Download/Pause/Continue/Retry actions (`settings_offline_ai_*`). The Home
-  voice card and crop scan never show a download panel or downloaded badge;
-  tapping the voice button or starting a crop scan while models are missing
-  opens the solid `offline_download_prompt` bottom sheet with Download,
-  Continue, or Retry.
-- **Floating resource:** `OfflineDownloadResource`
-  (`offline_download_resource`) sits in `OfflineDownloadResourceLayer` above
-  the bottom dock (or bottom safe area on the rail) only while a download is
-  active, paused, failed, or has resumable partial data. Expose
-  `offline_download_progress`, `offline_download_status`, and
+  voice card embeds one compact static `OfflineDownloadSection`
+  (`offline_download_section`) above the talker button; it never floats over
+  other tabs. The crop scan and mic tap still open the solid
+  `offline_download_prompt` bottom sheet with Download, Continue, or Retry
+  when models are missing.
+- **Static Home section:** when status has loaded and models are not ready the
+  section shows an inline entry with the one-time size and a
+  `offline_download_download_button`. While downloading, paused, failed, or
+  resumable it shows `offline_download_status`,
+  `offline_download_progress`, and the matching
   `offline_download_pause_button` / `offline_download_retry_button` /
-  `offline_download_continue_button`. When every model is ready the layer
-  returns `SizedBox.shrink` so completed downloads leave no visible or keyed
-  trace. Wrap the layer in `Positioned.fill` when stacking it so it never
-  affects stack sizing.
+  `offline_download_continue_button`. Once every model is ready it returns
+  `SizedBox.shrink` so completed downloads leave no visible or keyed trace on
+  Home. It is not present on Shops, Market, or Records.
 - **Resume and retry:** `.part` files keep partial bytes across pauses and
   failures; downloads resume with HTTP `Range` from the saved offset.
   Transient failures (network errors, short bodies, 408/429/5xx) retry

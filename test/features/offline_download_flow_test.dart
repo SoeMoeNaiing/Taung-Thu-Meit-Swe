@@ -240,61 +240,136 @@ Future<void> _scrollToVoice(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
+Future<void> _tapKey(WidgetTester tester, Key key) async {
+  final finder = find.byKey(key);
+  await tester.ensureVisible(finder);
+  await tester.pumpAndSettle();
+  await tester.tap(finder);
+  await tester.pumpAndSettle();
+}
+
 void main() {
   testWidgets(
-    'Home has no download trace; voice prompt starts floating resource and completion hides it',
+    'Home shows a static download entry that turns into progress then leaves no trace',
     (tester) async {
       final backend = _FakeVoiceBackend();
       await _pumpHome(tester, backend: backend);
       expect(tester.takeException(), isNull);
 
+      // Not downloaded yet: one compact entry inside the Home voice card.
+      expect(find.byKey(const Key('offline_download_section')), findsOneWidget);
+      expect(
+        find.byKey(const Key('offline_download_download_button')),
+        findsOneWidget,
+      );
+      expect(find.byKey(const Key('offline_download_progress')), findsNothing);
+      expect(find.byKey(const Key('offline_download_resource')), findsNothing);
       expect(find.byKey(const Key('voice_download_panel')), findsNothing);
       expect(find.byKey(const Key('voice_downloaded_state')), findsNothing);
-      expect(find.byKey(const Key('offline_download_resource')), findsNothing);
 
       await _scrollToVoice(tester);
-      await tester.tap(find.byKey(const Key('voice_talker_button')));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const Key('offline_download_prompt')), findsOneWidget);
-      expect(find.text('Download offline AI?'), findsOneWidget);
-
       backend.gate = Completer<void>();
-      await tester.tap(
-        find.byKey(const Key('offline_download_prompt_confirm')),
-      );
-      await tester.pumpAndSettle();
+      await _tapKey(tester, const Key('offline_download_download_button'));
       expect(tester.takeException(), isNull);
       expect(backend.downloadCalls, 1);
-      expect(find.byKey(const Key('offline_download_prompt')), findsNothing);
+      expect(find.byKey(const Key('offline_download_section')), findsOneWidget);
       expect(
-        find.byKey(const Key('offline_download_resource')),
-        findsOneWidget,
+        find.byKey(const Key('offline_download_download_button')),
+        findsNothing,
       );
       expect(
         find.byKey(const Key('offline_download_pause_button')),
         findsOneWidget,
       );
       expect(
-        find.descendant(
-          of: find.byKey(const Key('offline_download_resource')),
-          matching: find.byKey(const Key('offline_download_progress')),
-        ),
+        find.byKey(const Key('offline_download_progress')),
         findsOneWidget,
       );
       expect(find.byKey(const Key('offline_download_status')), findsOneWidget);
-      // The download panel never returns to the Home voice card.
-      expect(find.byKey(const Key('voice_download_panel')), findsNothing);
+      // The section is static inside the voice card, not floating over tabs.
+      expect(find.byKey(const Key('voice_talker_button')), findsOneWidget);
+      expect(find.byKey(const Key('offline_download_resource')), findsNothing);
+
+      await tester.tap(
+        find.descendant(
+          of: find.byType(NavigationBar),
+          matching: find.byIcon(Icons.storefront_outlined),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(const Key('offline_download_section')), findsNothing);
+      expect(
+        find.byKey(const Key('offline_download_pause_button')),
+        findsNothing,
+      );
+
+      await tester.tap(
+        find.descendant(
+          of: find.byType(NavigationBar),
+          matching: find.byIcon(Icons.home_outlined),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('offline_download_section')), findsOneWidget);
 
       backend.completeGate();
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      expect(find.byKey(const Key('offline_download_resource')), findsNothing);
+      expect(find.byKey(const Key('offline_download_section')), findsNothing);
+      expect(find.byKey(const Key('offline_download_progress')), findsNothing);
+      expect(find.byKey(const Key('offline_download_status')), findsNothing);
+      expect(
+        find.byKey(const Key('offline_download_pause_button')),
+        findsNothing,
+      );
       expect(find.byKey(const Key('voice_download_panel')), findsNothing);
       expect(find.byKey(const Key('voice_downloaded_state')), findsNothing);
       expect(find.textContaining('Saved offline'), findsNothing);
       expect(find.textContaining('Download once'), findsNothing);
     },
   );
+
+  testWidgets('voice prompt starts inline download and completion hides it', (
+    tester,
+  ) async {
+    final backend = _FakeVoiceBackend();
+    await _pumpHome(tester, backend: backend);
+    expect(tester.takeException(), isNull);
+    expect(find.byKey(const Key('offline_download_section')), findsOneWidget);
+
+    await _scrollToVoice(tester);
+    await tester.tap(find.byKey(const Key('voice_talker_button')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('offline_download_prompt')), findsOneWidget);
+    expect(find.text('Download offline AI?'), findsOneWidget);
+
+    backend.gate = Completer<void>();
+    await tester.tap(find.byKey(const Key('offline_download_prompt_confirm')));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(backend.downloadCalls, 1);
+    expect(find.byKey(const Key('offline_download_prompt')), findsNothing);
+    expect(find.byKey(const Key('offline_download_section')), findsOneWidget);
+    expect(
+      find.byKey(const Key('offline_download_pause_button')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('offline_download_section')),
+        matching: find.byKey(const Key('offline_download_progress')),
+      ),
+      findsOneWidget,
+    );
+    expect(find.byKey(const Key('offline_download_status')), findsOneWidget);
+
+    backend.completeGate();
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.byKey(const Key('offline_download_section')), findsNothing);
+    expect(find.byKey(const Key('offline_download_resource')), findsNothing);
+  });
 
   testWidgets('failed download shows Retry and retry completes cleanly', (
     tester,
@@ -310,7 +385,7 @@ void main() {
     expect(tester.takeException(), isNull);
 
     expect(backend.downloadCalls, 1);
-    expect(find.byKey(const Key('offline_download_resource')), findsOneWidget);
+    expect(find.byKey(const Key('offline_download_section')), findsOneWidget);
     expect(
       find.byKey(const Key('offline_download_retry_button')),
       findsOneWidget,
@@ -321,11 +396,10 @@ void main() {
     );
     expect(find.byKey(const Key('offline_download_status')), findsOneWidget);
 
-    await tester.tap(find.byKey(const Key('offline_download_retry_button')));
-    await tester.pumpAndSettle();
+    await _tapKey(tester, const Key('offline_download_retry_button'));
     expect(tester.takeException(), isNull);
     expect(backend.downloadCalls, 2);
-    expect(find.byKey(const Key('offline_download_resource')), findsNothing);
+    expect(find.byKey(const Key('offline_download_section')), findsNothing);
     expect(find.byKey(const Key('voice_download_panel')), findsNothing);
     expect(find.byKey(const Key('voice_downloaded_state')), findsNothing);
   });
@@ -343,8 +417,7 @@ void main() {
     await tester.tap(find.byKey(const Key('offline_download_prompt_confirm')));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byKey(const Key('offline_download_pause_button')));
-    await tester.pumpAndSettle();
+    await _tapKey(tester, const Key('offline_download_pause_button'));
     expect(tester.takeException(), isNull);
     expect(backend.pauseCalls, 1);
     expect(
@@ -356,11 +429,10 @@ void main() {
       findsNothing,
     );
 
-    await tester.tap(find.byKey(const Key('offline_download_continue_button')));
-    await tester.pumpAndSettle();
+    await _tapKey(tester, const Key('offline_download_continue_button'));
     expect(tester.takeException(), isNull);
     expect(backend.downloadCalls, 2);
-    expect(find.byKey(const Key('offline_download_resource')), findsNothing);
+    expect(find.byKey(const Key('offline_download_section')), findsNothing);
   });
 
   for (final locale in ['en', 'my']) {
@@ -374,7 +446,7 @@ void main() {
         expect(tester.takeException(), isNull);
 
         expect(
-          find.byKey(const Key('offline_download_resource')),
+          find.byKey(const Key('offline_download_section')),
           findsOneWidget,
         );
         expect(
@@ -383,16 +455,10 @@ void main() {
         );
         expect(tester.takeException(), isNull);
 
-        await tester.tap(
-          find.byKey(const Key('offline_download_continue_button')),
-        );
-        await tester.pumpAndSettle();
+        await _tapKey(tester, const Key('offline_download_continue_button'));
         expect(tester.takeException(), isNull);
         expect(backend.downloadCalls, 1);
-        expect(
-          find.byKey(const Key('offline_download_resource')),
-          findsNothing,
-        );
+        expect(find.byKey(const Key('offline_download_section')), findsNothing);
       },
     );
   }

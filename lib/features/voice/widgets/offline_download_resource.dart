@@ -8,22 +8,32 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/farm_ui_kit.dart';
 import '../voice_assistant_controller.dart';
 
-/// Compact floating download resource shown above the bottom dock only while
-/// an offline AI download is active, paused, failed, or resumable. Once all
-/// models are ready it renders nothing so completed downloads leave no trace.
-class OfflineDownloadResource extends ConsumerWidget {
-  const OfflineDownloadResource({super.key});
+/// Compact, static offline-AI download section embedded in the Home voice
+/// card. It is never floating over other tabs.
+///
+/// States:
+/// - not downloaded: explains the one-time download and offers a Download CTA,
+/// - downloading / paused / failed / partial: shows progress details and the
+///   matching Pause, Continue, or Retry action,
+/// - ready: renders nothing, leaving no visible or keyed trace.
+class OfflineDownloadSection extends ConsumerWidget {
+  const OfflineDownloadSection({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(voiceAssistantControllerProvider);
-    if (!state.showDownloadResource) return const SizedBox.shrink();
+    if (!state.downloadStatusLoaded || state.isDownloaded) {
+      return const SizedBox.shrink();
+    }
 
     final colors = context.appColors;
     final isMyanmar = context.isMyanmar;
     final isDownloading = state.isDownloading;
     final failed = state.hasDownloadError;
     final pausing = isDownloading && state.isDownloadPaused;
+    final paused = state.isDownloadPaused && !isDownloading;
+    final resumable = state.hasPartialDownload || paused || failed;
+    final notStarted = !isDownloading && !resumable;
     final totalBytes = state.totalModelBytes > 0
         ? state.totalModelBytes
         : state.downloadTotalBytes;
@@ -41,8 +51,13 @@ class OfflineDownloadResource extends ConsumerWidget {
         ? context.tr('Download failed', 'ဒေါင်းလုဒ် မအောင်မြင်ပါ')
         : isDownloading
         ? context.tr('Downloading offline AI', 'အော့ဖ်လိုင်း AI သိမ်းနေသည်')
-        : state.isDownloadPaused
+        : paused
         ? context.tr('Download paused', 'ဒေါင်းလုဒ် ရပ်ထားသည်')
+        : notStarted
+        ? context.tr(
+            'Offline AI not downloaded',
+            'အော့ဖ်လိုင်း AI မသိမ်းရသေးပါ',
+          )
         : context.tr(
             'Continue offline AI download',
             'အော့ဖ်လိုင်း AI ဒေါင်းလုဒ် ဆက်လုပ်ပါ',
@@ -51,6 +66,10 @@ class OfflineDownloadResource extends ConsumerWidget {
         ? state.downloadErrorText!
         : isDownloading
         ? '$percent% · $bytesLabel'
+        : notStarted
+        ? (isMyanmar
+              ? 'တစ်ကြိမ်သိမ်းပါ (${formatVoiceBytes(totalBytes)})။ အင်တာနက်မလိုဘဲ အသံအကူအညီ သုံးနိုင်ပါသည်။'
+              : 'Download once (${formatVoiceBytes(totalBytes)}) to use voice help offline.')
         : downloadedBytes > 0
         ? (isMyanmar
               ? '$percent% · $bytesLabel သိမ်းပြီး'
@@ -58,12 +77,40 @@ class OfflineDownloadResource extends ConsumerWidget {
         : (isMyanmar
               ? 'သိမ်းထားသည့်နေရာမှ ဆက်လုပ်ပါ'
               : 'Resumes where it stopped');
+    final badgeIcon = failed
+        ? Icons.error_outline_rounded
+        : isDownloading
+        ? Icons.downloading_rounded
+        : paused
+        ? Icons.pause_circle_outline_rounded
+        : notStarted
+        ? Icons.download_for_offline_outlined
+        : Icons.play_circle_outline_rounded;
 
-    return FarmGlassSurface(
-      key: const Key('offline_download_resource'),
-      radius: 20,
-      blur: 14,
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+    return Container(
+      key: const Key('offline_download_section'),
+      margin: const EdgeInsets.only(top: 12),
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            colors.leafSurfaceAlt,
+            Color.lerp(colors.leafSurfaceAlt, colors.brandTint, 0.5)!,
+          ],
+        ),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: colors.borderSubtle),
+        boxShadow: [
+          BoxShadow(
+            color: colors.glassGlow,
+            blurRadius: 12,
+            spreadRadius: 0.25,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -72,20 +119,16 @@ class OfflineDownloadResource extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               FarmIconBadge(
-                icon: failed
-                    ? Icons.error_outline_rounded
-                    : isDownloading
-                    ? Icons.downloading_rounded
-                    : Icons.pause_circle_outline_rounded,
-                size: 36,
-                iconSize: 20,
-                radius: 11,
+                icon: badgeIcon,
+                size: 32,
+                iconSize: 18,
+                radius: 10,
                 foreground: failed ? colors.accentHarvest : colors.brandStrong,
                 background: failed
                     ? colors.accentHarvestTint
                     : colors.brandTint,
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 8),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -97,18 +140,20 @@ class OfflineDownloadResource extends ConsumerWidget {
                       style: Theme.of(context).textTheme.titleSmall?.copyWith(
                         color: colors.textMain,
                         fontWeight: FontWeight.w700,
+                        fontSize: 14,
                       ),
                     ),
-                    const SizedBox(height: 2),
+                    const SizedBox(height: 1),
                     Text(
                       subtitle,
                       key: const Key('offline_download_status'),
-                      maxLines: failed ? 2 : 1,
+                      maxLines: failed || notStarted ? 2 : 1,
                       overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         color: failed ? colors.accentHarvest : colors.textMuted,
                         fontWeight: FontWeight.w600,
-                        height: 1.3,
+                        fontSize: 12,
+                        height: 1.35,
                       ),
                     ),
                   ],
@@ -116,8 +161,8 @@ class OfflineDownloadResource extends ConsumerWidget {
               ),
             ],
           ),
-          if (totalBytes > 0) ...[
-            const SizedBox(height: 10),
+          if (totalBytes > 0 && !notStarted) ...[
+            const SizedBox(height: 8),
             ClipRRect(
               borderRadius: BorderRadius.circular(4),
               child: LinearProgressIndicator(
@@ -125,13 +170,13 @@ class OfflineDownloadResource extends ConsumerWidget {
                 minHeight: 6,
                 value: fraction,
                 backgroundColor: colors.brandTint,
-                color: failed || state.isDownloadPaused && !isDownloading
+                color: failed || paused
                     ? colors.accentHarvest
                     : colors.brandStrong,
               ),
             ),
           ],
-          const SizedBox(height: 10),
+          const SizedBox(height: 8),
           if (isDownloading)
             FarmActionButton(
               buttonKey: const Key('offline_download_pause_button'),
@@ -140,7 +185,11 @@ class OfflineDownloadResource extends ConsumerWidget {
                   : context.tr('Pause download', 'ဒေါင်းလုဒ် ခေတ္တရပ်မည်'),
               icon: Icons.pause_rounded,
               variant: FarmButtonVariant.outline,
-              height: 44,
+              height: 42,
+              labelStyle: const TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w600,
+              ),
               onPressed: pausing
                   ? null
                   : () => ref
@@ -152,57 +201,47 @@ class OfflineDownloadResource extends ConsumerWidget {
               buttonKey: const Key('offline_download_retry_button'),
               label: context.tr('Retry', 'ထပ်စမ်းပါ'),
               icon: Icons.refresh_rounded,
-              height: 44,
+              height: 42,
+              labelStyle: const TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w600,
+              ),
               onPressed: () => ref
                   .read(voiceAssistantControllerProvider.notifier)
                   .retryDownload(),
             )
-          else
+          else if (resumable)
             FarmActionButton(
               buttonKey: const Key('offline_download_continue_button'),
               label: context.tr('Continue', 'ဆက်လုပ်မည်'),
               icon: Icons.play_arrow_rounded,
-              height: 44,
+              height: 42,
+              labelStyle: const TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w600,
+              ),
               onPressed: () => ref
                   .read(voiceAssistantControllerProvider.notifier)
                   .continueDownload(),
+            )
+          else
+            FarmActionButton(
+              buttonKey: const Key('offline_download_download_button'),
+              label: context.tr(
+                'Download offline AI',
+                'အော့ဖ်လိုင်း AI သိမ်းမည်',
+              ),
+              icon: Icons.download_rounded,
+              height: 42,
+              labelStyle: const TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w600,
+              ),
+              onPressed: () => ref
+                  .read(voiceAssistantControllerProvider.notifier)
+                  .startDownload(),
             ),
         ],
-      ),
-    );
-  }
-}
-
-/// Places [OfflineDownloadResource] above the bottom navigation dock (or above
-/// the bottom safe area on wide rail layouts) while keeping the layer completely
-/// empty once no download is pending. Wrap this layer in `Positioned.fill` when
-/// adding it to a `Stack` so it never affects stack sizing.
-class OfflineDownloadResourceLayer extends ConsumerWidget {
-  const OfflineDownloadResourceLayer({
-    super.key,
-    required this.left,
-    required this.right,
-    required this.bottom,
-  });
-
-  final double left;
-  final double right;
-  final double bottom;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final visible = ref.watch(
-      voiceAssistantControllerProvider.select((s) => s.showDownloadResource),
-    );
-    if (!visible) return const SizedBox.shrink();
-    return Padding(
-      padding: EdgeInsets.fromLTRB(left, 0, right, bottom),
-      child: Align(
-        alignment: Alignment.bottomCenter,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 440),
-          child: const OfflineDownloadResource(),
-        ),
       ),
     );
   }

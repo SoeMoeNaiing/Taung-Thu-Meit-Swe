@@ -140,15 +140,6 @@ class VoiceAssistantState {
   bool get hasDownloadError =>
       downloadErrorText != null && downloadErrorText!.isNotEmpty;
 
-  /// A paused, failed or interrupted (but resumable) download. The floating
-  /// download resource is visible only while this is true so completed
-  /// downloads leave no UI trace.
-  bool get showDownloadResource =>
-      isDownloading ||
-      isDownloadPaused ||
-      hasDownloadError ||
-      hasPartialDownload;
-
   int get totalModelBytes =>
       models.fold<int>(0, (sum, model) => sum + model.totalBytes);
 

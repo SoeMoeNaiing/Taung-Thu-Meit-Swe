@@ -893,16 +893,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           ),
                         ),
                       ),
-                    if (!isLockedToOnboarding)
-                      Positioned.fill(
-                        child: OfflineDownloadResourceLayer(
-                          left: useRailLayout ? 92 : 16,
-                          right: 16,
-                          bottom:
-                              MediaQuery.paddingOf(context).bottom +
-                              (useRailLayout ? 16 : 96),
-                        ),
-                      ),
                   ],
                 );
               },
@@ -1698,6 +1688,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       ?.copyWith(color: colors.textMuted),
                 ),
               ],
+              const OfflineDownloadSection(),
               const SizedBox(height: 14),
               SizedBox(
                 height: 56,
