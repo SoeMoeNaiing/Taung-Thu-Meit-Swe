@@ -2,21 +2,23 @@
 
 Generated with the installed `ui-ux-pro-max` Flutter guidance and adapted to
 the existing farm identity. The matte medium-green palette remains the source
-of truth; the system keeps dark mode, a strict 8-point rhythm, restrained glass
-surfaces on cards, a Home-only floating top bar, and navigation/back-button
-rules.
+of truth; the system keeps dark mode, a strict 8-point rhythm, modern glass
+surfaces with a subtle low-alpha glow, a Home-only floating top bar, and
+navigation/back-button rules.
 
 ## Visual direction
 
-- **Style:** Organic Biophilic + restrained glass. Matte, calm, professional,
-  high contrast, no ambient glow layers or generic purple gradients.
+- **Style:** Organic Biophilic + modern glass. Matte, calm, professional,
+  high contrast, with restrained brand-tinted glow layers and no loud neon or
+  generic purple gradients.
 - **Hierarchy:** full-bleed hero on Home → clear section headers → one primary
   action per card → supporting metadata in muted text.
-- **Surfaces:** flat sage canvas, restrained glass cards, tinted sections,
-  medium-green primary actions with white ink in light mode. Dark mode uses
-  muted sage/green accents and higher-opacity neutral glass with a much quieter
-  highlight so surfaces do not glare. Amber only for price/attention; sky blue
-  only for weather/disease information.
+- **Surfaces:** sage canvas with two soft radial halos, frosted glass cards
+  with a quiet sheen and brand-tinted edge glow, tinted sections, medium-green
+  primary actions with white ink in light mode. Dark mode uses muted sage/green
+  accents and higher-opacity neutral glass with a quieter highlight and glow
+  so surfaces do not glare. Amber only for price/attention; sky blue only for
+  weather/disease information.
 
 ## 8-point grid
 
@@ -69,7 +71,9 @@ Light tokens:
 - Heroes are matte medium green: `heroStart` `#2F7D5B`, `heroEnd` `#33805D`,
   `onHero` `#FFFFFF`
 - Glass: `glassSurface` `#F0FFFFFF`, `glassBorder` `#FFD5E1D7`,
-  `glassHighlight` `#24FFFFFF`
+  `glassHighlight` `#24FFFFFF`, `glassGlow` `#242F7D5B`
+- Ambient halos: `ambientGlowPrimary` `#242F7D5B`,
+  `ambientGlowSecondary` `#16176F96`
 
 Dark tokens:
 
@@ -84,20 +88,25 @@ Dark tokens:
 - Heroes stay deep and muted: `heroStart` `#274B39`, `heroEnd` `#1F3B2E`,
   `onHero` `#E7EFE9`
 - Glass: `glassSurface` `#F01A221D` (94% opaque neutral), `glassBorder`
-  `#FF33433A`, `glassHighlight` `#14FFFFFF`
-- There are no ambient glow tokens or radial glow layers in either theme.
+  `#FF33433A`, `glassHighlight` `#14FFFFFF`, `glassGlow` `#335F9C7D`
+- Ambient halos: `ambientGlowPrimary` `#2B5F9C7D`,
+  `ambientGlowSecondary` `#1F7CAEBF`
 
-`FarmAmbientBackground` stays as the screen wrapper API but renders only a
-flat `ColoredBox(bgPage)` — no gradient or glow layers. Glass surfaces use
-`FarmGlassSurface` with a default 12px `BackdropFilter` blur, a restrained
-diagonal `glassHighlight` wash, a 1px border, and a single soft shadow. Light
-mode keeps a faint top highlight line; dark mode omits the specular top line so
-cards stay calm. `FarmCard` renders its own glass layer internally (`ClipRRect`
-+ `BackdropFilter` blur 10 + transparent `Card` + gradient `Ink` + single soft
-shadow), so every card is glassmorphic without nesting a `FarmGlassSurface`
-inside it. Dense scrolling lists opt into the matte variant with `blur: 0`:
-solid `bgSurface`/tint fill, `borderSubtle` edge, no `BackdropFilter` and no
-drop shadow. Bottom sheets stay solid (`bgSurface`) for readability; all
+`FarmAmbientBackground` stays as the screen wrapper API and paints a
+`ColoredBox(bgPage)` plus two low-alpha radial halo layers
+(`farm_ambient_glow_primary` top-left, `farm_ambient_glow_secondary`
+bottom-right) with no `BackdropFilter`. Glass surfaces use `FarmGlassSurface`
+with a default 12px `BackdropFilter` blur, a restrained diagonal
+`glassHighlight` wash, a 1px border, a quiet top highlight line in both themes
+(dimmer in dark mode), and a soft shadow plus a low-alpha `glassGlow` halo.
+`FarmCard` renders its own glass layer internally (`ClipRRect` +
+`BackdropFilter` blur 10 + transparent `Card` + gradient `Ink` + soft shadow +
+`glassGlow`), so every card is glassmorphic without nesting a
+`FarmGlassSurface` inside it. Dense scrolling lists opt into the matte variant
+with `blur: 0`: a subtle gradient wash and `glassGlow` edge around
+`bgSurface`/tint fill with no `BackdropFilter`, keeping scroll performance
+smooth. The full-bleed hero also carries a very faint radial highlight behind
+its content. Bottom sheets stay solid (`bgSurface`) for readability; all
 tappable cards keep the same 44dp+ targets and readable semantic text tokens.
 
 ## Floating chrome and navigation
@@ -288,8 +297,7 @@ tappable cards keep the same 44dp+ targets and readable semantic text tokens.
 ## Component rules
 
 - Reuse `farm_ui_kit.dart` and theme tokens; screens do not invent one-off
-  colors or radii, and do not add ambient glow/gradient backgrounds or bright
-  specular reflections in dark mode.
+  colors, radii, or glow values, and dark mode keeps sheen/glow quiet.
 - All tappables are at least 44dp high; primary buttons 48–54dp.
 - Respect 360px width in English and Myanmar, including wide test fonts.
 - Decorative icons are hidden from semantics; icon-only controls have labels.

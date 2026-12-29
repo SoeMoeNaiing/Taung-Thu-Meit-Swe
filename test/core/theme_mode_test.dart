@@ -82,6 +82,13 @@ void main() {
     expect(dark.glassHighlight.a, lessThan(0.1));
     expect(light.glassSurface.a, greaterThanOrEqualTo(0.9));
     expect(light.glassHighlight.a, lessThan(0.2));
+    // Subtle glow stays low-alpha in both themes.
+    expect(light.glassGlow.a, greaterThan(0));
+    expect(light.glassGlow.a, lessThan(0.25));
+    expect(dark.glassGlow.a, greaterThan(0));
+    expect(dark.glassGlow.a, lessThan(0.3));
+    expect(light.ambientGlowPrimary.a, lessThan(0.2));
+    expect(dark.ambientGlowPrimary.a, lessThan(0.25));
   });
 
   test('themes use readable actions, flat AppBars and SnackBars', () {

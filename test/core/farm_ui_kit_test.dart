@@ -22,6 +22,9 @@ void main() {
       expect(colors.glassSurface, const Color(0xF0FFFFFF));
       expect(colors.glassBorder, const Color(0xFFD5E1D7));
       expect(colors.glassHighlight, const Color(0x24FFFFFF));
+      expect(colors.glassGlow, const Color(0x242F7D5B));
+      expect(colors.ambientGlowPrimary, const Color(0x242F7D5B));
+      expect(colors.ambientGlowSecondary, const Color(0x16176F96));
       expect(colors.heroStart, const Color(0xFF2F7D5B));
       expect(colors.heroEnd, const Color(0xFF33805D));
       expect(colors.onHero, const Color(0xFFFFFFFF));
@@ -37,7 +40,9 @@ void main() {
         colors.copyWith(brandStrong: Colors.black).brandStrong,
         Colors.black,
       );
+      expect(colors.copyWith(glassGlow: Colors.black).glassGlow, Colors.black);
       expect(colors.lerp(colors, 0.5).bgPage, colors.bgPage);
+      expect(colors.lerp(colors, 0.5).glassGlow, colors.glassGlow);
       expect(colors.lerp(AppColors.dark, 0.5).onBrand, isNotNull);
 
       // Dark mode uses muted sage tokens and more opaque neutral glass.
@@ -49,24 +54,27 @@ void main() {
       expect(dark.glassSurface, const Color(0xF01A221D));
       expect(dark.glassBorder, const Color(0xFF33433A));
       expect(dark.glassHighlight, const Color(0x14FFFFFF));
+      expect(dark.glassGlow, const Color(0x335F9C7D));
+      expect(dark.ambientGlowPrimary, const Color(0x2B5F9C7D));
+      expect(dark.ambientGlowSecondary, const Color(0x1F7CAEBF));
       expect(dark.heroStart, const Color(0xFF274B39));
       expect(dark.heroEnd, const Color(0xFF1F3B2E));
       expect(dark.onHero, const Color(0xFFE7EFE9));
     },
   );
 
-  testWidgets('FarmAmbientBackground is a flat canvas with no glow layers', (
+  testWidgets('FarmAmbientBackground paints subtle glow without blur', (
     tester,
   ) async {
-    for (final (theme, expected) in [
-      (AppTheme.light(), AppColors.light.bgPage),
-      (AppTheme.dark(), AppColors.dark.bgPage),
+    for (final (theme, colors) in [
+      (AppTheme.light(), AppColors.light),
+      (AppTheme.dark(), AppColors.dark),
     ]) {
       await tester.pumpWidget(
         MaterialApp(
           theme: theme,
           home: const FarmAmbientBackground(
-            child: SizedBox(key: Key('flat_canvas_child')),
+            child: SizedBox(key: Key('ambient_canvas_child')),
           ),
         ),
       );
@@ -74,17 +82,30 @@ void main() {
 
       final farm = find.byType(FarmAmbientBackground);
       expect(farm, findsOneWidget);
-      expect(find.byKey(const Key('flat_canvas_child')), findsOneWidget);
+      expect(find.byKey(const Key('ambient_canvas_child')), findsOneWidget);
       final colored = find.descendant(
         of: farm,
         matching: find.byType(ColoredBox),
       );
       expect(colored, findsOneWidget);
-      expect(tester.widget<ColoredBox>(colored).color, expected);
-      expect(
-        find.descendant(of: farm, matching: find.byType(DecoratedBox)),
-        findsNothing,
-      );
+      expect(tester.widget<ColoredBox>(colored).color, colors.bgPage);
+
+      final primary = find.byKey(const Key('farm_ambient_glow_primary'));
+      final secondary = find.byKey(const Key('farm_ambient_glow_secondary'));
+      expect(primary, findsOneWidget);
+      expect(secondary, findsOneWidget);
+      final primaryGradient =
+          (tester.widget<DecoratedBox>(primary).decoration as BoxDecoration)
+                  .gradient
+              as RadialGradient;
+      final secondaryGradient =
+          (tester.widget<DecoratedBox>(secondary).decoration as BoxDecoration)
+                  .gradient
+              as RadialGradient;
+      expect(primaryGradient.colors.first, colors.ambientGlowPrimary);
+      expect(primaryGradient.colors.last.a, 0);
+      expect(secondaryGradient.colors.first, colors.ambientGlowSecondary);
+      expect(secondaryGradient.colors.last.a, 0);
       expect(
         find.descendant(of: farm, matching: find.byType(BackdropFilter)),
         findsNothing,
@@ -92,12 +113,12 @@ void main() {
     }
   });
 
-  testWidgets('glass chrome defaults to restrained blur without dark sheen', (
+  testWidgets('glass chrome has restrained blur, quiet sheen and glow', (
     tester,
   ) async {
-    for (final (theme, isDark) in [
-      (AppTheme.light(), false),
-      (AppTheme.dark(), true),
+    for (final (theme, colors) in [
+      (AppTheme.light(), AppColors.light),
+      (AppTheme.dark(), AppColors.dark),
     ]) {
       await tester.pumpWidget(
         MaterialApp(
@@ -118,7 +139,20 @@ void main() {
         of: glassFinder,
         matching: find.byType(Positioned),
       );
-      expect(sheen, isDark ? findsNothing : findsOneWidget);
+      expect(sheen, findsOneWidget);
+      final shadows = tester
+          .widgetList<DecoratedBox>(
+            find.descendant(
+              of: glassFinder,
+              matching: find.byType(DecoratedBox),
+            ),
+          )
+          .map((box) => box.decoration)
+          .whereType<BoxDecoration>()
+          .expand((decoration) => decoration.boxShadow ?? const <BoxShadow>[])
+          .toList();
+      expect(shadows, hasLength(2));
+      expect(shadows.any((shadow) => shadow.color == colors.glassGlow), isTrue);
       expect(tester.takeException(), isNull);
     }
   });
@@ -173,6 +207,19 @@ void main() {
     );
     final card = tester.widget<Card>(
       find.descendant(of: cardFinder, matching: find.byType(Card)),
+    );
+    final cardShadows = tester
+        .widgetList<DecoratedBox>(
+          find.descendant(of: cardFinder, matching: find.byType(DecoratedBox)),
+        )
+        .map((box) => box.decoration)
+        .whereType<BoxDecoration>()
+        .expand((decoration) => decoration.boxShadow ?? const <BoxShadow>[])
+        .toList();
+    expect(cardShadows, hasLength(2));
+    expect(
+      cardShadows.any((shadow) => shadow.color == AppColors.light.glassGlow),
+      isTrue,
     );
     final shape = card.shape! as RoundedRectangleBorder;
     expect(shape.borderRadius, BorderRadius.circular(16));
