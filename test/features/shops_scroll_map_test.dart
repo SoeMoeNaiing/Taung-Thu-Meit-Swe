@@ -247,7 +247,7 @@ Future<void> _scrollShopsTo(
 }
 
 void main() {
-  testWidgets('unified glass app bar stays pinned while catalog scrolls', (
+  testWidgets('pocket command bar stays pinned while catalog scrolls', (
     tester,
   ) async {
     await _pumpShopsTab(tester);
@@ -256,18 +256,37 @@ void main() {
     final appBar = find.byKey(const Key('shops_app_bar'));
     expect(appBar, findsOneWidget);
     expect(tester.widget(appBar), isA<FarmGlassSurface>());
-    expect(tester.widget<FarmGlassSurface>(appBar).blur, 14);
+    final glass = tester.widget<FarmGlassSurface>(appBar);
+    expect(glass.blur, 14);
+    expect(glass.glow, isTrue);
     expect(find.byKey(const Key('shops_sticky_bar')), findsNothing);
     expect(find.byKey(const Key('shops_header_card')), findsNothing);
     expect(find.byKey(const Key('shops_weather_tip')), findsNothing);
+
+    // A single compact row keeps the catalog visible.
+    expect(tester.getSize(appBar).height, lessThan(80));
+
+    // The title lives in the scrolling catalog, not the pinned bar.
+    final catalogHeader = find.byKey(const Key('shops_catalog_header'));
+    expect(catalogHeader, findsOneWidget);
     expect(
       find.descendant(of: appBar, matching: find.text('Farm shop')),
+      findsNothing,
+    );
+    expect(
+      find.descendant(of: catalogHeader, matching: find.text('Farm shop')),
       findsOneWidget,
     );
+    expect(
+      find.descendant(of: catalogHeader, matching: find.text('6 items')),
+      findsOneWidget,
+    );
+
     for (final key in [
       'open_orders_button',
       'shops_mode_products',
       'shops_mode_shops',
+      'shops_search_button',
       'shops_filters_button',
     ]) {
       expect(
@@ -278,7 +297,7 @@ void main() {
     }
     expect(
       find.descendant(of: appBar, matching: find.byType(TextField)),
-      findsOneWidget,
+      findsNothing,
     );
 
     final initialTop = tester.getTopLeft(appBar).dy;
@@ -291,7 +310,9 @@ void main() {
     final position = tester.state<ScrollableState>(_shopsScrollable()).position;
     expect(position.pixels, greaterThan(200));
     expect(tester.getTopLeft(appBar).dy, closeTo(initialTop, 0.5));
+    // The compact bar stays on screen; the catalog title scrolls away.
     expect(appBar.hitTestable(), findsOneWidget);
+    expect(catalogHeader.hitTestable(), findsNothing);
     expect(
       find
           .descendant(
@@ -301,18 +322,46 @@ void main() {
           .hitTestable(),
       findsOneWidget,
     );
+
+    // Search swaps the mode toggle for an inline field in the same row.
+    final baseHeight = tester.getSize(appBar).height;
+    await tester.tap(find.byKey(const Key('shops_search_button')));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    final searchField = find.byKey(const Key('shops_search_field'));
+    expect(searchField, findsOneWidget);
+    expect(tester.getSize(appBar).height, closeTo(baseHeight, 0.5));
+    expect(find.byKey(const Key('shops_search_close_button')), findsOneWidget);
+    expect(find.byKey(const Key('shops_mode_products')), findsNothing);
     expect(
-      find
-          .descendant(of: appBar, matching: find.byType(TextField))
-          .hitTestable(),
+      find.descendant(
+        of: appBar,
+        matching: find.byKey(const Key('shops_filters_button')),
+      ),
       findsOneWidget,
     );
+    await tester.enterText(searchField, 'Fungicide');
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('product_card_p1')), findsOneWidget);
+    expect(find.byKey(const Key('product_card_p2')), findsNothing);
+
+    await tester.tap(find.byKey(const Key('shops_search_close_button')));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.byKey(const Key('shops_search_field')), findsNothing);
+    expect(find.byKey(const Key('shops_mode_products')), findsOneWidget);
+    expect(tester.getSize(appBar).height, closeTo(baseHeight, 0.5));
 
     await tester.drag(_shopsScrollable(), const Offset(0, 520));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     expect(tester.getTopLeft(appBar).dy, closeTo(initialTop, 0.5));
     expect(appBar.hitTestable(), findsOneWidget);
+    expect(find.byKey(const Key('product_card_p2')), findsOneWidget);
+    expect(
+      find.descendant(of: catalogHeader, matching: find.text('6 items')),
+      findsOneWidget,
+    );
   });
 
   testWidgets('active filter chips scroll horizontally inside Shops', (
@@ -342,7 +391,17 @@ void main() {
     );
     await _safeTap(tester, find.byKey(const Key('apply_filters_button')));
     expect(tester.takeException(), isNull);
-    expect(find.text('Filter & sort (3)'), findsOneWidget);
+    final appBar = find.byKey(const Key('shops_app_bar'));
+    final badge = find.byKey(const Key('shops_filter_badge'));
+    expect(badge, findsOneWidget);
+    expect(
+      find.descendant(of: badge, matching: find.text('3')),
+      findsOneWidget,
+    );
+    expect(find.descendant(of: appBar, matching: badge), findsOneWidget);
+    expect(find.byKey(const Key('clear_filters_button')), findsOneWidget);
+    // The bar grows only by the compact chip row (~104px total).
+    expect(tester.getSize(appBar).height, lessThan(120));
 
     final strip = find.byKey(const Key('shops_active_filters_strip'));
     expect(strip, findsOneWidget);

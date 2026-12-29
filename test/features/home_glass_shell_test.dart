@@ -372,13 +372,14 @@ void main() {
     expect(find.byKey(const Key('shops_sticky_bar')), findsNothing);
     expect(find.byKey(const Key('shops_header_card')), findsNothing);
     expect(find.byKey(const Key('shops_weather_tip')), findsNothing);
-    // The unified pinned glass app bar clears only the status bar, not the
+    // The compact pinned glass command bar clears only the status bar, not the
     // hidden Home top bar, and keeps every control together.
     expect(tester.getTopLeft(appBar).dy, lessThan(68));
     for (final key in [
       'open_orders_button',
       'shops_mode_products',
       'shops_mode_shops',
+      'shops_search_button',
       'shops_filters_button',
     ]) {
       expect(
@@ -438,7 +439,7 @@ void main() {
 
   for (final brightness in Brightness.values) {
     for (final locale in ['en', 'my']) {
-      testWidgets('Shops uses unified glass app bar and matte cards '
+      testWidgets('Shops uses pocket glass command bar and matte cards '
           '(${brightness.name}, $locale)', (tester) async {
         await _pumpShell(tester, locale: locale, brightness: brightness);
         expect(tester.takeException(), isNull);
@@ -461,6 +462,7 @@ void main() {
           'open_orders_button',
           'shops_mode_products',
           'shops_mode_shops',
+          'shops_search_button',
           'shops_filters_button',
         ]) {
           expect(
@@ -469,9 +471,34 @@ void main() {
             reason: key,
           );
         }
+        expect(tester.getSize(appBar).height, lessThan(80));
+        expect(
+          find.descendant(of: appBar, matching: find.byType(TextField)),
+          findsNothing,
+        );
+        await tester.tap(
+          find.descendant(
+            of: appBar,
+            matching: find.byKey(const Key('shops_search_button')),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
         expect(
           find.descendant(of: appBar, matching: find.byType(TextField)),
           findsOneWidget,
+        );
+        await tester.tap(
+          find.descendant(
+            of: appBar,
+            matching: find.byKey(const Key('shops_search_close_button')),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(
+          find.descendant(of: appBar, matching: find.byType(TextField)),
+          findsNothing,
         );
         expect(
           find.textContaining('Very hot — stock up on water'),

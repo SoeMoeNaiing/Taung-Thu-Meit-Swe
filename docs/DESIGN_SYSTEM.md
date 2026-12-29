@@ -194,19 +194,25 @@ tappable cards keep the same 44dp+ targets and readable semantic text tokens.
 
 ## Shops tab
 
-- **Unified glass app bar:** `shops_app_bar` is the single pinned
+- **Pocket glass command bar:** `shops_app_bar` is the single pinned
   `SliverPersistentHeader` inside the Shops `CustomScrollView`, rendered as a
-  `FarmGlassSurface` (blur 14, radius 22, subtle glow) floating over the
-  scrolling catalog. It stacks the `Farm shop` title with the `My orders`
-  action (`open_orders_button`), the `Supplies` / `Shops` mode switch
-  (`shops_mode_products` / `shops_mode_shops`), the search field, and the
-  `Filter & sort` / `Clear` row (`shops_filters_button` / `clear_filters_button`).
-  Active filter chips sit inside a horizontal `SingleChildScrollView`
-  (`shops_active_filters_strip`) so chips scroll sideways without paging over
-  to the next tab. While refreshing, a slim progress line is appended inside
-  the bar and the pinned extent grows to match. The top status-bar inset is
-  painted with the page canvas; the bar itself stays pinned while catalog
-  cards scroll beneath it. There is no separate collapsible header card.
+  compact `FarmGlassSurface` (one 44dp row, ~58dp total height, 12dp side
+  insets, radius 24, blur 14, subtle glow) floating over the scrolling
+  catalog. The row holds a compact text-only `Supplies` / `Shops` segmented
+  toggle (`shops_mode_products` / `shops_mode_shops`), a search action
+  (`shops_search_button`), the filter action (`shops_filters_button`, with a
+  count badge `shops_filter_badge` when filters are active), and `My orders`
+  (`open_orders_button`), all at least 44dp. Search swaps the toggle for an
+  inline `shops_search_field` in the same row while keeping the filter action
+  and a `shops_search_close_button`; closing clears the query and restores the
+  toggle. Active filters add one compact row with a horizontally scrolling
+  chip strip (`shops_active_filters_strip`) and pinned `Clear`
+  (`clear_filters_button`), growing the bar to ~106dp only while active.
+  Refreshing draws a 2dp progress line at the bar bottom without changing its
+  height. The `Farm shop` title and item/shop count move to the scrolling
+  catalog header (`shops_catalog_header`), so the title scrolls away while the
+  command bar stays pinned. The top status-bar inset is painted with the page
+  canvas. There is no separate collapsible header card.
 - **No Shops weather tip:** the Shops tab has no weather banner or shopping
   tip. Weather advice remains on Home only. `NearbyShopsStrip` also lives on
   Home only.

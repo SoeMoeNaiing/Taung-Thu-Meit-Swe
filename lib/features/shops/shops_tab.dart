@@ -127,39 +127,27 @@ class _ShopsAppBarDelegate extends SliverPersistentHeaderDelegate {
   _ShopsAppBarDelegate({
     required this.topInset,
     required this.hasChips,
-    required this.isRefreshing,
     required this.bar,
   });
 
   final double topInset;
   final bool hasChips;
-  final bool isRefreshing;
   final Widget bar;
 
-  static const double padding = 10;
+  static const double horizontalInset = 12;
+  static const double verticalPadding = 6;
+  static const double rowHeight = 44;
+  static const double chipGap = 4;
+  static const double chipHeight = 44;
+  static const double refreshHeight = 2;
   // FarmGlassSurface draws a 1px border and 1px Material shape edge.
   static const double _surfaceBorder = 2;
-  static const double titleHeight = 44;
-  static const double modeHeight = 48;
-  static const double searchHeight = 48;
-  static const double filterHeight = 44;
-  static const double chipHeight = 48;
-  static const double sectionGap = 8;
-  static const double refreshGap = 8;
-  static const double refreshHeight = 3;
 
   double get _barHeight =>
-      padding * 2 +
+      verticalPadding * 2 +
       _surfaceBorder +
-      titleHeight +
-      sectionGap +
-      modeHeight +
-      sectionGap +
-      searchHeight +
-      sectionGap +
-      filterHeight +
-      (hasChips ? sectionGap + chipHeight : 0) +
-      (isRefreshing ? refreshGap + refreshHeight : 0);
+      rowHeight +
+      (hasChips ? chipGap + chipHeight : 0);
 
   double get _extent => topInset + _barHeight;
 
@@ -175,7 +163,7 @@ class _ShopsAppBarDelegate extends SliverPersistentHeaderDelegate {
     double shrinkOffset,
     bool overlapsContent,
   ) {
-    // The glass bar floats over scrolling content; only the status-bar inset
+    // The pocket bar floats over scrolling content; only the status-bar inset
     // above it is painted with the page canvas so status icons stay readable.
     return Stack(
       clipBehavior: Clip.none,
@@ -188,7 +176,12 @@ class _ShopsAppBarDelegate extends SliverPersistentHeaderDelegate {
           child: ColoredBox(color: context.appColors.bgPage),
         ),
         Padding(
-          padding: EdgeInsets.fromLTRB(16, topInset, 16, 0),
+          padding: EdgeInsets.fromLTRB(
+            horizontalInset,
+            topInset,
+            horizontalInset,
+            0,
+          ),
           child: SizedBox(height: _barHeight, child: bar),
         ),
       ],
@@ -203,6 +196,7 @@ class _ShopsAppBarDelegate extends SliverPersistentHeaderDelegate {
 
 class _ShopsTabState extends ConsumerState<ShopsTab> {
   final _searchController = TextEditingController();
+  bool _searchOpen = false;
   _CatalogMode _mode = _CatalogMode.products;
   _ProductSort _sort = _ProductSort.recommended;
   String? _category;
@@ -434,6 +428,7 @@ class _ShopsTabState extends ConsumerState<ShopsTab> {
     if (_mode == mode) return;
     setState(() {
       _mode = mode;
+      _searchOpen = false;
       _searchController.clear();
       _category = null;
       _area = null;
@@ -442,26 +437,297 @@ class _ShopsTabState extends ConsumerState<ShopsTab> {
     });
   }
 
-  Widget _buildModeToggle(BuildContext context) {
+  void _openSearch() {
+    setState(() => _searchOpen = true);
+  }
+
+  void _closeSearch() {
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _searchController.clear();
+      _searchOpen = false;
+    });
+  }
+
+  Widget _buildModeToggle(BuildContext context, {required bool isDark}) {
+    final colors = context.appColors;
+    return Material(
+      color: colors.bgSurface.withValues(alpha: isDark ? 0.36 : 0.72),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: colors.borderSubtle),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Row(
+        children: [
+          Expanded(
+            child: _ModeButton(
+              buttonKey: const Key('shops_mode_products'),
+              label: context.tr('Supplies', 'ပစ္စည်းများ'),
+              selected: _mode == _CatalogMode.products,
+              onTap: () => _setMode(_CatalogMode.products),
+            ),
+          ),
+          Expanded(
+            child: _ModeButton(
+              buttonKey: const Key('shops_mode_shops'),
+              label: context.tr('Shops', 'ဆိုင်များ'),
+              selected: _mode == _CatalogMode.shops,
+              onTap: () => _setMode(_CatalogMode.shops),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCommandRow(
+    BuildContext context,
+    AppColors colors,
+    ShopCatalog? catalog, {
+    required bool isDark,
+  }) {
     return Row(
       children: [
         Expanded(
-          child: _ModeButton(
-            buttonKey: const Key('shops_mode_products'),
-            icon: Icons.inventory_2_outlined,
-            label: context.tr('Supplies', 'ပစ္စည်းများ'),
-            selected: _mode == _CatalogMode.products,
-            onTap: () => _setMode(_CatalogMode.products),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 196),
+              child: SizedBox(
+                height: _ShopsAppBarDelegate.rowHeight,
+                child: _buildModeToggle(context, isDark: isDark),
+              ),
+            ),
           ),
         ),
-        const SizedBox(width: 8),
+        _buildIconAction(
+          context,
+          key: const Key('shops_search_button'),
+          tooltip: context.tr('Search', 'ရှာဖွေရန်'),
+          icon: Icons.search_rounded,
+          onPressed: _openSearch,
+        ),
+        _buildFilterAction(context, colors, catalog),
+        _buildIconAction(
+          context,
+          key: const Key('open_orders_button'),
+          tooltip: context.tr('My orders', 'အော်ဒါများ'),
+          icon: Icons.receipt_long_outlined,
+          onPressed: () => context.push('/orders'),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSearchRow(
+    BuildContext context,
+    AppColors colors,
+    ShopCatalog? catalog, {
+    required bool isDark,
+  }) {
+    return Row(
+      children: [
+        Expanded(child: _buildSearchField(context, colors, isDark: isDark)),
+        _buildFilterAction(context, colors, catalog),
+        _buildIconAction(
+          context,
+          key: const Key('shops_search_close_button'),
+          tooltip: context.tr('Close search', 'ရှာဖွေမှု ပိတ်ရန်'),
+          icon: Icons.close_rounded,
+          onPressed: _closeSearch,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSearchField(
+    BuildContext context,
+    AppColors colors, {
+    required bool isDark,
+  }) {
+    final theme = Theme.of(context);
+    final fieldFill = colors.bgSurface.withValues(alpha: isDark ? 0.62 : 0.9);
+    return TextField(
+      key: const Key('shops_search_field'),
+      controller: _searchController,
+      autofocus: true,
+      onChanged: (_) => setState(() {}),
+      textInputAction: TextInputAction.search,
+      style: theme.textTheme.bodyMedium?.copyWith(fontSize: 14),
+      decoration: InputDecoration(
+        hintText: _mode == _CatalogMode.products
+            ? context.tr(
+                'Search supplies or shops',
+                'ပစ္စည်း သို့မဟုတ် ဆိုင် ရှာရန်',
+              )
+            : context.tr(
+                'Search shops or towns',
+                'ဆိုင် သို့မဟုတ် မြို့ ရှာရန်',
+              ),
+        hintStyle: theme.textTheme.bodyMedium?.copyWith(
+          color: colors.textMuted,
+          fontSize: 13.5,
+        ),
+        isDense: true,
+        filled: true,
+        fillColor: fieldFill,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+        prefixIcon: Icon(Icons.search, color: colors.brandStrong, size: 20),
+        prefixIconConstraints: const BoxConstraints(
+          minWidth: 36,
+          minHeight: _ShopsAppBarDelegate.rowHeight,
+        ),
+        suffixIcon: _searchController.text.isEmpty
+            ? null
+            : IconButton(
+                tooltip: context.tr('Clear search', 'ရှာဖွေမှု ရှင်းရန်'),
+                icon: const Icon(Icons.close, size: 18),
+                constraints: const BoxConstraints.tightFor(
+                  width: 40,
+                  height: 40,
+                ),
+                padding: EdgeInsets.zero,
+                onPressed: () {
+                  setState(_searchController.clear);
+                },
+              ),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: colors.borderSubtle),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: colors.borderSubtle),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: colors.brandStrong, width: 1.6),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildFilterAction(
+    BuildContext context,
+    AppColors colors,
+    ShopCatalog? catalog,
+  ) {
+    return _buildIconAction(
+      context,
+      key: const Key('shops_filters_button'),
+      tooltip: context.tr('Filter & sort', 'စစ်ထုတ်ရန်'),
+      icon: Icons.tune_rounded,
+      onPressed: catalog == null ? null : () => _openFilters(catalog),
+      active: _hasActiveFilters,
+      badge: _hasActiveFilters && _activeFilterCount > 0
+          ? Container(
+              key: const Key('shops_filter_badge'),
+              constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: colors.brandPrimary,
+                borderRadius: BorderRadius.circular(9),
+                border: Border.all(color: colors.bgSurface, width: 1.5),
+              ),
+              child: Text(
+                '$_activeFilterCount',
+                style: TextStyle(
+                  color: colors.onBrand,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w700,
+                  height: 1,
+                ),
+              ),
+            )
+          : null,
+    );
+  }
+
+  Widget _buildIconAction(
+    BuildContext context, {
+    required Key key,
+    required String tooltip,
+    required IconData icon,
+    required VoidCallback? onPressed,
+    bool active = false,
+    Widget? badge,
+  }) {
+    final colors = context.appColors;
+    final button = IconButton(
+      key: key,
+      onPressed: onPressed,
+      tooltip: tooltip,
+      icon: Icon(icon, size: 22),
+      padding: EdgeInsets.zero,
+      constraints: const BoxConstraints.tightFor(
+        width: _ShopsAppBarDelegate.rowHeight,
+        height: _ShopsAppBarDelegate.rowHeight,
+      ),
+      style: IconButton.styleFrom(
+        foregroundColor: colors.brandStrong,
+        backgroundColor: active ? colors.brandTint : Colors.transparent,
+        disabledForegroundColor: colors.textMuted.withValues(alpha: 0.45),
+        minimumSize: const Size(
+          _ShopsAppBarDelegate.rowHeight,
+          _ShopsAppBarDelegate.rowHeight,
+        ),
+        maximumSize: const Size(
+          _ShopsAppBarDelegate.rowHeight,
+          _ShopsAppBarDelegate.rowHeight,
+        ),
+        padding: EdgeInsets.zero,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      ),
+    );
+    if (badge == null) return button;
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        button,
+        Positioned(top: 2, right: 2, child: IgnorePointer(child: badge)),
+      ],
+    );
+  }
+
+  Widget _buildActiveFiltersRow(BuildContext context, List<Widget> chips) {
+    final colors = context.appColors;
+    return Row(
+      children: [
         Expanded(
-          child: _ModeButton(
-            buttonKey: const Key('shops_mode_shops'),
-            icon: Icons.storefront_outlined,
-            label: context.tr('Shops', 'ဆိုင်များ'),
-            selected: _mode == _CatalogMode.shops,
-            onTap: () => _setMode(_CatalogMode.shops),
+          child: SingleChildScrollView(
+            key: const Key('shops_active_filters_strip'),
+            scrollDirection: Axis.horizontal,
+            physics: const ClampingScrollPhysics(),
+            child: Row(
+              children: [
+                for (var i = 0; i < chips.length; i++) ...[
+                  if (i > 0) const SizedBox(width: 6),
+                  Center(child: chips[i]),
+                ],
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(width: 2),
+        TextButton(
+          key: const Key('clear_filters_button'),
+          onPressed: _clearFilters,
+          style: TextButton.styleFrom(
+            foregroundColor: colors.brandStrong,
+            minimumSize: const Size(0, _ShopsAppBarDelegate.rowHeight),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+          ),
+          child: Text(
+            context.tr('Clear', 'ရှင်းမည်'),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
           ),
         ),
       ],
@@ -474,172 +740,55 @@ class _ShopsTabState extends ConsumerState<ShopsTab> {
     ShopCatalog? catalog, {
     required bool isRefreshing,
   }) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    final fieldFill = colors.bgSurface.withValues(alpha: isDark ? 0.62 : 0.9);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final chips = _activeFilterChips(context);
 
     return FarmGlassSurface(
       key: const Key('shops_app_bar'),
-      radius: 22,
+      radius: 24,
       blur: 14,
-      padding: const EdgeInsets.all(_ShopsAppBarDelegate.padding),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+      padding: EdgeInsets.zero,
+      child: Stack(
         children: [
-          SizedBox(
-            height: _ShopsAppBarDelegate.titleHeight,
-            child: Row(
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: 4,
+              vertical: _ShopsAppBarDelegate.verticalPadding,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Expanded(
-                  child: Text(
-                    context.tr('Farm shop', 'လယ်ယာဆိုင်'),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleLarge?.copyWith(
-                      color: colors.textMain,
-                      fontSize: 19,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                OutlinedButton(
-                  key: const Key('open_orders_button'),
-                  onPressed: () => context.push('/orders'),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: colors.brandStrong,
-                    backgroundColor: colors.bgSurface.withValues(
-                      alpha: isDark ? 0.42 : 0.82,
-                    ),
-                    minimumSize: const Size(0, 44),
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
-                    side: BorderSide(
-                      color: colors.brandStrong.withValues(alpha: 0.26),
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.receipt_long_outlined, size: 18),
-                      const SizedBox(width: 6),
-                      Text(
-                        context.tr('My orders', 'အော်ဒါများ'),
-                        maxLines: 1,
-                        style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
+                SizedBox(
+                  height: _ShopsAppBarDelegate.rowHeight,
+                  child: _searchOpen
+                      ? _buildSearchRow(
+                          context,
+                          colors,
+                          catalog,
+                          isDark: isDark,
+                        )
+                      : _buildCommandRow(
+                          context,
+                          colors,
+                          catalog,
+                          isDark: isDark,
                         ),
-                      ),
-                    ],
-                  ),
                 ),
+                if (chips.isNotEmpty) ...[
+                  const SizedBox(height: _ShopsAppBarDelegate.chipGap),
+                  SizedBox(
+                    height: _ShopsAppBarDelegate.chipHeight,
+                    child: _buildActiveFiltersRow(context, chips),
+                  ),
+                ],
               ],
             ),
           ),
-          const SizedBox(height: _ShopsAppBarDelegate.sectionGap),
-          SizedBox(
-            height: _ShopsAppBarDelegate.modeHeight,
-            child: _buildModeToggle(context),
-          ),
-          const SizedBox(height: _ShopsAppBarDelegate.sectionGap),
-          SizedBox(
-            height: _ShopsAppBarDelegate.searchHeight,
-            child: TextField(
-              controller: _searchController,
-              onChanged: (_) => setState(() {}),
-              textInputAction: TextInputAction.search,
-              style: theme.textTheme.bodyMedium,
-              decoration: InputDecoration(
-                hintText: _mode == _CatalogMode.products
-                    ? context.tr(
-                        'Search supplies or shops',
-                        'ပစ္စည်း သို့မဟုတ် ဆိုင် ရှာရန်',
-                      )
-                    : context.tr(
-                        'Search shops or towns',
-                        'ဆိုင် သို့မဟုတ် မြို့ ရှာရန်',
-                      ),
-                isDense: true,
-                filled: true,
-                fillColor: fieldFill,
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 11,
-                ),
-                prefixIcon: Icon(
-                  Icons.search,
-                  color: colors.brandStrong,
-                  size: 21,
-                ),
-                prefixIconConstraints: const BoxConstraints(
-                  minWidth: 42,
-                  minHeight: 44,
-                ),
-                suffixIcon: _searchController.text.isEmpty
-                    ? null
-                    : IconButton(
-                        tooltip: context.tr(
-                          'Clear search',
-                          'ရှာဖွေမှု ရှင်းရန်',
-                        ),
-                        icon: const Icon(Icons.close, size: 19),
-                        constraints: const BoxConstraints.tightFor(
-                          width: 44,
-                          height: 44,
-                        ),
-                        padding: EdgeInsets.zero,
-                        onPressed: () {
-                          setState(_searchController.clear);
-                        },
-                      ),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  borderSide: BorderSide(color: colors.borderSubtle),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  borderSide: BorderSide(color: colors.borderSubtle),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  borderSide: BorderSide(color: colors.brandStrong, width: 1.6),
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: _ShopsAppBarDelegate.sectionGap),
-          SizedBox(
-            height: _ShopsAppBarDelegate.filterHeight,
-            child: _buildFilterRow(context, colors, catalog, isDark: isDark),
-          ),
-          if (chips.isNotEmpty) ...[
-            const SizedBox(height: _ShopsAppBarDelegate.sectionGap),
-            SizedBox(
-              height: _ShopsAppBarDelegate.chipHeight,
-              child: SingleChildScrollView(
-                key: const Key('shops_active_filters_strip'),
-                scrollDirection: Axis.horizontal,
-                physics: const ClampingScrollPhysics(),
-                child: Row(
-                  children: [
-                    for (var i = 0; i < chips.length; i++) ...[
-                      if (i > 0) const SizedBox(width: 6),
-                      Center(child: chips[i]),
-                    ],
-                  ],
-                ),
-              ),
-            ),
-          ],
-          if (isRefreshing) ...[
-            const SizedBox(height: _ShopsAppBarDelegate.refreshGap),
-            SizedBox(
-              height: _ShopsAppBarDelegate.refreshHeight,
+          if (isRefreshing)
+            Positioned(
+              left: 16,
+              right: 16,
+              bottom: 0,
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(2),
                 child: LinearProgressIndicator(
@@ -649,90 +798,8 @@ class _ShopsTabState extends ConsumerState<ShopsTab> {
                 ),
               ),
             ),
-          ],
         ],
       ),
-    );
-  }
-
-  Widget _buildFilterRow(
-    BuildContext context,
-    AppColors colors,
-    ShopCatalog? catalog, {
-    required bool isDark,
-  }) {
-    return Row(
-      children: [
-        Flexible(
-          child: OutlinedButton(
-            key: const Key('shops_filters_button'),
-            onPressed: catalog == null ? null : () => _openFilters(catalog),
-            style: OutlinedButton.styleFrom(
-              foregroundColor: colors.brandStrong,
-              backgroundColor: _hasActiveFilters
-                  ? colors.brandTint
-                  : colors.bgSurface.withValues(alpha: isDark ? 0.42 : 0.82),
-              minimumSize: const Size(0, 44),
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              side: BorderSide(
-                color: colors.brandStrong.withValues(
-                  alpha: _hasActiveFilters ? 0.55 : 0.22,
-                ),
-                width: 1.2,
-              ),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-              ),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(Icons.tune_rounded, size: 19),
-                const SizedBox(width: 8),
-                Flexible(
-                  child: Text(
-                    _activeFilterCount > 0
-                        ? context.tr(
-                            'Filter & sort ($_activeFilterCount)',
-                            'စစ်ထုတ်ရန် ($_activeFilterCount)',
-                          )
-                        : context.tr('Filter & sort', 'စစ်ထုတ်ရန်'),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-        if (_hasActiveFilters) ...[
-          const SizedBox(width: 4),
-          TextButton(
-            key: const Key('clear_filters_button'),
-            onPressed: _clearFilters,
-            style: TextButton.styleFrom(
-              foregroundColor: colors.brandStrong,
-              minimumSize: const Size(0, 44),
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              padding: const EdgeInsets.symmetric(horizontal: 10),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-            ),
-            child: Text(
-              context.tr('Clear', 'ရှင်းမည်'),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
-            ),
-          ),
-        ],
-      ],
     );
   }
 
@@ -864,6 +931,17 @@ class _ShopsTabState extends ConsumerState<ShopsTab> {
 
     final hasActiveChips =
         _hasActiveFilters && _activeFilterChips(context).isNotEmpty;
+    final countLabel = index == null
+        ? null
+        : _mode == _CatalogMode.products
+        ? context.tr(
+            '${_filteredProducts.length} item${_filteredProducts.length == 1 ? '' : 's'}',
+            'ပစ္စည်း ${_filteredProducts.length} မျိုး',
+          )
+        : context.tr(
+            '${_filteredShops.length} shop${_filteredShops.length == 1 ? '' : 's'}',
+            'ဆိုင် ${_filteredShops.length} ဆိုင်',
+          );
 
     return RefreshIndicator(
       onRefresh: _refresh,
@@ -876,7 +954,6 @@ class _ShopsTabState extends ConsumerState<ShopsTab> {
             delegate: _ShopsAppBarDelegate(
               topInset: widget.topInset,
               hasChips: hasActiveChips,
-              isRefreshing: isRefreshing,
               bar: _buildAppBar(
                 context,
                 colors,
@@ -885,8 +962,52 @@ class _ShopsTabState extends ConsumerState<ShopsTab> {
               ),
             ),
           ),
+          _buildCatalogHeader(context, colors, countLabel),
           ..._buildBody(context, colors, catalogAsync, index),
         ],
+      ),
+    );
+  }
+
+  Widget _buildCatalogHeader(
+    BuildContext context,
+    AppColors colors,
+    String? countLabel,
+  ) {
+    final theme = Theme.of(context);
+    return SliverPadding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+      sliver: SliverToBoxAdapter(
+        child: Row(
+          key: const Key('shops_catalog_header'),
+          crossAxisAlignment: CrossAxisAlignment.baseline,
+          textBaseline: TextBaseline.alphabetic,
+          children: [
+            Expanded(
+              child: Text(
+                context.tr('Farm shop', 'လယ်ယာဆိုင်'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.titleLarge?.copyWith(
+                  color: colors.textMain,
+                  fontSize: 20,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            if (countLabel != null) ...[
+              const SizedBox(width: 8),
+              Text(
+                countLabel,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: colors.textMuted,
+                ),
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }
@@ -950,19 +1071,6 @@ class _ShopsTabState extends ConsumerState<ShopsTab> {
   ) {
     final items = _filteredProducts;
     return [
-      SliverPadding(
-        padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
-        sliver: SliverToBoxAdapter(
-          child: Text(
-            context.tr(
-              '${items.length} item${items.length == 1 ? '' : 's'}',
-              'ပစ္စည်း ${items.length} မျိုး',
-            ),
-            style: Theme.of(context).textTheme.bodySmall
-                ?.copyWith(color: colors.textMuted),
-          ),
-        ),
-      ),
       if (items.isEmpty)
         SliverFillRemaining(
           hasScrollBody: false,
@@ -1053,19 +1161,6 @@ class _ShopsTabState extends ConsumerState<ShopsTab> {
   ) {
     final shops = _filteredShops;
     return [
-      SliverPadding(
-        padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
-        sliver: SliverToBoxAdapter(
-          child: Text(
-            context.tr(
-              '${shops.length} shop${shops.length == 1 ? '' : 's'}',
-              'ဆိုင် ${shops.length} ဆိုင်',
-            ),
-            style: Theme.of(context).textTheme.bodySmall
-                ?.copyWith(color: colors.textMuted),
-          ),
-        ),
-      ),
       if (shops.isEmpty)
         SliverFillRemaining(
           hasScrollBody: false,
@@ -1131,14 +1226,12 @@ class _SheetHandle extends StatelessWidget {
 class _ModeButton extends StatelessWidget {
   const _ModeButton({
     required this.buttonKey,
-    required this.icon,
     required this.label,
     required this.selected,
     required this.onTap,
   });
 
   final Key buttonKey;
-  final IconData icon;
   final String label;
   final bool selected;
   final VoidCallback onTap;
@@ -1152,43 +1245,26 @@ class _ModeButton extends StatelessWidget {
       selected: selected,
       child: Material(
         key: buttonKey,
-        color: selected ? colors.brandPrimary : colors.bgSurface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-          side: BorderSide(
-            color: selected
-                ? colors.brandStrong.withValues(alpha: 0.45)
-                : colors.borderSubtle,
-            width: selected ? 1.5 : 1.2,
-          ),
-        ),
-        clipBehavior: Clip.antiAlias,
+        color: selected ? colors.brandPrimary : Colors.transparent,
         child: InkWell(
           onTap: onTap,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 48),
+            constraints: const BoxConstraints(minHeight: 44),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(icon, size: 19, color: foreground),
-                  const SizedBox(width: 6),
-                  Flexible(
-                    child: Text(
-                      label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                        color: foreground,
-                        fontWeight: selected
-                            ? FontWeight.w600
-                            : FontWeight.w500,
-                        fontSize: 13.5,
-                      ),
-                    ),
+              child: Center(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                    color: foreground,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+                    fontSize: 13,
+                    height: 1.1,
                   ),
-                ],
+                ),
               ),
             ),
           ),
