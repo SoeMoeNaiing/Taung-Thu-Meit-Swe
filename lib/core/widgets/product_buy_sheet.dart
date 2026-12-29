@@ -260,6 +260,7 @@ class _ProductBuySheetState extends ConsumerState<_ProductBuySheet> {
     final total = (price * _quantity).round();
     final max = _maxQuantity;
     final canIncrease = _canBuy && (max == null || _quantity < max);
+    final thumbPx = (72 * MediaQuery.devicePixelRatioOf(context)).round();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -286,6 +287,8 @@ class _ProductBuySheetState extends ConsumerState<_ProductBuySheet> {
                 child: AppwriteFileImage(
                   fileId: product.imageFileId,
                   remoteUrl: product.photoUrl,
+                  cacheWidth: thumbPx,
+                  cacheHeight: thumbPx,
                   placeholderIcon: Icons.inventory_2_outlined,
                 ),
               ),

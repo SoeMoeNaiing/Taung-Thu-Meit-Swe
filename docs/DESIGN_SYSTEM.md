@@ -258,6 +258,24 @@ tappable cards keep the same 44dp+ targets and readable semantic text tokens.
 - Banner copy: “Sell your harvest” / “သီးနှံရောင်းမည်”, with the 1 tin = 15
   viss hint on the wide panel.
 
+## Dense list scrolling
+
+- **Matte cards:** repeated cards in dense feeds use
+  `FarmCard(blur: 0, glow: false)` instead of per-card glass blur: Shops
+  catalog, Market feed and My listings, Orders, Announcements, and Records
+  scan/note cards. Single summary headers, empty/error states, detail pages,
+  sheets and Home's one-off surfaces keep the glass treatment.
+- **Cache window and keep-alives:** dense lists (Shops, Market, Orders,
+  Announcements, Records) use `ScrollCacheExtent.pixels(600)` and disable
+  automatic keep-alives (`addAutomaticKeepAlives: false`) so offscreen rows
+  are disposed while a small prefetch window stays ready.
+- **Slot-sized images:** thumbnail and card media decode at the physical pixel
+  size of its slot (`logical size × devicePixelRatio`, or the measured width
+  for full-width photos) via `cacheWidth`/`cacheHeight` on
+  `AppwriteFileImage` and `Image.file`. This covers catalog and detail-sheet
+  images, Market listing photos, Order thumbnails, scan history thumbnails,
+  product-buy sheets, and suggested-product cards.
+
 ## Crop scan progress and background sessions
 
 - **Session:** `scanSessionControllerProvider` is an app-level, non-autoDispose

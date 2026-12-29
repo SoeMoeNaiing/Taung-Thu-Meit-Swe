@@ -1882,6 +1882,7 @@ class _ProductDetailSheet extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = context.appColors;
+    final dpr = MediaQuery.devicePixelRatioOf(context);
     final catalog = ref.watch(shopCatalogProvider).value;
     final latest =
         catalog?.products.where((p) => p.id == product.id).firstOrNull ??
@@ -1933,10 +1934,20 @@ class _ProductDetailSheet extends ConsumerWidget {
                   borderRadius: BorderRadius.circular(16),
                   child: AspectRatio(
                     aspectRatio: 16 / 10,
-                    child: AppwriteFileImage(
-                      fileId: latest.imageFileId,
-                      remoteUrl: latest.photoUrl,
-                      placeholderIcon: Icons.inventory_2_outlined,
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        final cacheWidth =
+                            constraints.hasBoundedWidth &&
+                                constraints.maxWidth > 0
+                            ? (constraints.maxWidth * dpr).round()
+                            : null;
+                        return AppwriteFileImage(
+                          fileId: latest.imageFileId,
+                          remoteUrl: latest.photoUrl,
+                          cacheWidth: cacheWidth,
+                          placeholderIcon: Icons.inventory_2_outlined,
+                        );
+                      },
                     ),
                   ),
                 ),
@@ -2045,6 +2056,8 @@ class _ProductDetailSheet extends ConsumerWidget {
                                 child: AppwriteFileImage(
                                   fileId: shop.logoFileId,
                                   remoteUrl: shop.photoUrl,
+                                  cacheWidth: (42 * dpr).round(),
+                                  cacheHeight: (42 * dpr).round(),
                                   placeholderIcon: Icons.storefront_outlined,
                                 ),
                               ),
@@ -2135,6 +2148,7 @@ class _ShopDetailSheet extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = context.appColors;
+    final dpr = MediaQuery.devicePixelRatioOf(context);
     final catalog = ref.watch(shopCatalogProvider).value;
     final latest =
         catalog?.shops.where((s) => s.id == shop.id).firstOrNull ?? shop;
@@ -2195,6 +2209,8 @@ class _ShopDetailSheet extends ConsumerWidget {
                       child: AppwriteFileImage(
                         fileId: latest.logoFileId,
                         remoteUrl: latest.photoUrl,
+                        cacheWidth: (60 * dpr).round(),
+                        cacheHeight: (60 * dpr).round(),
                         placeholderIcon: Icons.storefront_outlined,
                       ),
                     ),
@@ -2313,6 +2329,8 @@ class _ShopDetailSheet extends ConsumerWidget {
                     )
                   : ListView.separated(
                       padding: const EdgeInsets.fromLTRB(18, 14, 18, 24),
+                      scrollCacheExtent: const ScrollCacheExtent.pixels(600),
+                      addAutomaticKeepAlives: false,
                       itemCount: sorted.length,
                       separatorBuilder: (_, _) => const Divider(height: 22),
                       itemBuilder: (context, index) {
@@ -2343,6 +2361,8 @@ class _ShopDetailSheet extends ConsumerWidget {
                                 child: AppwriteFileImage(
                                   fileId: product.imageFileId,
                                   remoteUrl: product.photoUrl,
+                                  cacheWidth: (64 * dpr).round(),
+                                  cacheHeight: (64 * dpr).round(),
                                   placeholderIcon: Icons.inventory_2_outlined,
                                 ),
                               ),

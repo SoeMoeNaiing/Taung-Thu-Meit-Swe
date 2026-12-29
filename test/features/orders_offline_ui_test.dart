@@ -1,4 +1,8 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -7,11 +11,17 @@ import 'package:taung_thu_meit_swe/core/services/auth/session_provider.dart';
 import 'package:taung_thu_meit_swe/core/services/disease/disease_data_service.dart';
 import 'package:taung_thu_meit_swe/core/services/location/myanmar_locations.dart';
 import 'package:taung_thu_meit_swe/core/services/shops/shop_order_repository.dart';
+import 'package:taung_thu_meit_swe/core/services/storage/appwrite_storage_service.dart';
 import 'package:taung_thu_meit_swe/core/theme/app_theme.dart';
+import 'package:taung_thu_meit_swe/core/widgets/farm_ui_kit.dart';
 import 'package:taung_thu_meit_swe/features/orders/orders_screen.dart';
 import 'package:taung_thu_meit_swe/l10n/app_localizations.dart';
 
 import '../helpers/fake_tables_db.dart';
+
+final Uint8List _transparentPng = base64Decode(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
+);
 
 class _FakeOrderRepo implements ShopOrderRepository {
   _FakeOrderRepo(this.orders);
@@ -93,6 +103,7 @@ void main() {
           'unit': 'bottle',
           'shopId': 'shop-1',
           'available': true,
+          'imageId': 'image-1',
         });
       final repo = _FakeOrderRepo([
         const OrderRow(
@@ -120,6 +131,8 @@ void main() {
             diseaseDataServiceProvider.overrideWithValue(
               DiseaseDataService(tables),
             ),
+            appwriteFileBytesProvider('image-1')
+                .overrideWith((ref) async => _transparentPng),
           ],
           child: MaterialApp(
             locale: const Locale('en'),
@@ -140,6 +153,32 @@ void main() {
       expect(find.text('Pending sync'), findsOneWidget);
       expect(find.text('0912345678'), findsOneWidget);
       expect(find.text('10,000 MMK'), findsNWidgets(2));
+
+      final list = tester.widget<ListView>(
+        find.byKey(const Key('orders_list')),
+      );
+      expect(list.scrollCacheExtent, const ScrollCacheExtent.pixels(600));
+      expect(
+        (list.childrenDelegate as SliverChildBuilderDelegate)
+            .addAutomaticKeepAlives,
+        isFalse,
+      );
+      final cardFinder = find
+          .ancestor(
+            of: find.text('Fungicide Plus'),
+            matching: find.byType(FarmCard),
+          )
+          .first;
+      final card = tester.widget<FarmCard>(cardFinder);
+      expect(card.blur, 0);
+      expect(card.glow, isFalse);
+      final image = tester.widget<Image>(
+        find.descendant(of: cardFinder, matching: find.byType(Image)),
+      );
+      final resized = image.image as ResizeImage;
+      final thumbPx = (64 * tester.view.devicePixelRatio).round();
+      expect(resized.width, thumbPx);
+      expect(resized.height, thumbPx);
     },
   );
 

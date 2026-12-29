@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -268,6 +269,8 @@ class _OrdersBodyState extends ConsumerState<_OrdersBody> {
       key: const Key('orders_list'),
       controller: _scrollController,
       physics: const AlwaysScrollableScrollPhysics(),
+      scrollCacheExtent: const ScrollCacheExtent.pixels(600),
+      addAutomaticKeepAlives: false,
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
       itemCount: _orders.length + 1 + (showFooter ? 1 : 0),
       separatorBuilder: (_, _) => const SizedBox(height: 10),
@@ -420,9 +423,12 @@ class _OrderCard extends StatelessWidget {
         : DateTime.tryParse(order.createdAt!)?.toLocal();
     final dateLabel = created == null ? null : _formatDate(context, created);
     final status = _OrderStatusStyle.of(context, order.status);
+    final thumbPx = (64 * MediaQuery.devicePixelRatioOf(context)).round();
 
     return FarmCard(
       padding: const EdgeInsets.all(16),
+      blur: 0,
+      glow: false,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -436,6 +442,8 @@ class _OrderCard extends StatelessWidget {
                   child: AppwriteFileImage(
                     fileId: product?.imageFileId,
                     remoteUrl: product?.photoUrl,
+                    cacheWidth: thumbPx,
+                    cacheHeight: thumbPx,
                     placeholderIcon: Icons.inventory_2_outlined,
                   ),
                 ),

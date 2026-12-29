@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/i18n/l10n_ext.dart';
@@ -73,6 +74,8 @@ class AnnouncementsScreen extends ConsumerWidget {
               onRefresh: () => _refresh(ref),
               child: ListView.separated(
                 physics: const AlwaysScrollableScrollPhysics(),
+                scrollCacheExtent: const ScrollCacheExtent.pixels(600),
+                addAutomaticKeepAlives: false,
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
                 itemCount: items.length,
                 separatorBuilder: (_, _) => const SizedBox(height: 16),
@@ -132,6 +135,8 @@ class _AnnouncementCard extends StatelessWidget {
     return FarmCard(
       key: Key('announcement_card_${announcement.id}'),
       padding: const EdgeInsets.all(16),
+      blur: 0,
+      glow: false,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:taung_thu_meit_swe/l10n/app_localizations.dart';
 
@@ -123,6 +124,7 @@ class _ObservationsScreenState extends ConsumerState<ObservationsScreen> {
       onRefresh: _refresh,
       child: CustomScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
+        scrollCacheExtent: const ScrollCacheExtent.pixels(600),
         slivers: [
           SliverPadding(
             padding: EdgeInsets.fromLTRB(16, 16 + widget.topInset, 16, 0),
@@ -286,6 +288,7 @@ class _ObservationsScreenState extends ConsumerState<ObservationsScreen> {
               padding: EdgeInsets.fromLTRB(16, 0, 16, 32 + widget.bottomInset),
               sliver: SliverList.separated(
                 itemCount: filtered.length,
+                addAutomaticKeepAlives: false,
                 separatorBuilder: (_, _) => const SizedBox(height: 12),
                 itemBuilder: (context, index) {
                   final entry = filtered[index];
@@ -602,8 +605,11 @@ class _ScanCard extends StatelessWidget {
     final stamp =
         '${material.formatMediumDate(date)} · ${material.formatTimeOfDay(TimeOfDay.fromDateTime(date))}';
     final photo = scan.photo;
+    final thumbPx = (76 * MediaQuery.devicePixelRatioOf(context)).round();
     return FarmCard(
       padding: const EdgeInsets.all(12),
+      blur: 0,
+      glow: false,
       onTap: () => Navigator.of(context).push(
         MaterialPageRoute<void>(
           builder: (context) => _ScanDetailPage(scan: scan, label: label),
@@ -619,7 +625,7 @@ class _ScanCard extends StatelessWidget {
                   ? Image.file(
                       photo,
                       fit: BoxFit.cover,
-                      cacheWidth: 200,
+                      cacheWidth: thumbPx,
                       errorBuilder: (_, _, _) => ColoredBox(
                         color: colors.brandTint,
                         child: Icon(
@@ -741,6 +747,10 @@ class _ScanDetailPage extends StatelessWidget {
                 child: Image.file(
                   photo,
                   fit: BoxFit.contain,
+                  cacheWidth:
+                      (MediaQuery.sizeOf(context).width *
+                              MediaQuery.devicePixelRatioOf(context))
+                          .round(),
                   errorBuilder: (_, _, _) => const SizedBox.shrink(),
                 ),
               ),
@@ -784,6 +794,8 @@ class _NoteCard extends StatelessWidget {
         '${material.formatMediumDate(date)} · ${material.formatTimeOfDay(TimeOfDay.fromDateTime(date))}';
     return FarmCard(
       padding: const EdgeInsets.all(16),
+      blur: 0,
+      glow: false,
       onTap: () => showModalBottomSheet<void>(
         context: context,
         isScrollControlled: true,

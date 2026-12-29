@@ -1,10 +1,12 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:taung_thu_meit_swe/core/services/ai/disease_detector.dart';
 import 'package:taung_thu_meit_swe/core/services/disease/scan_history.dart';
+import 'package:taung_thu_meit_swe/core/widgets/farm_ui_kit.dart';
 import 'package:taung_thu_meit_swe/features/observations/observations_controller.dart';
 import 'package:taung_thu_meit_swe/features/observations/observations_screen.dart';
 import 'package:taung_thu_meit_swe/l10n/app_localizations.dart';
@@ -71,6 +73,26 @@ void main() {
     expect(find.text('Offline'), findsOneWidget);
     expect(find.textContaining('1 pending'), findsOneWidget);
     expect(find.text('Rice · Leaf spot'), findsOneWidget);
+
+    final scroll = tester.widget<CustomScrollView>(
+      find.byType(CustomScrollView),
+    );
+    expect(scroll.scrollCacheExtent, const ScrollCacheExtent.pixels(600));
+    final sliverList = tester.widget<SliverList>(find.byType(SliverList).first);
+    expect(
+      (sliverList.delegate as SliverChildBuilderDelegate)
+          .addAutomaticKeepAlives,
+      isFalse,
+    );
+    final cardFinder = find
+        .ancestor(
+          of: find.text('Rice · Leaf spot'),
+          matching: find.byType(FarmCard),
+        )
+        .first;
+    final card = tester.widget<FarmCard>(cardFinder);
+    expect(card.blur, 0);
+    expect(card.glow, isFalse);
   });
 
   testWidgets('Scan history remains usable when cloud history is unavailable', (

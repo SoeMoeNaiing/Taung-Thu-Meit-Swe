@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -138,6 +139,24 @@ void main() {
     expect(find.text('Announcements'), findsOneWidget);
     expect(find.byKey(const Key('announcement_card_a1')), findsOneWidget);
     expect(find.byKey(const Key('announcement_card_a2')), findsOneWidget);
+
+    final announcementCard = tester.widget<FarmCard>(
+      find.byKey(const Key('announcement_card_a1')),
+    );
+    expect(announcementCard.blur, 0);
+    expect(announcementCard.glow, isFalse);
+    final list = tester.widget<ListView>(
+      find.descendant(
+        of: find.byKey(const Key('announcements_screen')),
+        matching: find.byType(ListView),
+      ),
+    );
+    expect(list.scrollCacheExtent, const ScrollCacheExtent.pixels(600));
+    expect(
+      (list.childrenDelegate as SliverChildBuilderDelegate)
+          .addAutomaticKeepAlives,
+      isFalse,
+    );
 
     await tester.tap(find.byType(FarmBackButton));
     await tester.pumpAndSettle();

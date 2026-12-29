@@ -3,11 +3,13 @@ import 'dart:typed_data';
 
 import 'package:appwrite/models.dart' as models;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:taung_thu_meit_swe/core/i18n/locale_controller.dart';
 import 'package:taung_thu_meit_swe/core/theme/app_theme.dart';
+import 'package:taung_thu_meit_swe/core/widgets/farm_ui_kit.dart';
 import 'package:taung_thu_meit_swe/features/market/market_repository.dart';
 import 'package:taung_thu_meit_swe/features/market/market_screen.dart';
 import 'package:taung_thu_meit_swe/l10n/app_localizations.dart';
@@ -156,6 +158,42 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets('market feed uses matte cards and bounded photo decode', (
+    tester,
+  ) async {
+    await _pumpMarket(
+      tester,
+      size: const Size(360, 800),
+      locale: 'en',
+      rows: _rows(6),
+    );
+
+    final list = tester.widget<ListView>(find.byType(ListView).first);
+    expect(list.scrollCacheExtent, const ScrollCacheExtent.pixels(600));
+    expect(
+      (list.childrenDelegate as SliverChildBuilderDelegate)
+          .addAutomaticKeepAlives,
+      isFalse,
+    );
+
+    final cardFinder = find.byType(MarketListingCard).first;
+    final card = tester.widget<FarmCard>(
+      find.descendant(of: cardFinder, matching: find.byType(FarmCard)),
+    );
+    expect(card.blur, 0);
+    expect(card.glow, isFalse);
+
+    final image = tester.widget<Image>(
+      find.descendant(of: cardFinder, matching: find.byType(Image)),
+    );
+    final resized = image.image as ResizeImage;
+    expect(
+      resized.width,
+      (tester.getSize(cardFinder).width * tester.view.devicePixelRatio).round(),
+    );
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('phone harvest pill fits Myanmar copy at 360px', (tester) async {
     await _pumpMarket(

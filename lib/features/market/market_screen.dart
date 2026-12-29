@@ -1,6 +1,7 @@
 import 'package:appwrite/models.dart' as models;
 import 'package:appwrite/appwrite.dart' show AppwriteException;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
@@ -347,6 +348,8 @@ class _MyListingsView extends ConsumerWidget {
       },
       child: ListView.builder(
         physics: const AlwaysScrollableScrollPhysics(),
+        scrollCacheExtent: const ScrollCacheExtent.pixels(600),
+        addAutomaticKeepAlives: false,
         padding: EdgeInsets.fromLTRB(16, 16 + topInset, 16, 32 + bottomInset),
         itemCount: 1 + rows.length,
         itemBuilder: (context, index) {
@@ -549,6 +552,8 @@ class _MarketFeedViewState extends ConsumerState<_MarketFeedView> {
           child: ListView.builder(
             controller: _scroll,
             physics: const AlwaysScrollableScrollPhysics(),
+            scrollCacheExtent: const ScrollCacheExtent.pixels(600),
+            addAutomaticKeepAlives: false,
             padding: padding,
             itemCount: 1 + rows.length + trailingCount,
             itemBuilder: (context, index) {
@@ -875,6 +880,8 @@ class MarketListingCard extends ConsumerWidget {
 
     return FarmCard(
       padding: EdgeInsets.zero,
+      blur: 0,
+      glow: false,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -905,21 +912,31 @@ class MarketListingCard extends ConsumerWidget {
             ),
           AspectRatio(
             aspectRatio: 16 / 10,
-            child: Consumer(
-              builder: (context, ref, _) => ref
-                  .watch(_photoProvider(listingPhoto(row)))
-                  .when(
-                    data: (bytes) => Image.memory(
-                      bytes,
-                      fit: BoxFit.cover,
-                      cacheWidth: 900,
-                      errorBuilder: (_, _, _) =>
-                          _PhotoFallback(icon: Icons.broken_image_outlined),
-                    ),
-                    error: (_, _) =>
-                        _PhotoFallback(icon: Icons.broken_image_outlined),
-                    loading: () => const _PhotoFallback(loading: true),
-                  ),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final cacheWidth =
+                    constraints.hasBoundedWidth && constraints.maxWidth > 0
+                    ? (constraints.maxWidth *
+                              MediaQuery.devicePixelRatioOf(context))
+                          .round()
+                    : null;
+                return Consumer(
+                  builder: (context, ref, _) => ref
+                      .watch(_photoProvider(listingPhoto(row)))
+                      .when(
+                        data: (bytes) => Image.memory(
+                          bytes,
+                          fit: BoxFit.cover,
+                          cacheWidth: cacheWidth,
+                          errorBuilder: (_, _, _) =>
+                              _PhotoFallback(icon: Icons.broken_image_outlined),
+                        ),
+                        error: (_, _) =>
+                            _PhotoFallback(icon: Icons.broken_image_outlined),
+                        loading: () => const _PhotoFallback(loading: true),
+                      ),
+                );
+              },
             ),
           ),
           Padding(

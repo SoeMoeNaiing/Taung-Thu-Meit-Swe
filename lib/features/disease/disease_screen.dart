@@ -806,8 +806,11 @@ class _SuggestedProductCard extends StatelessWidget {
     final orderable = product.isOrderable && shop != null;
     final stock = product.stock;
     final unit = product.unit?.trim() ?? '';
+    final thumbPx = (92 * MediaQuery.devicePixelRatioOf(context)).round();
     return FarmCard(
       padding: const EdgeInsets.all(12),
+      blur: 0,
+      glow: false,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -818,6 +821,8 @@ class _SuggestedProductCard extends StatelessWidget {
               child: AppwriteFileImage(
                 fileId: product.imageFileId,
                 remoteUrl: product.photoUrl,
+                cacheWidth: thumbPx,
+                cacheHeight: thumbPx,
                 placeholderIcon: Icons.inventory_2_outlined,
               ),
             ),
