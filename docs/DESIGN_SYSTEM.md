@@ -144,23 +144,32 @@ tappable cards keep the same 44dp+ targets and readable semantic text tokens.
   24, height 68, 44px targets) wrapping a transparent `NavigationBar` whose
   Material indicator stays transparent in both the widget and
   `navigationBarTheme`; `extendBody` is true. Behind it,
-  `farm_bottom_nav_indicator` is a sliding frosted-glass capsule (`FarmGlassSurface`,
-  blur 8, radius 20, no shadow, brand-tinted) positioned under the selected
-  tab and following the pager position. Tapping a destination or quick action
-  animates the page and capsule in 280ms (`easeOutCubic`); dragging
-  horizontally on the dock switches one adjacent tab past about a third of a
-  slot (or on a short fling). A small amber badge appears on Records when notes
-  are pending.
-- **Tab pager:** Home, Shops, Market, and Records live in a horizontal
-  `PageView`; tapping or swiping left/right changes tabs with the same tab
-  history and back behavior. Pages use `AutomaticKeepAliveClientMixin` so
-  visited scroll/filter state survives, with per-page `TickerMode` muted while
-  offscreen so background spinners do not animate. Inner horizontal
-  scrollables (nearby-shops strip, Records `TabBarView`, Shops filter chips)
-  keep their own horizontal gestures. The Home top-bar scroll listener is
-  scoped to the Home page inside the pager so its `depth == 0` vertical check
-  keeps working. Onboarding location lock replaces the pager entirely, so no
-  swipe or dock is available until location setup finishes.
+  `farm_bottom_nav_indicator` is a sliding frosted-glass capsule
+  (`FarmGlassSurface`, blur 8, radius 20, no drop shadow, brand-tinted with
+  subtle glow) positioned under the active tab. Tapping a destination or quick
+  action animates the page and capsule in 280ms (`easeOutCubic`).
+- **Finger-following dock slider:** pressing and dragging horizontally on the
+  dock moves the capsule 1:1 with the finger from the current pager position
+  (clamped to the four slots) instead of switching only after a threshold.
+  While dragging, the capsule lifts slightly (`AnimatedScale` 1.045, 140ms) and
+  warms its tint, the `PageView` scrubs continuously to the matching fractional
+  page, and the selected destination tracks the nearest slot with a selection
+  haptic on each boundary crossing. Releasing snaps to the nearest tab (a short
+  fast flick advances one adjacent tab) with the same 280ms animation; a
+  cancelled drag returns to its starting tab. Each drag gesture records at most
+  one tab-history entry for its starting tab, even when it crosses several
+  slots. A small amber badge appears on Records when notes are pending.
+- **Tab pager:** `home_tab_pager` hosts Home, Shops, Market, and Records in a
+  horizontal `PageView`; tapping, flinging, or dragging the dock changes tabs
+  with the same tab history and back behavior. Pages use
+  `AutomaticKeepAliveClientMixin` so visited scroll/filter state survives, with
+  per-page `TickerMode` muted while offscreen so background spinners do not
+  animate. Inner horizontal scrollables (nearby-shops strip, Records
+  `TabBarView`, Shops filter chips) keep their own horizontal gestures. The
+  Home top-bar scroll listener is scoped to the Home page inside the pager so
+  its `depth == 0` vertical check keeps working. Onboarding location lock
+  replaces the pager entirely, so no swipe or dock is available until location
+  setup finishes.
 - **Desktop rail:** at 760px and wider, `farm_rail_nav` (blur 14) wraps a
   transparent `NavigationRail` in the same glass panel below the per-tab top
   inset. Do not set `elevation: 0` on `NavigationRail`; leave elevation null.

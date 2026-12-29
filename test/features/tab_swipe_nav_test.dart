@@ -181,45 +181,145 @@ void main() {
     },
   );
 
+  testWidgets('tapping animates the highlight', (tester) async {
+    await _pumpShell(tester);
+    final indicator = find.byKey(const Key('farm_bottom_nav_indicator'));
+    final startX = tester.getCenter(indicator).dx;
+
+    await tester.tap(_navIcon(Icons.storefront_outlined));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 90));
+    final midX = tester.getCenter(indicator).dx;
+    await tester.pumpAndSettle();
+    final endX = tester.getCenter(indicator).dx;
+    expect(tester.takeException(), isNull);
+    expect(midX, greaterThan(startX + 1));
+    expect(midX, lessThan(endX - 1));
+    expect(find.byKey(const Key('shops_header_card')), findsOneWidget);
+    expect(
+      tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+      1,
+    );
+  });
+
   testWidgets(
-    'tapping animates the highlight; dragging the dock changes tabs',
+    'dragging the dock follows the finger, scrubs the page and snaps',
     (tester) async {
       await _pumpShell(tester);
-      final indicator = find.byKey(const Key('farm_bottom_nav_indicator'));
-      final startX = tester.getCenter(indicator).dx;
-
-      await tester.tap(_navIcon(Icons.storefront_outlined));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 90));
-      final midX = tester.getCenter(indicator).dx;
-      await tester.pumpAndSettle();
-      final endX = tester.getCenter(indicator).dx;
       expect(tester.takeException(), isNull);
-      expect(midX, greaterThan(startX + 1));
-      expect(midX, lessThan(endX - 1));
-      expect(find.byKey(const Key('shops_header_card')), findsOneWidget);
 
       final dock = find.byKey(const Key('farm_bottom_nav'));
-      await tester.drag(dock, const Offset(120, 0));
-      await tester.pumpAndSettle();
-      expect(tester.takeException(), isNull);
-      expect(find.byKey(const Key('home_disease_hero')), findsOneWidget);
+      final dockRect = tester.getRect(dock);
+      final innerLeft = dockRect.left + 3;
+      final slot = (dockRect.width - 6) / 4;
+      final y = dockRect.center.dy;
+      Offset slotCenter(int index) =>
+          Offset(innerLeft + slot * (index + 0.5), y);
+
+      final indicator = find.byKey(const Key('farm_bottom_nav_indicator'));
+      final homeX = tester.getCenter(indicator).dx;
+      final pageView = find.byKey(const Key('home_tab_pager'));
+      double page() => tester.widget<PageView>(pageView).controller!.page!;
+
+      final gesture = await tester.startGesture(slotCenter(0));
+      await tester.pump();
+      await gesture.moveBy(Offset(slot * 0.35, 0));
+      await tester.pump();
+      final quarterX = tester.getCenter(indicator).dx;
+      expect(quarterX, closeTo(homeX + slot * 0.35, 1.0));
+      expect(page(), closeTo(0.35, 0.03));
       expect(
         tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
         0,
       );
 
-      await tester.drag(dock, const Offset(-120, 0));
-      await tester.pumpAndSettle();
-      expect(tester.takeException(), isNull);
-      expect(find.byKey(const Key('shops_header_card')), findsOneWidget);
+      await gesture.moveBy(Offset(slot * 0.35, 0));
+      await tester.pump();
+      final threeQuarterX = tester.getCenter(indicator).dx;
+      expect(threeQuarterX, closeTo(homeX + slot * 0.70, 1.0));
+      expect(page(), closeTo(0.70, 0.03));
       expect(
         tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
         1,
       );
-      expect(tester.getCenter(indicator).dx, closeTo(endX, 1.0));
+
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(page(), closeTo(1, 0.001));
+      expect(
+        tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+        1,
+      );
+      expect(tester.getCenter(indicator).dx, closeTo(slotCenter(1).dx, 1.0));
+      expect(find.byKey(const Key('shops_header_card')), findsOneWidget);
+
+      // The whole drag records exactly one history entry.
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(
+        tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+        0,
+      );
+      expect(find.byKey(const Key('home_disease_hero')), findsOneWidget);
+
+      // Moving across multiple slots jumps directly to that tab.
+      final jump = await tester.startGesture(slotCenter(0));
+      await tester.pump();
+      await jump.moveBy(Offset(slot * 2.0, 0));
+      await tester.pump();
+      expect(page(), closeTo(2, 0.03));
+      expect(
+        tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+        2,
+      );
+      await jump.up();
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(page(), closeTo(2, 0.001));
+      expect(
+        tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+        2,
+      );
+      expect(tester.getCenter(indicator).dx, closeTo(slotCenter(2).dx, 1.0));
+
+      // Multi-slot drag also adds only the starting tab once.
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+        0,
+      );
+      expect(find.byKey(const Key('home_disease_hero')), findsOneWidget);
     },
   );
+
+  testWidgets('short fast dock flick advances one tab', (tester) async {
+    await _pumpShell(tester);
+    final dockRect = tester.getRect(find.byKey(const Key('farm_bottom_nav')));
+    final innerLeft = dockRect.left + 3;
+    final slot = (dockRect.width - 6) / 4;
+    final y = dockRect.center.dy;
+
+    final gesture = await tester.startGesture(
+      Offset(innerLeft + slot * 0.5, y),
+    );
+    for (var i = 1; i <= 4; i++) {
+      await gesture.moveBy(
+        Offset(slot * 0.10, 0),
+        timeStamp: Duration(milliseconds: 10 * i),
+      );
+      await tester.pump(const Duration(milliseconds: 10));
+    }
+    await gesture.up(timeStamp: const Duration(milliseconds: 50));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(
+      tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+      1,
+    );
+  });
 
   testWidgets(
     'Home keeps its scroll state and inner horizontal strip scrolls',

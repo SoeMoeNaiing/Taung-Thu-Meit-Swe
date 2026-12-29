@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
@@ -44,8 +45,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   final PageController _pageController = PageController();
   final ValueNotifier<double> _pagePosition = ValueNotifier<double>(0);
   int _programmaticPageAnimations = 0;
+  bool _isDockDragging = false;
+  final ValueNotifier<bool> _dockDragging = ValueNotifier<bool>(false);
   int _navDragStartIndex = 0;
-  double _navDragDx = 0;
+  double _navDragStartPosition = 0;
+  double _navDragStartX = 0;
+  double? _navDragPosition;
+  int _lastNavTarget = 0;
   DateTime? _lastExitBackAt;
   bool _locationSetupWasCompleted = false;
   bool _topBarVisible = true;
@@ -70,6 +76,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     _pageController.removeListener(_handlePageControllerChanged);
     _pageController.dispose();
     _pagePosition.dispose();
+    _dockDragging.dispose();
     super.dispose();
   }
 
@@ -83,13 +90,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     }
   }
 
+  void _pushTabHistory(int index) {
+    _tabHistory.add(index);
+    if (_tabHistory.length > 16) {
+      _tabHistory.removeAt(0);
+    }
+  }
+
   void _selectTab(int index) {
     if (index == _selectedIndex) return;
     setState(() {
-      _tabHistory.add(_selectedIndex);
-      if (_tabHistory.length > 16) {
-        _tabHistory.removeAt(0);
-      }
+      _pushTabHistory(_selectedIndex);
       _selectedIndex = index;
       _topBarVisible = true;
       _scrollAccumulator = 0;
@@ -121,13 +132,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 
   void _handlePageChanged(int index) {
-    if (_programmaticPageAnimations > 0) return;
+    if (_programmaticPageAnimations > 0 || _isDockDragging) return;
     if (index == _selectedIndex) return;
     setState(() {
-      _tabHistory.add(_selectedIndex);
-      if (_tabHistory.length > 16) {
-        _tabHistory.removeAt(0);
-      }
+      _pushTabHistory(_selectedIndex);
       _selectedIndex = index;
       _topBarVisible = true;
       _scrollAccumulator = 0;
@@ -135,32 +143,73 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 
   void _handleNavDragStart(DragStartDetails details) {
+    _isDockDragging = true;
+    _dockDragging.value = true;
     _navDragStartIndex = _selectedIndex;
-    _navDragDx = 0;
+    _navDragStartPosition = _pagePosition.value.clamp(0.0, 3.0);
+    _navDragStartX = details.localPosition.dx;
+    _navDragPosition = _navDragStartPosition;
+    _lastNavTarget = _selectedIndex;
   }
 
   void _handleNavDragUpdate(DragUpdateDetails details, double slotWidth) {
-    _navDragDx += details.delta.dx;
-    if (slotWidth <= 0) return;
-    final threshold = slotWidth < 48 ? slotWidth * 0.5 : slotWidth * 0.36;
-    final steps = _navDragDx.abs() < threshold ? 0 : (_navDragDx < 0 ? 1 : -1);
-    final target = (_navDragStartIndex + steps).clamp(0, 3);
-    if (target != _selectedIndex) {
-      _selectTab(target);
+    if (!_isDockDragging || slotWidth <= 0) return;
+    final dx = details.localPosition.dx - _navDragStartX;
+    final position = (_navDragStartPosition + dx / slotWidth).clamp(0.0, 3.0);
+    _navDragPosition = position;
+    _pagePosition.value = position;
+    final liveTarget = position.round().clamp(0, 3);
+    if (liveTarget != _lastNavTarget) {
+      _lastNavTarget = liveTarget;
+      HapticFeedback.selectionClick();
+      if (mounted && liveTarget != _selectedIndex) {
+        setState(() => _selectedIndex = liveTarget);
+      }
+    }
+    if (_pageController.hasClients) {
+      final viewport = _pageController.position.viewportDimension;
+      _pageController.jumpTo(position * viewport);
     }
   }
 
-  void _handleNavDragEnd(DragEndDetails details) {
-    if (_navDragDx.abs() < 12) {
-      final velocity = details.primaryVelocity ?? 0;
-      if (velocity.abs() > 250) {
-        final target = (_selectedIndex + (velocity < 0 ? 1 : -1)).clamp(0, 3);
-        if (target != _selectedIndex) {
-          _selectTab(target);
-        }
+  void _handleNavDragEnd(DragEndDetails details, double slotWidth) {
+    if (!_isDockDragging) return;
+    final position = _navDragPosition ?? _pagePosition.value;
+    var target = position.round().clamp(0, 3);
+    final velocity = details.primaryVelocity ?? 0;
+    if (slotWidth > 0 && velocity.abs() > 650) {
+      final direction = velocity > 0 ? 1 : -1;
+      final moved = position - _navDragStartPosition;
+      if (moved.sign == direction && (target - _navDragStartIndex).abs() < 1) {
+        final next = (_navDragStartIndex + direction).clamp(0, 3);
+        if (next != _navDragStartIndex) target = next;
       }
     }
-    _navDragDx = 0;
+    _finishNavDrag(target);
+  }
+
+  void _handleNavDragCancel() {
+    if (!_isDockDragging) return;
+    _finishNavDrag(_navDragStartIndex);
+  }
+
+  void _finishNavDrag(int target) {
+    final start = _navDragStartIndex;
+    _isDockDragging = false;
+    _dockDragging.value = false;
+    _navDragPosition = null;
+    if (target != start) {
+      HapticFeedback.selectionClick();
+    }
+    setState(() {
+      if (target != start) {
+        _pushTabHistory(start);
+      }
+      _selectedIndex = target;
+      _topBarVisible = true;
+      _scrollAccumulator = 0;
+    });
+    _animateToPage(target);
   }
 
   void _setTopBarVisible(bool visible) {
@@ -531,10 +580,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             final slotWidth = constraints.maxWidth / 4;
             return GestureDetector(
               behavior: HitTestBehavior.translucent,
+              dragStartBehavior: DragStartBehavior.down,
               onHorizontalDragStart: _handleNavDragStart,
               onHorizontalDragUpdate: (details) =>
                   _handleNavDragUpdate(details, slotWidth),
-              onHorizontalDragEnd: _handleNavDragEnd,
+              onHorizontalDragEnd: (details) =>
+                  _handleNavDragEnd(details, slotWidth),
+              onHorizontalDragCancel: _handleNavDragCancel,
               child: Stack(
                 alignment: Alignment.topLeft,
                 children: [
@@ -549,27 +601,46 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             valueListenable: _pagePosition,
                             builder: (context, page, _) {
                               final position = page.clamp(0.0, 3.0);
-                              return Stack(
-                                children: [
-                                  Positioned(
-                                    left: position * slot + 4,
-                                    top: 4,
-                                    width: capsuleWidth,
-                                    height: 60,
-                                    child: FarmGlassSurface(
-                                      key: const Key(
-                                        'farm_bottom_nav_indicator',
+                              return ValueListenableBuilder<bool>(
+                                valueListenable: _dockDragging,
+                                builder: (context, dragging, _) {
+                                  final activeTint = dragging
+                                      ? Color.lerp(
+                                          indicatorTint,
+                                          colors.brandPrimary,
+                                          isDark ? 0.16 : 0.10,
+                                        )!
+                                      : indicatorTint;
+                                  return Stack(
+                                    children: [
+                                      Positioned(
+                                        left: position * slot + 4,
+                                        top: 4,
+                                        width: capsuleWidth,
+                                        height: 60,
+                                        child: AnimatedScale(
+                                          scale: dragging ? 1.045 : 1.0,
+                                          duration: const Duration(
+                                            milliseconds: 140,
+                                          ),
+                                          curve: Curves.easeOutCubic,
+                                          child: FarmGlassSurface(
+                                            key: const Key(
+                                              'farm_bottom_nav_indicator',
+                                            ),
+                                            radius: 20,
+                                            blur: 8,
+                                            padding: EdgeInsets.zero,
+                                            shadow: false,
+                                            tintColor: activeTint,
+                                            borderColor: indicatorBorder,
+                                            child: const SizedBox.expand(),
+                                          ),
+                                        ),
                                       ),
-                                      radius: 20,
-                                      blur: 8,
-                                      padding: EdgeInsets.zero,
-                                      shadow: false,
-                                      tintColor: indicatorTint,
-                                      borderColor: indicatorBorder,
-                                      child: const SizedBox.expand(),
-                                    ),
-                                  ),
-                                ],
+                                    ],
+                                  );
+                                },
                               );
                             },
                           );
@@ -832,6 +903,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     ),
                   ];
                   final tabs = PageView(
+                    key: const Key('home_tab_pager'),
                     controller: _pageController,
                     onPageChanged: _handlePageChanged,
                     physics: const PageScrollPhysics(),
