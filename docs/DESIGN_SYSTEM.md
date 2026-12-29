@@ -95,8 +95,10 @@ mode keeps a faint top highlight line; dark mode omits the specular top line so
 cards stay calm. `FarmCard` renders its own glass layer internally (`ClipRRect`
 + `BackdropFilter` blur 10 + transparent `Card` + gradient `Ink` + single soft
 shadow), so every card is glassmorphic without nesting a `FarmGlassSurface`
-inside it. Bottom sheets stay solid (`bgSurface`) for readability; all tappable
-cards keep the same 44dp+ targets and readable semantic text tokens.
+inside it. Dense scrolling lists opt into the matte variant with `blur: 0`:
+solid `bgSurface`/tint fill, `borderSubtle` edge, no `BackdropFilter` and no
+drop shadow. Bottom sheets stay solid (`bgSurface`) for readability; all
+tappable cards keep the same 44dp+ targets and readable semantic text tokens.
 
 ## Floating chrome and navigation
 
@@ -125,7 +127,10 @@ cards keep the same 44dp+ targets and readable semantic text tokens.
 - **Pushed screens:** routes that need back/title navigation keep a flat
   `AppBar` styled with `backgroundColor: bgPage`, zero elevation and no bottom
   border, and a theme-matched `systemOverlayStyle`. Tab content has no
-  `AppBar`.
+  `AppBar`. The in-app map (`MarketMapScreen`) keeps its flat AppBar and
+  solid location sheet; when opened from Shops it uses shop-specific title,
+  caption, offline copy, and recenter tooltip while preserving the market
+  listing map's strings and keys.
 - **Bottom navigation:** `farm_bottom_nav` is a glass dock (blur 16, radius
   24, height 68, 44px targets) wrapping a transparent `NavigationBar` whose
   Material indicator stays transparent in both the widget and
@@ -171,17 +176,36 @@ cards keep the same 44dp+ targets and readable semantic text tokens.
 
 ## Shops tab
 
-- **Header:** one glass `shops_header_card` (blur 14) holds the `Farm shop`
-  title, `My orders` action, `Supplies` / `Shops` mode switch, search field, a
-  `Filter & sort` row, and active filter chips.
+- **Sticky bar:** `shops_sticky_bar` is a pinned `SliverPersistentHeader`
+  inside the Shops `CustomScrollView` (blur 12, no shadow, fixed height). It
+  holds the search field, the `Filter & sort` / `Clear` row, and active filter
+  chips in a horizontal `SingleChildScrollView` (`shops_active_filters_strip`)
+  so chips scroll sideways without paging over to the next tab. While
+  refreshing, a slim progress line is appended inside the bar and the pinned
+  extent grows to match.
+- **Collapsible header:** below the sticky bar, `shops_header_card` (blur 14)
+  holds the `Farm shop` title, `My orders` action, and `Supplies` / `Shops`
+  mode switch. It scrolls away with the content instead of staying on screen.
 - **Weather:** a slim glass `shops_weather_tip` strip (blur 14, no label)
   shows a short weather-based shopping hint and hides when weather is
-  unavailable. `NearbyShopsStrip` lives on Home only.
-- **Catalog and sheets:** product and shop cards use `FarmCard` (glass layer
-  built in, no nested `FarmGlassSurface`), with simplified labels (`Stock`,
-  `Sort by`, `Town`, `All towns`). Product detail, shop detail, and filter
-  sheets are solid with drag handles and keys `shops_product_detail_sheet`,
-  `shops_shop_detail_sheet`, and `shops_filters_sheet`.
+  unavailable. It scrolls with the header card. `NearbyShopsStrip` lives on
+  Home only.
+- **Catalog and sheets:** product and shop cards use matte `FarmCard(blur: 0)`
+  (no nested `FarmGlassSurface`, no per-card blur/shadow) for smoother
+  scrolling, with simplified labels (`Stock`, `Sort by`, `Town`,
+  `All towns`). Catalog indexes and filtered lists are cached per catalog
+  identity and filter key so unrelated rebuilds do not recompute filters.
+  Product detail, shop detail, and filter sheets are solid with drag handles
+  and keys `shops_product_detail_sheet`, `shops_shop_detail_sheet`, and
+  `shops_filters_sheet`.
+- **Map route:** shops with valid coordinates expose `shop_map_<id>` on the
+  card and `shop_map_detail_<id>` in the solid shop detail sheet; shops without
+  coordinates hide both. The route opens `MarketMapScreen` with the shop point
+  plus the saved farm origin, drawing the origin marker
+  (`market_map_origin_marker`), route polyline (`market_map_route_polyline`),
+  and approximate distance (`market_map_distance`, “Approx. … from your
+  farm”). The market listing map keeps its no-origin copy and behavior
+  unchanged.
 
 ## Market tab
 

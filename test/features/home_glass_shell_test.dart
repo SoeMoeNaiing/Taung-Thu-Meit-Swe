@@ -367,11 +367,16 @@ void main() {
     await tapDestination(Icons.storefront_outlined);
     expect(find.byKey(const Key('home_top_bar')), findsNothing);
     expect(find.byType(AppBar), findsNothing);
-    expect(find.byKey(const Key('shops_header_card')), findsOneWidget);
-    // Tab content clears only the status bar, not a hidden top bar.
+    final stickyBar = find.byKey(const Key('shops_sticky_bar'));
+    final headerCard = find.byKey(const Key('shops_header_card'));
+    expect(stickyBar, findsOneWidget);
+    expect(headerCard, findsOneWidget);
+    // Sticky search/filter bar clears only the status bar, not a hidden top
+    // bar; the collapsible title/weather card scrolls below it.
+    expect(tester.getTopLeft(stickyBar).dy, lessThan(68));
     expect(
-      tester.getTopLeft(find.byKey(const Key('shops_header_card'))).dy,
-      lessThan(68),
+      tester.getTopLeft(headerCard).dy,
+      greaterThanOrEqualTo(tester.getBottomLeft(stickyBar).dy),
     );
 
     await tapDestination(Icons.shopping_basket_outlined);
@@ -424,7 +429,7 @@ void main() {
 
   for (final brightness in Brightness.values) {
     for (final locale in ['en', 'my']) {
-      testWidgets('Shops uses glass header/weather and solid cards '
+      testWidgets('Shops uses glass sticky/header and matte cards '
           '(${brightness.name}, $locale)', (tester) async {
         await _pumpShell(tester, locale: locale, brightness: brightness);
         expect(tester.takeException(), isNull);
@@ -435,12 +440,16 @@ void main() {
         );
         expect(tester.takeException(), isNull);
 
+        final stickyBar = find.byKey(const Key('shops_sticky_bar'));
         final header = find.byKey(const Key('shops_header_card'));
         final weather = find.byKey(const Key('shops_weather_tip'));
+        expect(stickyBar, findsOneWidget);
         expect(header, findsOneWidget);
         expect(weather, findsOneWidget);
+        expect(tester.widget(stickyBar), isA<FarmGlassSurface>());
         expect(tester.widget(header), isA<FarmGlassSurface>());
         expect(tester.widget(weather), isA<FarmGlassSurface>());
+        expect(tester.widget<FarmGlassSurface>(stickyBar).blur, 12);
         expect(tester.widget<FarmGlassSurface>(header).blur, 14);
         expect(tester.widget<FarmGlassSurface>(weather).blur, 14);
         expect(find.text('Today’s farm tip'), findsNothing);
@@ -457,10 +466,18 @@ void main() {
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
         expect(tester.widget(productCard), isA<FarmCard>());
+        expect(tester.widget<FarmCard>(productCard).blur, 0);
         expect(
           find.descendant(
             of: productCard,
             matching: find.byType(FarmGlassSurface),
+          ),
+          findsNothing,
+        );
+        expect(
+          find.descendant(
+            of: productCard,
+            matching: find.byType(BackdropFilter),
           ),
           findsNothing,
         );

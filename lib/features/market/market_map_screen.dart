@@ -4,6 +4,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../../core/i18n/l10n_ext.dart';
+import '../../core/services/location/location_resolver.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/farm_ui_kit.dart';
 
@@ -12,11 +13,22 @@ import '../../core/widgets/farm_ui_kit.dart';
 String formatListingCoordinates(double latitude, double longitude) =>
     '${latitude.toStringAsFixed(2)}, ${longitude.toStringAsFixed(2)}';
 
+bool _validMapCoordinate(double? latitude, double? longitude) {
+  if (latitude == null || longitude == null) return false;
+  if (!latitude.isFinite || !longitude.isFinite) return false;
+  return latitude.abs() <= 90 && longitude.abs() <= 180;
+}
+
 /// Opens the uploader's approximate location in an in-app Leaflet-style map.
 ///
 /// The map uses OpenStreetMap tiles through `flutter_map`. When tiles cannot be
 /// loaded (offline or blocked network) the marker, coordinates and a clear
 /// offline notice remain visible so the location is still useful.
+///
+/// When [originLatitude] and [originLongitude] are supplied (for example the
+/// farmer's saved location when viewing a shop), the map also draws the route
+/// polyline from the farm to the destination and shows the approximate
+/// distance in the location sheet.
 class MarketMapScreen extends StatefulWidget {
   const MarketMapScreen({
     super.key,
@@ -24,6 +36,8 @@ class MarketMapScreen extends StatefulWidget {
     required this.longitude,
     this.title,
     this.tileProvider,
+    this.originLatitude,
+    this.originLongitude,
   });
 
   final double latitude;
@@ -34,6 +48,10 @@ class MarketMapScreen extends StatefulWidget {
   /// provider so no network requests are made).
   final TileProvider? tileProvider;
 
+  /// Optional farm origin used to draw a route to the destination.
+  final double? originLatitude;
+  final double? originLongitude;
+
   @override
   State<MarketMapScreen> createState() => _MarketMapScreenState();
 }
@@ -43,13 +61,41 @@ class _MarketMapScreenState extends State<MarketMapScreen> {
 
   late final MapController _controller;
   late final LatLng _point;
+  LatLng? _origin;
   bool _tilesUnavailable = false;
+
+  bool get _hasRoute {
+    final origin = _origin;
+    if (origin == null) return false;
+    return origin.latitude != _point.latitude ||
+        origin.longitude != _point.longitude;
+  }
+
+  double? get _distanceKm {
+    final origin = _origin;
+    if (origin == null) return null;
+    return distanceKmBetween(
+      origin.latitude,
+      origin.longitude,
+      _point.latitude,
+      _point.longitude,
+    );
+  }
+
+  CameraFit _routeCameraFit(LatLng origin) => CameraFit.bounds(
+    bounds: LatLngBounds.fromPoints([origin, _point]),
+    padding: const EdgeInsets.all(56),
+    maxZoom: _initialZoom - 1,
+  );
 
   @override
   void initState() {
     super.initState();
     _controller = MapController();
     _point = LatLng(widget.latitude, widget.longitude);
+    if (_validMapCoordinate(widget.originLatitude, widget.originLongitude)) {
+      _origin = LatLng(widget.originLatitude!, widget.originLongitude!);
+    }
   }
 
   @override
@@ -59,7 +105,21 @@ class _MarketMapScreenState extends State<MarketMapScreen> {
   }
 
   void _recenter() {
+    final origin = _origin;
+    if (origin != null && _hasRoute) {
+      _controller.fitCamera(_routeCameraFit(origin));
+      return;
+    }
     _controller.move(_point, _initialZoom);
+  }
+
+  String _formatDistance(BuildContext context, double km) {
+    if (km < 1) {
+      final meters = (km * 1000).round();
+      return context.tr('$meters m', 'မီတာ $meters');
+    }
+    final value = km >= 100 ? km.toStringAsFixed(0) : km.toStringAsFixed(1);
+    return context.tr('$value km', '$value ကီလိုမီတာ');
   }
 
   Future<void> _copyCoordinates() async {
@@ -88,12 +148,21 @@ class _MarketMapScreenState extends State<MarketMapScreen> {
       widget.longitude,
     );
     final title = widget.title?.trim();
+    final hasOrigin = _origin != null;
+    final distanceKm = _distanceKm;
+    final distance = distanceKm == null
+        ? null
+        : _formatDistance(context, distanceKm);
 
     return Scaffold(
       key: const Key('market_map_screen'),
       appBar: AppBar(
         leading: Navigator.of(context).canPop() ? const FarmBackButton() : null,
-        title: Text(t('Listing location', 'ကြော်ငြာတည်နေရာ')),
+        title: Text(
+          hasOrigin
+              ? t('Shop location', 'ဆိုင်တည်နေရာ')
+              : t('Listing location', 'ကြော်ငြာတည်နေရာ'),
+        ),
       ),
       body: Column(
         children: [
@@ -105,6 +174,9 @@ class _MarketMapScreenState extends State<MarketMapScreen> {
                   options: MapOptions(
                     initialCenter: _point,
                     initialZoom: _initialZoom,
+                    initialCameraFit: _hasRoute
+                        ? _routeCameraFit(_origin!)
+                        : null,
                     minZoom: 3,
                     maxZoom: 18,
                     backgroundColor: colors.leafMist50,
@@ -121,8 +193,34 @@ class _MarketMapScreenState extends State<MarketMapScreen> {
                       maxNativeZoom: 19,
                       errorTileCallback: _onTileError,
                     ),
+                    if (_hasRoute)
+                      PolylineLayer(
+                        key: const ValueKey('market_map_route_polyline'),
+                        polylines: [
+                          Polyline(
+                            points: [_origin!, _point],
+                            strokeWidth: 4,
+                            color: colors.brandStrong,
+                            borderColor: colors.bgSurface,
+                            borderStrokeWidth: 2,
+                          ),
+                        ],
+                      ),
                     MarkerLayer(
                       markers: [
+                        if (_hasRoute)
+                          Marker(
+                            key: const ValueKey('market_map_origin_marker'),
+                            point: _origin!,
+                            width: 52,
+                            height: 52,
+                            alignment: Alignment.topCenter,
+                            child: _MapOriginPin(
+                              background: colors.brandPrimary,
+                              foreground: colors.onBrand,
+                              border: colors.bgSurface,
+                            ),
+                          ),
                         Marker(
                           key: const ValueKey('market_map_marker'),
                           point: _point,
@@ -146,10 +244,15 @@ class _MarketMapScreenState extends State<MarketMapScreen> {
                     child: _MapNotice(
                       key: const ValueKey('market_map_offline_notice'),
                       icon: Icons.cloud_off_outlined,
-                      text: t(
-                        'Map needs internet. The seller’s saved location is still shown below.',
-                        'မြေပုံအတွက် အင်တာနက်လိုအပ်သည်။ ရောင်းသူ၏ သိမ်းထားသော တည်နေရာကို အောက်တွင် ဆက်ပြသနေသည်။',
-                      ),
+                      text: hasOrigin
+                          ? t(
+                              'Map needs internet. The shop’s saved location is still shown below.',
+                              'မြေပုံအတွက် အင်တာနက်လိုအပ်သည်။ ဆိုင်၏ သိမ်းထားသော တည်နေရာကို အောက်တွင် ဆက်ပြသနေသည်။',
+                            )
+                          : t(
+                              'Map needs internet. The seller’s saved location is still shown below.',
+                              'မြေပုံအတွက် အင်တာနက်လိုအပ်သည်။ ရောင်းသူ၏ သိမ်းထားသော တည်နေရာကို အောက်တွင် ဆက်ပြသနေသည်။',
+                            ),
                     ),
                   ),
                 Positioned(
@@ -181,10 +284,15 @@ class _MarketMapScreenState extends State<MarketMapScreen> {
                   bottom: 12,
                   child: _MapActionButton(
                     key: const ValueKey('market_map_recenter'),
-                    tooltip: t(
-                      'Recenter on seller location',
-                      'ရောင်းသူ၏ တည်နေရာသို့ ပြန်ပို့ရန်',
-                    ),
+                    tooltip: hasOrigin
+                        ? t(
+                            'Recenter on shop and farm',
+                            'ဆိုင်နှင့် လယ်ယာသို့ ပြန်ပို့ရန်',
+                          )
+                        : t(
+                            'Recenter on seller location',
+                            'ရောင်းသူ၏ တည်နေရာသို့ ပြန်ပို့ရန်',
+                          ),
                     icon: Icons.my_location_rounded,
                     onPressed: _recenter,
                   ),
@@ -194,7 +302,19 @@ class _MarketMapScreenState extends State<MarketMapScreen> {
           ),
           _LocationSheet(
             title: title == null || title.isEmpty ? null : title,
+            caption: hasOrigin
+                ? t('Shop’s saved location', 'ဆိုင်၏ သိမ်းထားသော တည်နေရာ')
+                : t(
+                    'Seller’s approximate location',
+                    'ရောင်းသူ၏ အနီးစပ်ဆုံးတည်နေရာ',
+                  ),
             coordinates: coordinates,
+            distance: distance == null
+                ? null
+                : t(
+                    'Approx. $distance from your farm',
+                    'သင့်လယ်ယာမှ ခန့်မှန်း $distance',
+                  ),
             onCopy: _copyCoordinates,
           ),
         ],
@@ -251,6 +371,44 @@ class _MapPin extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _MapOriginPin extends StatelessWidget {
+  const _MapOriginPin({
+    required this.background,
+    required this.foreground,
+    required this.border,
+  });
+
+  final Color background;
+  final Color foreground;
+  final Color border;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: 'Farm location marker',
+      child: Center(
+        child: Container(
+          width: 36,
+          height: 36,
+          decoration: BoxDecoration(
+            color: background,
+            shape: BoxShape.circle,
+            border: Border.all(color: border, width: 3),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.22),
+                blurRadius: 8,
+                offset: const Offset(0, 2),
+              ),
+            ],
+          ),
+          child: Icon(Icons.agriculture_rounded, size: 17, color: foreground),
+        ),
       ),
     );
   }
@@ -336,12 +494,16 @@ class _MapActionButton extends StatelessWidget {
 class _LocationSheet extends StatelessWidget {
   const _LocationSheet({
     required this.title,
+    required this.caption,
     required this.coordinates,
     required this.onCopy,
+    this.distance,
   });
 
   final String? title;
+  final String caption;
   final String coordinates;
+  final String? distance;
   final VoidCallback onCopy;
 
   @override
@@ -374,10 +536,7 @@ class _LocationSheet extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      t(
-                        'Seller’s approximate location',
-                        'ရောင်းသူ၏ အနီးစပ်ဆုံးတည်နေရာ',
-                      ),
+                      caption,
                       style: Theme.of(context).textTheme.labelMedium
                           ?.copyWith(color: colors.textMuted),
                     ),
@@ -397,6 +556,30 @@ class _LocationSheet extends StatelessWidget {
                         fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                     ),
+                    if (distance != null) ...[
+                      const SizedBox(height: 4),
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.route_outlined,
+                            size: 15,
+                            color: colors.brandStrong,
+                          ),
+                          const SizedBox(width: 4),
+                          Flexible(
+                            child: Text(
+                              distance!,
+                              key: const ValueKey('market_map_distance'),
+                              style: Theme.of(context).textTheme.bodySmall
+                                  ?.copyWith(
+                                    color: colors.brandStrong,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ],
                 ),
               ),

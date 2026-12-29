@@ -1,0 +1,477 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:taung_thu_meit_swe/core/i18n/locale_controller.dart';
+import 'package:taung_thu_meit_swe/core/models/weather_snapshot.dart';
+import 'package:taung_thu_meit_swe/core/services/backend/announcements_repository.dart';
+import 'package:taung_thu_meit_swe/core/services/backend/public_api_models.dart';
+import 'package:taung_thu_meit_swe/core/services/disease/disease_data_service.dart';
+import 'package:taung_thu_meit_swe/core/services/shops/shop_catalog.dart';
+import 'package:taung_thu_meit_swe/core/services/weather/weather_provider.dart';
+import 'package:taung_thu_meit_swe/core/theme/app_theme.dart';
+import 'package:taung_thu_meit_swe/core/widgets/farm_ui_kit.dart';
+import 'package:taung_thu_meit_swe/features/home/home_screen.dart';
+import 'package:taung_thu_meit_swe/features/market/market_map_screen.dart';
+import 'package:taung_thu_meit_swe/features/observations/observations_controller.dart';
+import 'package:taung_thu_meit_swe/features/shops/shops_tab.dart';
+import 'package:taung_thu_meit_swe/l10n/app_localizations.dart';
+
+final Uint8List _transparentPng = base64Decode(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
+);
+
+class _MemoryTileProvider extends TileProvider {
+  @override
+  ImageProvider getImage(TileCoordinates coordinates, TileLayer options) =>
+      MemoryImage(_transparentPng);
+}
+
+class _MapCall {
+  const _MapCall({
+    required this.shopId,
+    required this.latitude,
+    required this.longitude,
+    required this.originLatitude,
+    required this.originLongitude,
+  });
+
+  final String shopId;
+  final double latitude;
+  final double longitude;
+  final double? originLatitude;
+  final double? originLongitude;
+}
+
+ShopCatalog _catalog() {
+  return ShopCatalog(
+    products: [
+      Product(
+        id: 'p1',
+        name: 'Fungicide Plus',
+        category: 'မှိုသတ်ဆေး',
+        price: 12000,
+        stock: 4,
+        unit: 'bottle',
+        shopId: 's-taungoo',
+      ),
+      Product(
+        id: 'p2',
+        name: 'Urea Fertilizer',
+        category: 'ဓာတ်မြေဩဇာ',
+        price: 25000,
+        stock: 6,
+        unit: 'bag',
+        shopId: 's-mandalay',
+      ),
+      Product(
+        id: 'p3',
+        name: 'Insect Spray',
+        category: 'ပိုးသတ်ဆေး',
+        price: 9000,
+        stock: 5,
+        unit: 'bottle',
+        shopId: 's-taungoo',
+      ),
+      Product(
+        id: 'p4',
+        name: 'Organic Compost',
+        category: 'ဓာတ်မြေဩဇာ',
+        price: 15000,
+        stock: 8,
+        unit: 'bag',
+        shopId: 's-mandalay',
+      ),
+      Product(
+        id: 'p5',
+        name: 'Seed Treatment',
+        category: 'မှိုသတ်ဆေး',
+        price: 11000,
+        stock: 2,
+        unit: 'pack',
+        shopId: 's-taungoo',
+      ),
+      Product(
+        id: 'p6',
+        name: 'Water Saver Granules',
+        category: 'ဓာတ်မြေဩဇာ',
+        price: 18000,
+        stock: 3,
+        unit: 'bag',
+        shopId: 's-mandalay',
+      ),
+    ],
+    shops: [
+      Shop(
+        id: 's-taungoo',
+        name: 'Taungoo Agro',
+        township: 'Taungoo Township',
+        lat: 18.9435,
+        lng: 96.4340,
+        status: 'verified',
+      ),
+      Shop(
+        id: 's-mandalay',
+        name: 'Mandalay Agro',
+        township: 'Mandalay',
+        lat: 21.9588,
+        lng: 96.0891,
+        status: 'verified',
+      ),
+      Shop(
+        id: 's-nowhere',
+        name: 'No GPS Shop',
+        township: 'Taungoo Township',
+        status: 'verified',
+      ),
+    ],
+  );
+}
+
+final _hotWeather = WeatherSnapshot(
+  temperatureCelsius: 35,
+  weatherCode: 0,
+  fetchedAt: DateTime.utc(2026, 12, 23),
+  rainChancePercent: 10,
+);
+
+Future<SharedPreferences> _mockPrefs() async {
+  SharedPreferences.setMockInitialValues({
+    'app_locale_code': 'en',
+    'farm_location_onboarding_done_v1': true,
+    'farm_location_is_gps_v1': true,
+    'farm_location_region_id_v1': 'bago',
+    'farm_location_town_id_v1': 'taungoo',
+    'farm_location_lat_v1': 18.942134,
+    'farm_location_lng_v1': 96.4378,
+  });
+  return SharedPreferences.getInstance();
+}
+
+Future<void> _pumpShopsTab(
+  WidgetTester tester, {
+  ShopMapBuilder? mapBuilder,
+}) async {
+  tester.view.physicalSize = const Size(360, 800);
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+  await tester.binding.setSurfaceSize(const Size(360, 800));
+  addTearDown(() => tester.binding.setSurfaceSize(null));
+  final prefs = await _mockPrefs();
+  final catalog = _catalog();
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        sharedPreferencesProvider.overrideWithValue(prefs),
+        shopCatalogProvider.overrideWith((ref) async => catalog),
+        currentWeatherProvider.overrideWith((ref) async => _hotWeather),
+      ],
+      child: MaterialApp(
+        theme: AppTheme.light(languageCode: 'en'),
+        locale: const Locale('en'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        home: Scaffold(
+          body: ShopsTab(topInset: 12, bottomInset: 16, mapBuilder: mapBuilder),
+        ),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+Future<void> _pumpHomeShell(WidgetTester tester) async {
+  tester.view.physicalSize = const Size(360, 800);
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+  await tester.binding.setSurfaceSize(const Size(360, 800));
+  addTearDown(() => tester.binding.setSurfaceSize(null));
+  final prefs = await _mockPrefs();
+  final catalog = _catalog();
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        sharedPreferencesProvider.overrideWithValue(prefs),
+        userObservationsStreamProvider.overrideWith((_) => Stream.value([])),
+        shopCatalogProvider.overrideWith((ref) async => catalog),
+        currentWeatherProvider.overrideWith((ref) async => _hotWeather),
+        announcementsProvider.overrideWith(
+          (ref) async => const <Announcement>[],
+        ),
+      ],
+      child: MaterialApp(
+        theme: AppTheme.light(languageCode: 'en'),
+        locale: const Locale('en'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        home: const HomeScreen(),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+Future<void> _safeTap(WidgetTester tester, Finder finder) async {
+  await tester.ensureVisible(finder);
+  await tester.pumpAndSettle();
+  await tester.tap(finder);
+  await tester.pumpAndSettle();
+}
+
+Finder _shopsScrollable() {
+  return find
+      .descendant(
+        of: find.byKey(const Key('shops_scroll_view')),
+        matching: find.byType(Scrollable),
+      )
+      .first;
+}
+
+Future<void> _scrollShopsTo(
+  WidgetTester tester,
+  Finder finder, {
+  double delta = 240,
+}) async {
+  await tester.scrollUntilVisible(
+    finder,
+    delta,
+    scrollable: _shopsScrollable(),
+  );
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  testWidgets('sticky search/filter bar stays pinned while header scrolls', (
+    tester,
+  ) async {
+    await _pumpShopsTab(tester);
+    expect(tester.takeException(), isNull);
+
+    final stickyBar = find.byKey(const Key('shops_sticky_bar'));
+    final headerCard = find.byKey(const Key('shops_header_card'));
+    final weather = find.byKey(const Key('shops_weather_tip'));
+    expect(stickyBar, findsOneWidget);
+    expect(headerCard, findsOneWidget);
+    expect(weather, findsOneWidget);
+
+    final initialStickyTop = tester.getTopLeft(stickyBar).dy;
+    final initialHeaderTop = tester.getTopLeft(headerCard).dy;
+    expect(initialStickyTop, 12);
+    expect(
+      initialHeaderTop,
+      greaterThanOrEqualTo(tester.getBottomLeft(stickyBar).dy),
+    );
+
+    await tester.drag(_shopsScrollable(), const Offset(0, -420));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+
+    final position = tester.state<ScrollableState>(_shopsScrollable()).position;
+    expect(position.pixels, greaterThan(200));
+    expect(tester.getTopLeft(stickyBar).dy, closeTo(initialStickyTop, 0.5));
+    expect(
+      find.byKey(const Key('shops_header_card')).hitTestable(),
+      findsNothing,
+    );
+    expect(
+      find.byKey(const Key('shops_weather_tip')).hitTestable(),
+      findsNothing,
+    );
+    expect(
+      find.byKey(const Key('shops_sticky_bar')).hitTestable(),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: stickyBar,
+        matching: find.byKey(const Key('shops_filters_button')),
+      ),
+      findsOneWidget,
+    );
+
+    await tester.drag(_shopsScrollable(), const Offset(0, 520));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(
+      find.byKey(const Key('shops_header_card')).hitTestable(),
+      findsOneWidget,
+    );
+    expect(tester.getTopLeft(headerCard).dy, closeTo(initialHeaderTop, 1));
+  });
+
+  testWidgets('active filter chips scroll horizontally inside Shops', (
+    tester,
+  ) async {
+    await _pumpHomeShell(tester);
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.byIcon(Icons.storefront_outlined),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+
+    PageView pageView() => tester.widget<PageView>(find.byType(PageView));
+    expect(pageView().controller!.page, closeTo(1, 0.001));
+
+    await _safeTap(tester, find.byKey(const Key('shops_filters_button')));
+    await _safeTap(tester, find.byKey(const Key('filter_in_stock_chip')));
+    await _safeTap(tester, find.widgetWithText(ChoiceChip, 'မှိုသတ်ဆေး'));
+    await _safeTap(
+      tester,
+      find.widgetWithText(ChoiceChip, 'Price: high to low'),
+    );
+    await _safeTap(tester, find.byKey(const Key('apply_filters_button')));
+    expect(tester.takeException(), isNull);
+    expect(find.text('Filter & sort (3)'), findsOneWidget);
+
+    final strip = find.byKey(const Key('shops_active_filters_strip'));
+    expect(strip, findsOneWidget);
+    expect(find.widgetWithText(InputChip, 'In stock'), findsOneWidget);
+    expect(find.widgetWithText(InputChip, 'မှိုသတ်ဆေး'), findsOneWidget);
+    expect(
+      find.widgetWithText(InputChip, 'Price: high to low'),
+      findsOneWidget,
+    );
+
+    final stripScrollable = find.descendant(
+      of: strip,
+      matching: find.byType(Scrollable),
+    );
+    expect(stripScrollable, findsOneWidget);
+    final stripPosition = tester
+        .state<ScrollableState>(stripScrollable)
+        .position;
+    expect(stripPosition.maxScrollExtent, greaterThan(0));
+
+    await tester.drag(strip, const Offset(-140, 0));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(stripPosition.pixels, greaterThan(0));
+    // Dragging the chip strip must not page over to Market.
+    expect(pageView().controller!.page, closeTo(1, 0.001));
+
+    // Chips stay pinned with the sticky bar while the catalog scrolls.
+    await tester.drag(_shopsScrollable(), const Offset(0, -320));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(strip.hitTestable(), findsOneWidget);
+    expect(tester.getTopLeft(find.byKey(const Key('shops_sticky_bar'))).dy, 12);
+    expect(pageView().controller!.page, closeTo(1, 0.001));
+  });
+
+  testWidgets(
+    'shop cards and detail sheet open the map route with farm origin',
+    (tester) async {
+      final calls = <_MapCall>[];
+      await _pumpShopsTab(
+        tester,
+        mapBuilder:
+            (
+              context,
+              shop,
+              latitude,
+              longitude,
+              originLatitude,
+              originLongitude,
+            ) {
+              calls.add(
+                _MapCall(
+                  shopId: shop.id,
+                  latitude: latitude,
+                  longitude: longitude,
+                  originLatitude: originLatitude,
+                  originLongitude: originLongitude,
+                ),
+              );
+              return MarketMapScreen(
+                latitude: latitude,
+                longitude: longitude,
+                title: shop.name,
+                originLatitude: originLatitude,
+                originLongitude: originLongitude,
+                tileProvider: _MemoryTileProvider(),
+              );
+            },
+      );
+      expect(tester.takeException(), isNull);
+
+      await _safeTap(tester, find.byKey(const Key('shops_mode_shops')));
+      expect(tester.takeException(), isNull);
+
+      final cardMapButton = find.byKey(const Key('shop_map_s-taungoo'));
+      await _scrollShopsTo(tester, cardMapButton);
+      expect(cardMapButton.hitTestable(), findsOneWidget);
+      await tester.tap(cardMapButton);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(const Key('market_map_screen')), findsOneWidget);
+      expect(find.byType(FlutterMap), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('market_map_origin_marker')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('market_map_route_polyline')),
+        findsOneWidget,
+      );
+      expect(find.byKey(const ValueKey('market_map_distance')), findsOneWidget);
+      expect(find.text('Taungoo Agro'), findsOneWidget);
+      expect(calls, hasLength(1));
+      expect(calls.single.shopId, 's-taungoo');
+      expect(calls.single.latitude, 18.9435);
+      expect(calls.single.longitude, 96.4340);
+      expect(calls.single.originLatitude, 18.942134);
+      expect(calls.single.originLongitude, 96.4378);
+
+      await tester.tap(find.byType(FarmBackButton));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('market_map_screen')), findsNothing);
+      expect(find.byKey(const Key('shops_sticky_bar')), findsOneWidget);
+
+      final detailButton = find.byKey(const Key('view_products_s-taungoo'));
+      await _scrollShopsTo(tester, detailButton);
+      await tester.tap(detailButton);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(const Key('shops_shop_detail_sheet')), findsOneWidget);
+      final sheetMapButton = find.byKey(const Key('shop_map_detail_s-taungoo'));
+      expect(sheetMapButton, findsOneWidget);
+      expect(sheetMapButton.hitTestable(), findsOneWidget);
+      await tester.tap(sheetMapButton);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(const Key('market_map_screen')), findsOneWidget);
+      expect(calls, hasLength(2));
+      expect(calls.last.shopId, 's-taungoo');
+      expect(calls.last.originLatitude, 18.942134);
+      await tester.tap(find.byType(FarmBackButton));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('shops_shop_detail_sheet')), findsOneWidget);
+      await tester.tap(find.byTooltip('Close'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('shops_shop_detail_sheet')), findsNothing);
+
+      // Shops without coordinates hide both map entry points.
+      final noGpsCard = find.byKey(const Key('shop_card_s-nowhere'));
+      await _scrollShopsTo(tester, noGpsCard);
+      expect(find.byKey(const Key('shop_map_s-nowhere')), findsNothing);
+      final noGpsProducts = find.byKey(const Key('view_products_s-nowhere'));
+      expect(noGpsProducts, findsOneWidget);
+      await tester.tap(noGpsProducts);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('shops_shop_detail_sheet')), findsOneWidget);
+      expect(find.byKey(const Key('shop_map_detail_s-nowhere')), findsNothing);
+      expect(calls, hasLength(2));
+    },
+  );
+}

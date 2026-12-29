@@ -226,9 +226,13 @@ class _LanguageSegment extends StatelessWidget {
   }
 }
 
-/// Shared surface for the app: a glass card with a soft green edge and large
-/// radius. The card renders its own glass layer internally so screens keep a
-/// single [FarmGlassSurface] only for standalone chrome/hero surfaces.
+/// Shared surface for the app: a card with a soft green edge and large radius.
+/// The card renders its own glass layer internally so screens keep a single
+/// [FarmGlassSurface] only for standalone chrome/hero surfaces.
+///
+/// Dense scrollable lists should pass `blur: 0` to use the matte variant:
+/// a solid surface with no [BackdropFilter] or drop shadow, which avoids
+/// per-card blur cost while scrolling.
 class FarmCard extends StatelessWidget {
   const FarmCard({
     super.key,
@@ -239,6 +243,7 @@ class FarmCard extends StatelessWidget {
     this.borderColor,
     this.radius = 16,
     this.onTap,
+    this.blur = 10,
   });
 
   final Widget child;
@@ -249,24 +254,32 @@ class FarmCard extends StatelessWidget {
   final double radius;
   final VoidCallback? onTap;
 
+  /// Backdrop blur sigma. A value of `0` or less switches to the matte,
+  /// unblurred surface used by dense catalog lists.
+  final double blur;
+
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final matte = blur <= 0;
+    final surfaceBase = matte ? colors.bgSurface : colors.glassSurface;
     final tint = color;
     final baseTint = tint == null
-        ? colors.glassSurface
+        ? surfaceBase
         : Color.alphaBlend(
             tint.withValues(alpha: isDark ? 0.72 : 0.64),
-            colors.glassSurface,
+            surfaceBase,
           );
     final edge =
         borderColor ??
-        Color.lerp(
-          colors.glassBorder,
-          colors.borderSubtle,
-          isDark ? 0.25 : 0.55,
-        )!;
+        (matte
+            ? colors.borderSubtle
+            : Color.lerp(
+                colors.glassBorder,
+                colors.borderSubtle,
+                isDark ? 0.25 : 0.55,
+              )!);
     final shape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(radius),
       side: BorderSide(color: edge),
@@ -283,7 +296,9 @@ class FarmCard extends StatelessWidget {
     );
 
     Widget content = Ink(
-      decoration: BoxDecoration(gradient: glassGradient),
+      decoration: matte
+          ? BoxDecoration(color: baseTint)
+          : BoxDecoration(gradient: glassGradient),
       child: onTap == null
           ? Padding(padding: padding, child: child)
           : FarmPressable(
@@ -296,35 +311,41 @@ class FarmCard extends StatelessWidget {
             ),
     );
 
-    Widget card = ClipRRect(
-      borderRadius: BorderRadius.circular(radius),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-        child: Card(
-          margin: EdgeInsets.zero,
-          color: Colors.transparent,
-          elevation: 0,
-          surfaceTintColor: Colors.transparent,
-          clipBehavior: Clip.antiAlias,
-          shape: shape,
-          child: content,
-        ),
-      ),
+    final cardBody = Card(
+      margin: EdgeInsets.zero,
+      color: Colors.transparent,
+      elevation: 0,
+      surfaceTintColor: Colors.transparent,
+      clipBehavior: Clip.antiAlias,
+      shape: shape,
+      child: content,
     );
 
-    card = DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(radius),
-        boxShadow: [
-          BoxShadow(
-            color: colors.shadowSoft,
-            blurRadius: 14,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: card,
+    Widget card = ClipRRect(
+      borderRadius: BorderRadius.circular(radius),
+      child: matte
+          ? cardBody
+          : BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: blur, sigmaY: blur),
+              child: cardBody,
+            ),
     );
+
+    if (!matte) {
+      card = DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(radius),
+          boxShadow: [
+            BoxShadow(
+              color: colors.shadowSoft,
+              blurRadius: 14,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: card,
+      );
+    }
 
     return margin == EdgeInsets.zero
         ? card

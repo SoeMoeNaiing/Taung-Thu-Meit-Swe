@@ -97,6 +97,62 @@ void main() {
       find.byKey(const ValueKey('market_map_offline_notice')),
       findsNothing,
     );
+    expect(
+      find.byKey(const ValueKey('market_map_origin_marker')),
+      findsNothing,
+    );
+    expect(
+      find.byKey(const ValueKey('market_map_route_polyline')),
+      findsNothing,
+    );
+    expect(find.byKey(const ValueKey('market_map_distance')), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('market_map_recenter')));
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('map screen with farm origin draws route and distance', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(360, 800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: MarketMapScreen(
+          latitude: 21.9588,
+          longitude: 96.0891,
+          title: 'Mandalay Agro',
+          originLatitude: 18.942134,
+          originLongitude: 96.4378,
+          tileProvider: _MemoryTileProvider(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('Shop location'), findsOneWidget);
+    expect(find.text('Mandalay Agro'), findsOneWidget);
+    expect(find.text('Shop’s saved location'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('market_map_origin_marker')),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey('market_map_marker')), findsOneWidget);
+    final polylineLayer = tester.widget(
+      find.byKey(const ValueKey('market_map_route_polyline')),
+    ) as PolylineLayer;
+    expect(polylineLayer.polylines, hasLength(1));
+    expect(polylineLayer.polylines.single.points, hasLength(2));
+    expect(polylineLayer.polylines.single.points.first.latitude, 18.942134);
+    expect(polylineLayer.polylines.single.points.last.latitude, 21.9588);
+    final distance = find.byKey(const ValueKey('market_map_distance'));
+    expect(distance, findsOneWidget);
+    expect(find.textContaining('km from your farm'), findsOneWidget);
+    expect(find.byTooltip('Recenter on shop and farm'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('market_map_recenter')));
     await tester.pump();

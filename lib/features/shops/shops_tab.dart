@@ -5,25 +5,185 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/i18n/l10n_ext.dart';
 import '../../core/services/disease/disease_data_service.dart';
+import '../../core/services/location/location_provider.dart';
 import '../../core/services/shops/shop_catalog.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/appwrite_file_image.dart';
 import '../../core/widgets/farm_ui_kit.dart';
 import '../../core/widgets/product_buy_sheet.dart';
+import '../market/market_map_screen.dart';
 import 'widgets/shops_weather_banner.dart';
 
 enum _CatalogMode { products, shops }
 
 enum _ProductSort { recommended, priceLow, priceHigh }
 
+typedef ShopMapBuilder = Widget Function(
+  BuildContext context,
+  Shop shop,
+  double latitude,
+  double longitude,
+  double? originLatitude,
+  double? originLongitude,
+);
+
+bool _hasMapCoordinates(Shop shop) {
+  final lat = shop.lat;
+  final lng = shop.lng;
+  if (lat == null || lng == null) return false;
+  if (!lat.isFinite || !lng.isFinite) return false;
+  return lat.abs() <= 90 && lng.abs() <= 180;
+}
+
 class ShopsTab extends ConsumerStatefulWidget {
-  const ShopsTab({super.key, this.topInset = 0, this.bottomInset = 0});
+  const ShopsTab({
+    super.key,
+    this.topInset = 0,
+    this.bottomInset = 0,
+    this.mapBuilder,
+  });
 
   final double topInset;
   final double bottomInset;
 
+  /// Optional override for the shop map route (tests inject an offline tile
+  /// provider). Defaults to the in-app [MarketMapScreen].
+  final ShopMapBuilder? mapBuilder;
+
   @override
   ConsumerState<ShopsTab> createState() => _ShopsTabState();
+}
+
+class _CatalogIndex {
+  _CatalogIndex(this.catalog)
+    : shopById = {for (final s in catalog.shops) s.id: s},
+      productsForShop = _groupProducts(catalog.products),
+      categories = catalog.categories,
+      areas = catalog.areas;
+
+  final ShopCatalog catalog;
+  final Map<String, Shop> shopById;
+  final Map<String, List<Product>> productsForShop;
+  final List<String> categories;
+  final List<String> areas;
+
+  static Map<String, List<Product>> _groupProducts(List<Product> products) {
+    final grouped = <String, List<Product>>{};
+    for (final product in products) {
+      final shopId = product.shopId;
+      if (shopId == null) continue;
+      (grouped[shopId] ??= <Product>[]).add(product);
+    }
+    return grouped;
+  }
+
+  List<Product> productsFor(String shopId) =>
+      productsForShop[shopId] ?? const <Product>[];
+}
+
+class _CatalogFilterKey {
+  const _CatalogFilterKey({
+    required this.catalog,
+    required this.mode,
+    required this.query,
+    required this.category,
+    required this.area,
+    required this.inStockOnly,
+    required this.sort,
+  });
+
+  final ShopCatalog catalog;
+  final _CatalogMode mode;
+  final String query;
+  final String? category;
+  final String? area;
+  final bool inStockOnly;
+  final _ProductSort sort;
+
+  @override
+  bool operator ==(Object other) {
+    return other is _CatalogFilterKey &&
+        identical(catalog, other.catalog) &&
+        mode == other.mode &&
+        query == other.query &&
+        category == other.category &&
+        area == other.area &&
+        inStockOnly == other.inStockOnly &&
+        sort == other.sort;
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    identityHashCode(catalog),
+    mode,
+    query,
+    category,
+    area,
+    inStockOnly,
+    sort,
+  );
+}
+
+class _StickyBarHeaderDelegate extends SliverPersistentHeaderDelegate {
+  _StickyBarHeaderDelegate({
+    required this.topInset,
+    required this.hasChips,
+    required this.isRefreshing,
+    required this.bar,
+  });
+
+  final double topInset;
+  final bool hasChips;
+  final bool isRefreshing;
+  final Widget bar;
+
+  static const double _padding = 10;
+  // FarmGlassSurface draws a 1px border and 1px Material shape edge.
+  static const double _surfaceBorder = 2;
+  static const double _searchHeight = 48;
+  static const double _filterGap = 8;
+  static const double _filterHeight = 44;
+  static const double _chipGap = 8;
+  static const double _chipHeight = 48;
+  static const double _refreshGap = 8;
+  static const double _refreshHeight = 3;
+
+  double get _barHeight =>
+      _padding * 2 +
+      _surfaceBorder +
+      _searchHeight +
+      _filterGap +
+      _filterHeight +
+      (hasChips ? _chipGap + _chipHeight : 0) +
+      (isRefreshing ? _refreshGap + _refreshHeight : 0);
+
+  double get _extent => topInset + _barHeight;
+
+  @override
+  double get minExtent => _extent;
+
+  @override
+  double get maxExtent => _extent;
+
+  @override
+  Widget build(
+    BuildContext context,
+    double shrinkOffset,
+    bool overlapsContent,
+  ) {
+    return ColoredBox(
+      color: context.appColors.bgPage,
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(16, topInset, 16, 0),
+        child: SizedBox(height: _barHeight, child: bar),
+      ),
+    );
+  }
+
+  @override
+  bool shouldRebuild(covariant _StickyBarHeaderDelegate oldDelegate) {
+    return true;
+  }
 }
 
 class _ShopsTabState extends ConsumerState<ShopsTab> {
@@ -33,6 +193,11 @@ class _ShopsTabState extends ConsumerState<ShopsTab> {
   String? _category;
   String? _area;
   bool _inStockOnly = false;
+  ShopCatalog? _catalogIndexCatalog;
+  _CatalogIndex? _catalogIndexSource;
+  _CatalogFilterKey? _filterKey;
+  List<Product> _filteredProducts = const [];
+  List<Shop> _filteredShops = const [];
 
   @override
   void dispose() {
@@ -96,7 +261,34 @@ class _ShopsTabState extends ConsumerState<ShopsTab> {
       isScrollControlled: true,
       useSafeArea: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => _ShopDetailSheet(shop: shop),
+      builder: (_) => _ShopDetailSheet(shop: shop, onShowMap: _openShopMap),
+    );
+  }
+
+  Future<void> _openShopMap(Shop shop) async {
+    final lat = shop.lat;
+    final lng = shop.lng;
+    if (lat == null || lng == null || !_hasMapCoordinates(shop)) return;
+    final farm = ref.read(farmLocationControllerProvider).location;
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (routeContext) =>
+            widget.mapBuilder?.call(
+              routeContext,
+              shop,
+              lat,
+              lng,
+              farm.lat,
+              farm.lng,
+            ) ??
+            MarketMapScreen(
+              latitude: lat,
+              longitude: lng,
+              title: shop.name,
+              originLatitude: farm.lat,
+              originLongitude: farm.lng,
+            ),
+      ),
     );
   }
 
@@ -199,7 +391,7 @@ class _ShopsTabState extends ConsumerState<ShopsTab> {
       deleteIcon: const Icon(Icons.close, size: 16),
       deleteIconColor: colors.brandStrong,
       visualDensity: VisualDensity.standard,
-      materialTapTargetSize: MaterialTapTargetSize.padded,
+      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
       labelStyle: Theme.of(context).textTheme.labelSmall
           ?.copyWith(color: colors.brandStrong, fontWeight: FontWeight.w600),
       backgroundColor: colors.brandTint,
@@ -235,7 +427,7 @@ class _ShopsTabState extends ConsumerState<ShopsTab> {
     });
   }
 
-  Widget _buildModeToggle(BuildContext context, ShopCatalog? catalog) {
+  Widget _buildModeToggle(BuildContext context) {
     return Row(
       children: [
         Expanded(
@@ -261,7 +453,7 @@ class _ShopsTabState extends ConsumerState<ShopsTab> {
     );
   }
 
-  Widget _buildHeader(
+  Widget _buildStickyBar(
     BuildContext context,
     AppColors colors,
     ShopCatalog? catalog, {
@@ -270,6 +462,132 @@ class _ShopsTabState extends ConsumerState<ShopsTab> {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final fieldFill = colors.bgSurface.withValues(alpha: isDark ? 0.62 : 0.9);
+    final chips = _activeFilterChips(context);
+
+    return FarmGlassSurface(
+      key: const Key('shops_sticky_bar'),
+      radius: 18,
+      blur: 12,
+      shadow: false,
+      padding: const EdgeInsets.all(10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(
+            height: _StickyBarHeaderDelegate._searchHeight,
+            child: TextField(
+              controller: _searchController,
+              onChanged: (_) => setState(() {}),
+              textInputAction: TextInputAction.search,
+              style: theme.textTheme.bodyMedium,
+              decoration: InputDecoration(
+                hintText: _mode == _CatalogMode.products
+                    ? context.tr(
+                        'Search supplies or shops',
+                        'ပစ္စည်း သို့မဟုတ် ဆိုင် ရှာရန်',
+                      )
+                    : context.tr(
+                        'Search shops or towns',
+                        'ဆိုင် သို့မဟုတ် မြို့ ရှာရန်',
+                      ),
+                isDense: true,
+                filled: true,
+                fillColor: fieldFill,
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 11,
+                ),
+                prefixIcon: Icon(
+                  Icons.search,
+                  color: colors.brandStrong,
+                  size: 21,
+                ),
+                prefixIconConstraints: const BoxConstraints(
+                  minWidth: 42,
+                  minHeight: 44,
+                ),
+                suffixIcon: _searchController.text.isEmpty
+                    ? null
+                    : IconButton(
+                        tooltip: context.tr(
+                          'Clear search',
+                          'ရှာဖွေမှု ရှင်းရန်',
+                        ),
+                        icon: const Icon(Icons.close, size: 19),
+                        constraints: const BoxConstraints.tightFor(
+                          width: 44,
+                          height: 44,
+                        ),
+                        padding: EdgeInsets.zero,
+                        onPressed: () {
+                          setState(_searchController.clear);
+                        },
+                      ),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide: BorderSide(color: colors.borderSubtle),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide: BorderSide(color: colors.borderSubtle),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide: BorderSide(color: colors.brandStrong, width: 1.6),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: _StickyBarHeaderDelegate._filterGap),
+          SizedBox(
+            height: _StickyBarHeaderDelegate._filterHeight,
+            child: _buildFilterRow(context, colors, catalog, isDark: isDark),
+          ),
+          if (chips.isNotEmpty) ...[
+            const SizedBox(height: _StickyBarHeaderDelegate._chipGap),
+            SizedBox(
+              height: _StickyBarHeaderDelegate._chipHeight,
+              child: SingleChildScrollView(
+                key: const Key('shops_active_filters_strip'),
+                scrollDirection: Axis.horizontal,
+                physics: const ClampingScrollPhysics(),
+                child: Row(
+                  children: [
+                    for (var i = 0; i < chips.length; i++) ...[
+                      if (i > 0) const SizedBox(width: 6),
+                      Center(child: chips[i]),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ],
+          if (isRefreshing) ...[
+            const SizedBox(height: _StickyBarHeaderDelegate._refreshGap),
+            SizedBox(
+              height: _StickyBarHeaderDelegate._refreshHeight,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(2),
+                child: LinearProgressIndicator(
+                  minHeight: _StickyBarHeaderDelegate._refreshHeight,
+                  color: colors.brandStrong,
+                  backgroundColor: colors.leafMint200,
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildHeaderCard(
+    BuildContext context,
+    AppColors colors,
+    ShopCatalog? catalog,
+  ) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
 
     return FarmGlassSurface(
       key: const Key('shops_header_card'),
@@ -331,88 +649,7 @@ class _ShopsTabState extends ConsumerState<ShopsTab> {
             ],
           ),
           const SizedBox(height: 12),
-          _buildModeToggle(context, catalog),
-          const SizedBox(height: 10),
-          TextField(
-            controller: _searchController,
-            onChanged: (_) => setState(() {}),
-            textInputAction: TextInputAction.search,
-            style: theme.textTheme.bodyMedium,
-            decoration: InputDecoration(
-              hintText: _mode == _CatalogMode.products
-                  ? context.tr(
-                      'Search supplies or shops',
-                      'ပစ္စည်း သို့မဟုတ် ဆိုင် ရှာရန်',
-                    )
-                  : context.tr(
-                      'Search shops or towns',
-                      'ဆိုင် သို့မဟုတ် မြို့ ရှာရန်',
-                    ),
-              isDense: true,
-              filled: true,
-              fillColor: fieldFill,
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 12,
-                vertical: 12,
-              ),
-              prefixIcon: Icon(
-                Icons.search,
-                color: colors.brandStrong,
-                size: 21,
-              ),
-              prefixIconConstraints: const BoxConstraints(
-                minWidth: 42,
-                minHeight: 44,
-              ),
-              suffixIcon: _searchController.text.isEmpty
-                  ? null
-                  : IconButton(
-                      tooltip: context.tr('Clear search', 'ရှာဖွေမှု ရှင်းရန်'),
-                      icon: const Icon(Icons.close, size: 19),
-                      constraints: const BoxConstraints.tightFor(
-                        width: 44,
-                        height: 44,
-                      ),
-                      padding: EdgeInsets.zero,
-                      onPressed: () {
-                        setState(_searchController.clear);
-                      },
-                    ),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
-                borderSide: BorderSide(color: colors.borderSubtle),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
-                borderSide: BorderSide(color: colors.borderSubtle),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
-                borderSide: BorderSide(color: colors.brandStrong, width: 1.6),
-              ),
-            ),
-          ),
-          const SizedBox(height: 8),
-          _buildFilterRow(context, colors, catalog, isDark: isDark),
-          if (_hasActiveFilters) ...[
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 6,
-              runSpacing: 4,
-              children: _activeFilterChips(context),
-            ),
-          ],
-          if (isRefreshing) ...[
-            const SizedBox(height: 10),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(2),
-              child: LinearProgressIndicator(
-                minHeight: 3,
-                color: colors.brandStrong,
-                backgroundColor: colors.leafMint200,
-              ),
-            ),
-          ],
+          _buildModeToggle(context),
         ],
       ),
     );
@@ -435,7 +672,7 @@ class _ShopsTabState extends ConsumerState<ShopsTab> {
               backgroundColor: _hasActiveFilters
                   ? colors.brandTint
                   : colors.bgSurface.withValues(alpha: isDark ? 0.42 : 0.82),
-              minimumSize: const Size(0, 48),
+              minimumSize: const Size(0, 44),
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               padding: const EdgeInsets.symmetric(horizontal: 12),
               side: BorderSide(
@@ -499,16 +736,54 @@ class _ShopsTabState extends ConsumerState<ShopsTab> {
     );
   }
 
-  List<Product> _filterProducts(ShopCatalog catalog) {
+  _CatalogIndex _indexFor(ShopCatalog catalog) {
+    if (identical(_catalogIndexCatalog, catalog) &&
+        _catalogIndexSource != null) {
+      return _catalogIndexSource!;
+    }
+    final index = _CatalogIndex(catalog);
+    _catalogIndexCatalog = catalog;
+    _catalogIndexSource = index;
+    return index;
+  }
+
+  void _ensureFiltered(ShopCatalog catalog, _CatalogIndex index) {
     final query = _searchController.text.trim().toLowerCase();
-    final shops = catalog.shopById;
-    final items = catalog.products.where((p) {
+    final category = _category != null && index.categories.contains(_category)
+        ? _category
+        : null;
+    final area = _area != null && index.areas.contains(_area) ? _area : null;
+    final key = _CatalogFilterKey(
+      catalog: catalog,
+      mode: _mode,
+      query: query,
+      category: category,
+      area: area,
+      inStockOnly: _inStockOnly,
+      sort: _sort,
+    );
+    if (key == _filterKey) return;
+    _filterKey = key;
+    _filteredProducts = _computeProducts(
+      index,
+      query: query,
+      category: category,
+    );
+    _filteredShops = _computeShops(index, query: query, area: area);
+  }
+
+  List<Product> _computeProducts(
+    _CatalogIndex index, {
+    required String query,
+    required String? category,
+  }) {
+    final items = index.catalog.products.where((p) {
       if (_inStockOnly && !p.isOrderable) return false;
-      if (_category != null && (p.category ?? '').trim() != _category) {
+      if (category != null && (p.category ?? '').trim() != category) {
         return false;
       }
       if (query.isNotEmpty) {
-        final shopName = shops[p.shopId]?.name ?? '';
+        final shopName = index.shopById[p.shopId]?.name ?? '';
         final hay = [
           p.name,
           p.description ?? '',
@@ -544,12 +819,15 @@ class _ShopsTabState extends ConsumerState<ShopsTab> {
     return items;
   }
 
-  List<Shop> _filterShops(ShopCatalog catalog) {
-    final query = _searchController.text.trim().toLowerCase();
-    final items = catalog.shops.where((s) {
-      if (_area != null) {
+  List<Shop> _computeShops(
+    _CatalogIndex index, {
+    required String query,
+    required String? area,
+  }) {
+    final items = index.catalog.shops.where((s) {
+      if (area != null) {
         final places = [s.township, s.city].whereType<String>();
-        if (!places.any((p) => p.trim() == _area)) return false;
+        if (!places.any((p) => p.trim() == area)) return false;
       }
       if (query.isNotEmpty) {
         final hay = [
@@ -565,8 +843,8 @@ class _ShopsTabState extends ConsumerState<ShopsTab> {
       return true;
     }).toList();
     items.sort((a, b) {
-      final ac = catalog.productsForShop(a.id).length;
-      final bc = catalog.productsForShop(b.id).length;
+      final ac = index.productsFor(a.id).length;
+      final bc = index.productsFor(b.id).length;
       if (ac != bc) return bc.compareTo(ac);
       return a.name.compareTo(b.name);
     });
@@ -579,30 +857,47 @@ class _ShopsTabState extends ConsumerState<ShopsTab> {
     final colors = context.appColors;
     final catalog = catalogAsync.value;
     final isRefreshing = catalogAsync.isLoading && catalog != null;
+    final index = catalog == null ? null : _indexFor(catalog);
+    if (catalog != null && index != null) {
+      _ensureFiltered(catalog, index);
+    }
+
+    final hasActiveChips =
+        _hasActiveFilters && _activeFilterChips(context).isNotEmpty;
 
     return RefreshIndicator(
       onRefresh: _refresh,
       child: CustomScrollView(
+        key: const Key('shops_scroll_view'),
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
+          SliverPersistentHeader(
+            pinned: true,
+            delegate: _StickyBarHeaderDelegate(
+              topInset: widget.topInset,
+              hasChips: hasActiveChips,
+              isRefreshing: isRefreshing,
+              bar: _buildStickyBar(
+                context,
+                colors,
+                catalog,
+                isRefreshing: isRefreshing,
+              ),
+            ),
+          ),
           SliverPadding(
-            padding: EdgeInsets.fromLTRB(16, widget.topInset, 16, 0),
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
             sliver: SliverToBoxAdapter(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _buildHeader(
-                    context,
-                    colors,
-                    catalog,
-                    isRefreshing: isRefreshing,
-                  ),
+                  _buildHeaderCard(context, colors, catalog),
                   const ShopsWeatherBanner(),
                 ],
               ),
             ),
           ),
-          ..._buildBody(context, colors, catalogAsync),
+          ..._buildBody(context, colors, catalogAsync, index),
         ],
       ),
     );
@@ -612,9 +907,10 @@ class _ShopsTabState extends ConsumerState<ShopsTab> {
     BuildContext context,
     AppColors colors,
     AsyncValue<ShopCatalog> catalogAsync,
+    _CatalogIndex? index,
   ) {
     final catalog = catalogAsync.value;
-    if (catalog == null) {
+    if (catalog == null || index == null) {
       if (catalogAsync.hasError) {
         return [
           SliverFillRemaining(
@@ -654,21 +950,17 @@ class _ShopsTabState extends ConsumerState<ShopsTab> {
     }
 
     if (_mode == _CatalogMode.products) {
-      return _buildProducts(context, colors, catalog);
+      return _buildProducts(context, colors, index);
     }
-    return _buildShops(context, colors, catalog);
+    return _buildShops(context, colors, index);
   }
 
   List<Widget> _buildProducts(
     BuildContext context,
     AppColors colors,
-    ShopCatalog catalog,
+    _CatalogIndex catalogIndex,
   ) {
-    final categories = catalog.categories;
-    if (_category != null && !categories.contains(_category)) {
-      _category = null;
-    }
-    final items = _filterProducts(catalog);
+    final items = _filteredProducts;
     return [
       SliverPadding(
         padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
@@ -722,7 +1014,7 @@ class _ShopsTabState extends ConsumerState<ShopsTab> {
                     final product = items[index];
                     final shop = product.shopId == null
                         ? null
-                        : catalog.shopById[product.shopId];
+                        : catalogIndex.shopById[product.shopId];
                     return _ProductListCard(
                       product: product,
                       shop: shop,
@@ -751,7 +1043,7 @@ class _ShopsTabState extends ConsumerState<ShopsTab> {
                   final product = items[index];
                   final shop = product.shopId == null
                       ? null
-                      : catalog.shopById[product.shopId];
+                      : catalogIndex.shopById[product.shopId];
                   return _ProductGridCard(
                     product: product,
                     shop: shop,
@@ -769,9 +1061,9 @@ class _ShopsTabState extends ConsumerState<ShopsTab> {
   List<Widget> _buildShops(
     BuildContext context,
     AppColors colors,
-    ShopCatalog catalog,
+    _CatalogIndex index,
   ) {
-    final shops = _filterShops(catalog);
+    final shops = _filteredShops;
     return [
       SliverPadding(
         padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
@@ -809,13 +1101,16 @@ class _ShopsTabState extends ConsumerState<ShopsTab> {
           sliver: SliverList.separated(
             itemCount: shops.length,
             separatorBuilder: (_, _) => const SizedBox(height: 12),
-            itemBuilder: (context, index) {
-              final shop = shops[index];
-              final products = catalog.productsForShop(shop.id);
+            itemBuilder: (context, itemIndex) {
+              final shop = shops[itemIndex];
+              final products = index.productsFor(shop.id);
               return _ShopCard(
                 shop: shop,
                 products: products,
                 onTap: () => _openShop(shop),
+                onMap: _hasMapCoordinates(shop)
+                    ? () => _openShopMap(shop)
+                    : null,
               );
             },
           ),
@@ -940,6 +1235,7 @@ class _ProductListCard extends StatelessWidget {
     return FarmCard(
       key: Key('product_card_${product.id}'),
       padding: const EdgeInsets.all(12),
+      blur: 0,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -1107,6 +1403,7 @@ class _ProductGridCard extends StatelessWidget {
     return FarmCard(
       key: Key('product_card_${product.id}'),
       padding: EdgeInsets.zero,
+      blur: 0,
       child: InkWell(
         onTap: onTap,
         child: Column(
@@ -1259,11 +1556,13 @@ class _ShopCard extends StatelessWidget {
     required this.shop,
     required this.products,
     required this.onTap,
+    this.onMap,
   });
 
   final Shop shop;
   final List<Product> products;
   final VoidCallback onTap;
+  final VoidCallback? onMap;
 
   Future<void> _copyPhone(BuildContext context) async {
     final phone = (shop.phone ?? '').trim();
@@ -1292,6 +1591,7 @@ class _ShopCard extends StatelessWidget {
     return FarmCard(
       key: Key('shop_card_${shop.id}'),
       padding: const EdgeInsets.all(12),
+      blur: 0,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -1411,6 +1711,19 @@ class _ShopCard extends StatelessWidget {
             ),
           ],
           const SizedBox(height: 10),
+          if (onMap != null) ...[
+            FarmActionButton(
+              buttonKey: Key('shop_map_${shop.id}'),
+              label: context.tr('Map route', 'မြေပုံလမ်းကြောင်း'),
+              icon: Icons.map_outlined,
+              variant: FarmButtonVariant.outline,
+              height: 44,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              labelStyle: const TextStyle(fontSize: 14),
+              onPressed: onMap,
+            ),
+            const SizedBox(height: 8),
+          ],
           FarmActionButton(
             buttonKey: Key('view_products_${shop.id}'),
             label: context.tr('View products', 'ပစ္စည်းများ ကြည့်မည်'),
@@ -1713,8 +2026,9 @@ class _ProductDetailSheet extends ConsumerWidget {
 // ─── Shop detail sheet ───────────────────────────────────
 
 class _ShopDetailSheet extends ConsumerWidget {
-  const _ShopDetailSheet({required this.shop});
+  const _ShopDetailSheet({required this.shop, this.onShowMap});
   final Shop shop;
+  final ValueChanged<Shop>? onShowMap;
 
   Future<void> _buy(
     BuildContext context,
@@ -1880,6 +2194,30 @@ class _ShopDetailSheet extends ConsumerWidget {
                         ),
                       ),
                     ],
+                  ),
+                ),
+              ),
+            if (onShowMap != null && _hasMapCoordinates(latest))
+              Padding(
+                padding: const EdgeInsets.fromLTRB(18, 0, 18, 12),
+                child: OutlinedButton.icon(
+                  key: Key('shop_map_detail_${latest.id}'),
+                  onPressed: () => onShowMap!(latest),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: colors.brandStrong,
+                    minimumSize: const Size(0, 48),
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    side: BorderSide(color: colors.borderSubtle),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  icon: const Icon(Icons.map_outlined, size: 18),
+                  label: Text(
+                    context.tr('Map route', 'မြေပုံလမ်းကြောင်း'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
                 ),
               ),
