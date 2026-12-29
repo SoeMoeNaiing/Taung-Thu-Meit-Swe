@@ -23,6 +23,7 @@ import '../disease/scan_progress_card.dart';
 import '../market/market_screen.dart';
 import '../shops/shops_tab.dart';
 import '../shops/widgets/nearby_shops_strip.dart';
+import '../voice/widgets/offline_download_resource.dart';
 import '../observations/observations_controller.dart';
 import '../observations/observations_screen.dart';
 import '../voice/voice_assistant_controller.dart';
@@ -713,6 +714,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                               child: topBar,
                             ),
                           ),
+                        ),
+                      ),
+                    if (!isLockedToOnboarding)
+                      Positioned.fill(
+                        child: OfflineDownloadResourceLayer(
+                          left: useRailLayout ? 92 : 16,
+                          right: 16,
+                          bottom:
+                              MediaQuery.paddingOf(context).bottom +
+                              (useRailLayout ? 16 : 96),
                         ),
                       ),
                   ],
@@ -1435,53 +1446,23 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       child: Consumer(
         builder: (context, ref, _) {
           final voiceState = ref.watch(voiceAssistantControllerProvider);
-          final isInitializing =
-              voiceState.phase == VoiceAssistantPhase.initializing;
+          final isDownloading = voiceState.isDownloading;
+          final isPreparing =
+              voiceState.phase == VoiceAssistantPhase.initializing &&
+              !isDownloading;
           final isListening = voiceState.phase == VoiceAssistantPhase.listening;
           final isThinking = voiceState.phase == VoiceAssistantPhase.thinking;
           final isSpeaking = voiceState.phase == VoiceAssistantPhase.speaking;
-          final isBusy =
-              isInitializing || isListening || isThinking || isSpeaking;
           final turn = voiceState.currentTurn;
-          final isDownloading = voiceState.isDownloading;
-          final isPaused =
-              voiceState.isDownloadPaused && !voiceState.isDownloading;
-          final allDownloaded = voiceState.allModelsDownloaded;
-          final models = voiceState.models;
-          final totalBytes = voiceState.totalModelBytes > 0
-              ? voiceState.totalModelBytes
-              : voiceState.downloadTotalBytes;
-          final downloadedBytes = voiceState.totalModelBytes > 0
-              ? voiceState.totalDownloadedBytes
-              : voiceState.downloadedBytes;
-          final percent = totalBytes > 0
-              ? ((downloadedBytes / totalBytes).clamp(0.0, 1.0) * 100).round()
-              : 0;
-          final remainingBytes = totalBytes > downloadedBytes
-              ? totalBytes - downloadedBytes
-              : 0;
-          final statusText = isInitializing && isDownloading
-              ? (isMyanmar
-                    ? 'အော့ဖ်လိုင်းအကူအညီ သိမ်းနေသည်…'
-                    : 'Saving offline helper…')
-              : isInitializing
+          final micEnabled = !isDownloading && !isPreparing && !isThinking;
+          final statusText = isPreparing || isDownloading
               ? (isMyanmar
                     ? 'အသံအကူအညီ ပြင်ဆင်နေသည်…'
                     : 'Preparing voice help…')
-              : isPaused
-              ? (isMyanmar ? 'သိမ်းဆည်းမှု ရပ်ထားသည်' : 'Download paused')
               : isListening
               ? l10n.voiceListeningLabel
               : isSpeaking
               ? l10n.voiceSpeakingLabel
-              : allDownloaded && !voiceState.isInitialized
-              ? (isMyanmar
-                    ? 'အသင့်ဖြစ်ပါပြီ — နှိပ်၍ပြောပါ'
-                    : 'Ready — tap to speak')
-              : !allDownloaded
-              ? (isMyanmar
-                    ? 'အသံနှင့် သီးနှံစစ်ဆေးမှုကို အော့ဖ်လိုင်းသုံးရန် တစ်ကြိမ်သိမ်းပါ'
-                    : 'Download once to use voice and crop check offline')
               : l10n.voicePromptHint;
 
           return Column(
@@ -1516,265 +1497,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   ),
                 ],
               ),
-              if (isDownloading || isPaused || !allDownloaded) ...[
-                const SizedBox(height: 12),
-                Container(
-                  key: const Key('voice_download_panel'),
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: colors.leafSurfaceAlt,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: colors.borderSubtle),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              isDownloading
-                                  ? (isMyanmar
-                                        ? 'အော့ဖ်လိုင်းအကူအညီ သိမ်းနေသည်'
-                                        : 'Saving offline helper')
-                                  : isPaused
-                                  ? (isMyanmar
-                                        ? 'သိမ်းဆည်းမှု ရပ်ထားသည်'
-                                        : 'Download paused')
-                                  : (isMyanmar
-                                        ? 'အော့ဖ်လိုင်း အသံနှင့် စစ်ဆေးမှု'
-                                        : 'Offline voice & crop check'),
-                              style: Theme.of(context).textTheme.titleSmall
-                                  ?.copyWith(
-                                    color: colors.textMain,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            '$percent%',
-                            key: const Key('voice_download_percent'),
-                            style: Theme.of(context).textTheme.titleSmall
-                                ?.copyWith(
-                                  color: colors.brandStrong,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(4),
-                        child: LinearProgressIndicator(
-                          minHeight: 6,
-                          value: totalBytes > 0
-                              ? (downloadedBytes / totalBytes).clamp(0.0, 1.0)
-                              : 0,
-                          backgroundColor: colors.brandTint,
-                          color: isPaused
-                              ? colors.accentHarvest
-                              : colors.brandStrong,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              '${formatVoiceBytes(downloadedBytes)} / ${formatVoiceBytes(totalBytes)}',
-                              key: const Key('voice_download_bytes'),
-                              style: Theme.of(context).textTheme.bodySmall
-                                  ?.copyWith(
-                                    color: colors.textMuted,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                            ),
-                          ),
-                          if (remainingBytes > 0)
-                            Text(
-                              isMyanmar
-                                  ? '${formatVoiceBytes(remainingBytes)} ကျန်'
-                                  : '${formatVoiceBytes(remainingBytes)} left',
-                              style: Theme.of(context).textTheme.bodySmall
-                                  ?.copyWith(color: colors.textMuted),
-                            ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      for (final model in models) ...[
-                        Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 3),
-                          child: Row(
-                            key: Key('voice_model_${model.key}'),
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Padding(
-                                padding: const EdgeInsets.only(top: 1),
-                                child: Icon(
-                                  model.ready
-                                      ? Icons.check_circle_rounded
-                                      : Icons.downloading_rounded,
-                                  size: 15,
-                                  color: model.ready
-                                      ? colors.brandStrong
-                                      : colors.textMuted,
-                                ),
-                              ),
-                              const SizedBox(width: 6),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      _voiceModelLabel(model.key, isMyanmar),
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .bodySmall
-                                          ?.copyWith(
-                                            color: colors.textMain,
-                                            fontWeight: FontWeight.w600,
-                                            fontSize: 12.5,
-                                          ),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                    Text(
-                                      model.ready
-                                          ? (isMyanmar
-                                                ? 'အသင့် · ${formatVoiceBytes(model.totalBytes)}'
-                                                : 'Ready · ${formatVoiceBytes(model.totalBytes)}')
-                                          : '${model.percent}% · ${formatVoiceBytes(model.downloadedBytes)} / ${formatVoiceBytes(model.totalBytes)}',
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .bodySmall
-                                          ?.copyWith(
-                                            color: model.ready
-                                                ? colors.brandStrong
-                                                : colors.textMuted,
-                                            fontSize: 11.5,
-                                          ),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                      const SizedBox(height: 10),
-                      if (isDownloading)
-                        FarmActionButton(
-                          buttonKey: const Key('voice_pause_button'),
-                          label: voiceState.isDownloadPaused
-                              ? (isMyanmar ? 'ခေတ္တရပ်နေသည်…' : 'Pausing…')
-                              : (isMyanmar
-                                    ? 'သိမ်းဆည်းမှု ရပ်မည်'
-                                    : 'Pause download'),
-                          icon: Icons.pause_rounded,
-                          variant: FarmButtonVariant.outline,
-                          height: 46,
-                          onPressed: voiceState.isDownloadPaused
-                              ? null
-                              : () => ref
-                                    .read(
-                                      voiceAssistantControllerProvider.notifier,
-                                    )
-                                    .pauseDownload(),
-                        )
-                      else if (isPaused)
-                        FarmActionButton(
-                          buttonKey: const Key('voice_resume_button'),
-                          label: isMyanmar
-                              ? 'သိမ်းဆည်းမှု ဆက်လုပ်မည်'
-                              : 'Resume download',
-                          icon: Icons.play_arrow_rounded,
-                          height: 48,
-                          onPressed: () => ref
-                              .read(voiceAssistantControllerProvider.notifier)
-                              .resumeDownload(),
-                        )
-                      else if (!allDownloaded)
-                        FarmActionButton(
-                          buttonKey: const Key('voice_download_button'),
-                          label: voiceState.hasPartialDownload
-                              ? (isMyanmar
-                                    ? 'ဆက်သိမ်းမည် (${formatVoiceBytes(remainingBytes)} ကျန်)'
-                                    : 'Resume (${formatVoiceBytes(remainingBytes)} left)')
-                              : (isMyanmar
-                                    ? 'သိမ်းမည် (${formatVoiceBytes(totalBytes)})'
-                                    : 'Download (${formatVoiceBytes(totalBytes)})'),
-                          icon: Icons.download_rounded,
-                          height: 50,
-                          onPressed: voiceState.downloadStatusLoaded
-                              ? () => ref
-                                    .read(
-                                      voiceAssistantControllerProvider.notifier,
-                                    )
-                                    .startDownload()
-                              : null,
-                        ),
-                      const SizedBox(height: 6),
-                      Text(
-                        isPaused
-                            ? (isMyanmar
-                                  ? 'ရပ်ထားသည့်နေရာမှ ဆက်လုပ်နိုင်သည်။ သိမ်းပြီးဖိုင်များကို ထပ်မသိမ်းပါ။'
-                                  : 'Resumes where it stopped. Saved files are not downloaded again.')
-                            : (isMyanmar
-                                  ? 'တစ်ကြိမ်သိမ်းပြီးနောက် အော့ဖ်လိုင်းတွင် အမြဲပြန်သုံးနိုင်သည်။ Wi-Fi အသုံးပြုရန် အကြံပြုပါသည်။'
-                                  : 'Download once and reuse offline. Wi-Fi is recommended.'),
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: colors.textMuted,
-                          fontSize: 11.5,
-                          height: 1.35,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-              if (allDownloaded && !isDownloading) ...[
-                const SizedBox(height: 10),
-                Container(
-                  key: const Key('voice_downloaded_state'),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 8,
-                  ),
-                  decoration: BoxDecoration(
-                    color: colors.brandTint,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: colors.borderSubtle),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.offline_pin_rounded,
-                        size: 18,
-                        color: colors.brandStrong,
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          isMyanmar
-                              ? 'အော့ဖ်လိုင်းအတွက် သိမ်းပြီး · ${formatVoiceBytes(totalBytes)} · အချိန်မရွေးပြန်သုံးနိုင်သည်'
-                              : 'Saved offline · ${formatVoiceBytes(totalBytes)} · reuse anytime',
-                          style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(
-                                color: colors.brandStrong,
-                                fontWeight: FontWeight.w600,
-                              ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-              if (isInitializing && !isDownloading) ...[
+              if (isPreparing) ...[
                 const SizedBox(height: 12),
                 ClipRRect(
                   borderRadius: BorderRadius.circular(4),
@@ -1804,7 +1527,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 child: FilledButton.icon(
                   key: const Key('voice_talker_button'),
                   style: FilledButton.styleFrom(
-                    backgroundColor: isInitializing
+                    backgroundColor: isPreparing || isDownloading
                         ? colors.brandStrong.withValues(alpha: 0.5)
                         : isListening
                         ? colors.accentHarvest
@@ -1812,17 +1535,29 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         ? colors.accentInfo
                         : colors.brandStrong,
                   ),
-                  onPressed:
-                      (isBusy && !isListening && !isSpeaking) ||
-                          (!voiceState.isInitialized && !allDownloaded)
-                      ? null
-                      : () => ref
-                            .read(voiceAssistantControllerProvider.notifier)
-                            .onMicButtonPressed(),
+                  onPressed: micEnabled
+                      ? () async {
+                          final state = ref.read(
+                            voiceAssistantControllerProvider,
+                          );
+                          if (state.phase == VoiceAssistantPhase.idle &&
+                              !state.isDownloaded) {
+                            final ready =
+                                await ensureOfflineModelsReadyOrPrompt(
+                                  context,
+                                  ref,
+                                );
+                            if (!ready || !context.mounted) return;
+                          }
+                          await ref
+                              .read(voiceAssistantControllerProvider.notifier)
+                              .onMicButtonPressed();
+                        }
+                      : null,
                   icon: isThinking
                       ? const ThinkingPath()
                       : Icon(
-                          isInitializing
+                          isPreparing || isDownloading
                               ? Icons.hourglass_empty
                               : isListening
                               ? Icons.stop_circle
@@ -1832,7 +1567,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           size: 24,
                         ),
                   label: Text(
-                    isInitializing
+                    isPreparing || isDownloading
                         ? l10n.voiceInitializing
                         : isListening
                         ? l10n.voiceListeningLabel
@@ -1913,21 +1648,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         },
       ),
     );
-  }
-}
-
-String _voiceModelLabel(String key, bool isMyanmar) {
-  switch (key) {
-    case 'nara-sar':
-      return isMyanmar ? 'သင့်အသံကို နားထောင်ခြင်း' : 'Listening to your voice';
-    case 'nara-mini-v1':
-      return isMyanmar ? 'အဖြေကို အသံဖြင့်ဖတ်ခြင်း' : 'Speaking answers aloud';
-    case 'gemma-3-4b-it-q4':
-      return isMyanmar
-          ? 'သီးနှံနှင့် ရာသီဥတုအဖြေများ'
-          : 'Crop & weather answers';
-    default:
-      return key;
   }
 }
 

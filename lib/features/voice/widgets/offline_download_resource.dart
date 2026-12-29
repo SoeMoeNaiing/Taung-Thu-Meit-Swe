@@ -1,0 +1,363 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/i18n/l10n_ext.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/farm_ui_kit.dart';
+import '../voice_assistant_controller.dart';
+
+/// Compact floating download resource shown above the bottom dock only while
+/// an offline AI download is active, paused, failed, or resumable. Once all
+/// models are ready it renders nothing so completed downloads leave no trace.
+class OfflineDownloadResource extends ConsumerWidget {
+  const OfflineDownloadResource({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final state = ref.watch(voiceAssistantControllerProvider);
+    if (!state.showDownloadResource) return const SizedBox.shrink();
+
+    final colors = context.appColors;
+    final isMyanmar = context.isMyanmar;
+    final isDownloading = state.isDownloading;
+    final failed = state.hasDownloadError;
+    final pausing = isDownloading && state.isDownloadPaused;
+    final totalBytes = state.totalModelBytes > 0
+        ? state.totalModelBytes
+        : state.downloadTotalBytes;
+    final downloadedBytes = state.totalModelBytes > 0
+        ? state.totalDownloadedBytes
+        : state.downloadedBytes;
+    final fraction = totalBytes > 0
+        ? (downloadedBytes / totalBytes).clamp(0.0, 1.0)
+        : 0.0;
+    final percent = (fraction * 100).round();
+    final bytesLabel =
+        '${formatVoiceBytes(downloadedBytes)} / ${formatVoiceBytes(totalBytes)}';
+
+    final title = failed
+        ? context.tr('Download failed', 'ဒေါင်းလုဒ် မအောင်မြင်ပါ')
+        : isDownloading
+        ? context.tr('Downloading offline AI', 'အော့ဖ်လိုင်း AI သိမ်းနေသည်')
+        : state.isDownloadPaused
+        ? context.tr('Download paused', 'ဒေါင်းလုဒ် ရပ်ထားသည်')
+        : context.tr(
+            'Continue offline AI download',
+            'အော့ဖ်လိုင်း AI ဒေါင်းလုဒ် ဆက်လုပ်ပါ',
+          );
+    final subtitle = failed
+        ? state.downloadErrorText!
+        : isDownloading
+        ? '$percent% · $bytesLabel'
+        : downloadedBytes > 0
+        ? (isMyanmar
+              ? '$percent% · $bytesLabel သိမ်းပြီး'
+              : '$percent% · $bytesLabel saved')
+        : (isMyanmar
+              ? 'သိမ်းထားသည့်နေရာမှ ဆက်လုပ်ပါ'
+              : 'Resumes where it stopped');
+
+    return FarmGlassSurface(
+      key: const Key('offline_download_resource'),
+      radius: 20,
+      blur: 14,
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              FarmIconBadge(
+                icon: failed
+                    ? Icons.error_outline_rounded
+                    : isDownloading
+                    ? Icons.downloading_rounded
+                    : Icons.pause_circle_outline_rounded,
+                size: 36,
+                iconSize: 20,
+                radius: 11,
+                foreground: failed ? colors.accentHarvest : colors.brandStrong,
+                background: failed
+                    ? colors.accentHarvestTint
+                    : colors.brandTint,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                        color: colors.textMain,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      key: const Key('offline_download_status'),
+                      maxLines: failed ? 2 : 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: failed ? colors.accentHarvest : colors.textMuted,
+                        fontWeight: FontWeight.w600,
+                        height: 1.3,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          if (totalBytes > 0) ...[
+            const SizedBox(height: 10),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: LinearProgressIndicator(
+                key: const Key('offline_download_progress'),
+                minHeight: 6,
+                value: fraction,
+                backgroundColor: colors.brandTint,
+                color: failed || state.isDownloadPaused && !isDownloading
+                    ? colors.accentHarvest
+                    : colors.brandStrong,
+              ),
+            ),
+          ],
+          const SizedBox(height: 10),
+          if (isDownloading)
+            FarmActionButton(
+              buttonKey: const Key('offline_download_pause_button'),
+              label: pausing
+                  ? context.tr('Pausing…', 'ခေတ္တရပ်နေသည်…')
+                  : context.tr('Pause download', 'ဒေါင်းလုဒ် ခေတ္တရပ်မည်'),
+              icon: Icons.pause_rounded,
+              variant: FarmButtonVariant.outline,
+              height: 44,
+              onPressed: pausing
+                  ? null
+                  : () => ref
+                        .read(voiceAssistantControllerProvider.notifier)
+                        .pauseDownload(),
+            )
+          else if (failed)
+            FarmActionButton(
+              buttonKey: const Key('offline_download_retry_button'),
+              label: context.tr('Retry', 'ထပ်စမ်းပါ'),
+              icon: Icons.refresh_rounded,
+              height: 44,
+              onPressed: () => ref
+                  .read(voiceAssistantControllerProvider.notifier)
+                  .retryDownload(),
+            )
+          else
+            FarmActionButton(
+              buttonKey: const Key('offline_download_continue_button'),
+              label: context.tr('Continue', 'ဆက်လုပ်မည်'),
+              icon: Icons.play_arrow_rounded,
+              height: 44,
+              onPressed: () => ref
+                  .read(voiceAssistantControllerProvider.notifier)
+                  .continueDownload(),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Places [OfflineDownloadResource] above the bottom navigation dock (or above
+/// the bottom safe area on wide rail layouts) while keeping the layer completely
+/// empty once no download is pending. Wrap this layer in `Positioned.fill` when
+/// adding it to a `Stack` so it never affects stack sizing.
+class OfflineDownloadResourceLayer extends ConsumerWidget {
+  const OfflineDownloadResourceLayer({
+    super.key,
+    required this.left,
+    required this.right,
+    required this.bottom,
+  });
+
+  final double left;
+  final double right;
+  final double bottom;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final visible = ref.watch(
+      voiceAssistantControllerProvider.select((s) => s.showDownloadResource),
+    );
+    if (!visible) return const SizedBox.shrink();
+    return Padding(
+      padding: EdgeInsets.fromLTRB(left, 0, right, bottom),
+      child: Align(
+        alignment: Alignment.bottomCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 440),
+          child: const OfflineDownloadResource(),
+        ),
+      ),
+    );
+  }
+}
+
+/// Bottom sheet explaining the one-time offline AI download and starting,
+/// continuing, or retrying it from the current saved progress.
+Future<void> showOfflineDownloadPrompt(BuildContext context, WidgetRef ref) {
+  final state = ref.read(voiceAssistantControllerProvider);
+  final failed = state.hasDownloadError;
+  final resumable = state.hasPartialDownload || state.isDownloadPaused;
+  final totalBytes = state.totalModelBytes > 0
+      ? state.totalModelBytes
+      : state.downloadTotalBytes;
+  final sizeLabel = formatVoiceBytes(totalBytes);
+  final actionLabel = failed
+      ? context.tr('Retry', 'ထပ်စမ်းပါ')
+      : resumable
+      ? context.tr('Continue', 'ဆက်လုပ်မည်')
+      : context.tr('Download', 'သိမ်းမည်');
+
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    showDragHandle: true,
+    builder: (sheetContext) {
+      final colors = sheetContext.appColors;
+      return Padding(
+        key: const Key('offline_download_prompt'),
+        padding: EdgeInsets.fromLTRB(
+          20,
+          0,
+          20,
+          20 + MediaQuery.viewInsetsOf(sheetContext).bottom,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                FarmIconBadge(
+                  icon: Icons.download_for_offline_outlined,
+                  size: 44,
+                  iconSize: 24,
+                  radius: 13,
+                  foreground: colors.brandStrong,
+                  background: colors.brandTint,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        sheetContext.tr(
+                          'Download offline AI?',
+                          'အော့ဖ်လိုင်း AI ဒေါင်းလုဒ်လုပ်မလား?',
+                        ),
+                        style: Theme.of(sheetContext).textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        resumable
+                            ? sheetContext.tr(
+                                'Continue from saved progress. Already saved files are reused.',
+                                'သိမ်းထားသည့် တိုးတက်မှုမှ ဆက်လုပ်ပါ။ သိမ်းပြီးဖိုင်များကို ထပ်မသိမ်းပါ။',
+                              )
+                            : sheetContext.tr(
+                                'Voice help and crop checks need $sizeLabel of AI models. Download once on Wi-Fi, then use them offline.',
+                                'အသံအကူအညီနှင့် သီးနှံစစ်ဆေးမှုအတွက် AI မော်ဒယ် $sizeLabel လိုအပ်ပါသည်။ Wi-Fi ဖြင့် တစ်ကြိမ်သိမ်းပြီးနောက် အော့ဖ်လိုင်းတွင် သုံးနိုင်ပါသည်။',
+                              ),
+                        style: Theme.of(sheetContext).textTheme.bodySmall
+                            ?.copyWith(color: colors.textMuted, height: 1.45),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            if (failed && state.downloadErrorText != null) ...[
+              const SizedBox(height: 10),
+              Text(
+                state.downloadErrorText!,
+                style: Theme.of(sheetContext).textTheme.bodySmall?.copyWith(
+                  color: colors.accentHarvest,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+            const SizedBox(height: 18),
+            Row(
+              children: [
+                Expanded(
+                  child: FarmActionButton(
+                    buttonKey: const Key('offline_download_prompt_cancel'),
+                    label: sheetContext.tr('Cancel', 'မလုပ်တော့ပါ'),
+                    variant: FarmButtonVariant.outline,
+                    height: 48,
+                    onPressed: () => Navigator.of(sheetContext).pop(),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: FarmActionButton(
+                    buttonKey: const Key('offline_download_prompt_confirm'),
+                    label: actionLabel,
+                    icon: failed
+                        ? Icons.refresh_rounded
+                        : resumable
+                        ? Icons.play_arrow_rounded
+                        : Icons.download_rounded,
+                    height: 48,
+                    onPressed: () {
+                      final controller = ref.read(
+                        voiceAssistantControllerProvider.notifier,
+                      );
+                      Navigator.of(sheetContext).pop();
+                      if (failed) {
+                        unawaited(controller.retryDownload());
+                      } else if (resumable) {
+                        unawaited(controller.continueDownload());
+                      } else {
+                        unawaited(controller.startDownload());
+                      }
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      );
+    },
+  );
+}
+
+/// Returns true when the offline models are ready. Otherwise refreshes the
+/// on-device status once and shows the download prompt for missing models.
+Future<bool> ensureOfflineModelsReadyOrPrompt(
+  BuildContext context,
+  WidgetRef ref,
+) async {
+  final controller = ref.read(voiceAssistantControllerProvider.notifier);
+  var state = ref.read(voiceAssistantControllerProvider);
+  if (state.isDownloaded) return true;
+  if (!state.downloadStatusLoaded) {
+    await controller.refreshDownloadStatus();
+    if (!context.mounted) return false;
+    state = ref.read(voiceAssistantControllerProvider);
+    if (state.isDownloaded) return true;
+  }
+  if (state.isDownloading) return false;
+  await showOfflineDownloadPrompt(context, ref);
+  return false;
+}

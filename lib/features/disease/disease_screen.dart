@@ -20,6 +20,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/widgets/appwrite_file_image.dart';
 import '../../core/widgets/farm_ui_kit.dart';
 import '../../core/widgets/product_buy_sheet.dart';
+import '../voice/widgets/offline_download_resource.dart';
 import 'scan_progress_card.dart';
 
 class DiseaseScreen extends ConsumerStatefulWidget {
@@ -65,11 +66,14 @@ class _DiseaseScreenState extends ConsumerState<DiseaseScreen> {
     });
   }
 
-  void _startScan() {
+  Future<void> _startScan() async {
     final session = ref.read(scanSessionControllerProvider);
     if (session.isRunning) return;
     final path = session.imagePath ?? _pickedPath;
     if (path == null || path.isEmpty) return;
+    final ready = await ensureOfflineModelsReadyOrPrompt(context, ref);
+    if (!ready || !mounted) return;
+    if (ref.read(scanSessionControllerProvider).isRunning) return;
     final name = session.imageName ?? _pickedName ?? p.basename(path);
     unawaited(
       ref

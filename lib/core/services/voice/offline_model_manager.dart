@@ -88,20 +88,45 @@ class _DownloadHandle {
   Future<void> Function()? onPause;
 }
 
+class _IncompleteDownloadException implements Exception {
+  const _IncompleteDownloadException();
+}
+
+class _RetryableHttpException implements Exception {
+  const _RetryableHttpException(this.message, this.uri);
+
+  final String message;
+  final Uri uri;
+}
+
+const List<Duration> _defaultRetryDelays = [
+  Duration(seconds: 1),
+  Duration(seconds: 3),
+];
+
 class OfflineModelManager {
-  OfflineModelManager._();
+  OfflineModelManager._() : retryDelays = _defaultRetryDelays;
+
   static final instance = OfflineModelManager._();
 
   /// Injectable storage and transport for download/integrity contract tests.
+  ///
+  /// [retryDelays] controls automatic retries for transient network failures.
+  /// Tests can pass an empty list to test manual resume, or zero durations to
+  /// exercise the retry loop without waiting.
   OfflineModelManager.forTesting({
     required Directory directory,
     required http.Client this._client,
     required Map<String, ModelInfo> this._models,
+    this.retryDelays = _defaultRetryDelays,
   }) : _modelsDir = directory;
 
   Directory? _modelsDir;
   http.Client? _client;
   Map<String, ModelInfo>? _models;
+
+  /// Delays between automatic retries for transient download failures.
+  final List<Duration> retryDelays;
   final Map<String, Future<ModelPaths>> _pending = {};
   final Map<String, _DownloadHandle> _active = {};
 
@@ -339,6 +364,32 @@ class OfflineModelManager {
     } catch (_) {}
   }
 
+  bool _isRetryableDownloadError(Object error) {
+    return error is _IncompleteDownloadException ||
+        error is _RetryableHttpException ||
+        error is SocketException ||
+        error is TimeoutException ||
+        error is http.ClientException ||
+        error is HandshakeException ||
+        error is TlsException;
+  }
+
+  Future<void> _waitBeforeRetry(
+    Duration delay,
+    _DownloadHandle handle,
+    String modelKey,
+  ) async {
+    var remaining = delay;
+    const step = Duration(milliseconds: 50);
+    while (remaining > Duration.zero) {
+      if (handle.pauseRequested) throw ModelDownloadPaused(modelKey);
+      final chunk = remaining > step ? step : remaining;
+      await Future<void>.delayed(chunk);
+      remaining -= chunk;
+    }
+    if (handle.pauseRequested) throw ModelDownloadPaused(modelKey);
+  }
+
   Future<void> _download(
     ModelInfo info,
     ModelArtifact artifact,
@@ -349,30 +400,54 @@ class OfflineModelManager {
     required int totalModelBytes,
   }) async {
     await file.parent.create(recursive: true);
-    final partial = File('${file.path}.part');
-    var existing = await partial.exists() ? await partial.length() : 0;
-
-    if (artifact.sizeBytes != null &&
-        existing > 0 &&
-        existing > artifact.sizeBytes!) {
-      await partial.delete();
-      existing = 0;
-    }
-    if (existing > 0 &&
-        artifact.sizeBytes != null &&
-        existing == artifact.sizeBytes) {
-      if (await _valid(partial, artifact)) {
-        await _commitPartial(partial, file, artifact);
-        onProgress?.call(
-          baseBytes + (artifact.sizeBytes ?? existing),
-          totalModelBytes,
+    var failures = 0;
+    while (true) {
+      if (handle.pauseRequested) throw ModelDownloadPaused(info.name);
+      try {
+        await _downloadOnce(
+          info,
+          artifact,
+          file,
+          handle,
+          onProgress: onProgress,
+          baseBytes: baseBytes,
+          totalModelBytes: totalModelBytes,
         );
         return;
+      } on ModelDownloadPaused {
+        rethrow;
+      } catch (error) {
+        if (handle.pauseRequested) throw ModelDownloadPaused(info.name);
+        final canRetry =
+            _isRetryableDownloadError(error) && failures < retryDelays.length;
+        if (!canRetry) {
+          if (error is _IncompleteDownloadException) {
+            throw StateError(
+              'Incomplete or corrupt download: ${info.name}/${artifact.path}. Retry setup.',
+            );
+          }
+          if (error is _RetryableHttpException) {
+            throw HttpException(error.message, uri: error.uri);
+          }
+          rethrow;
+        }
+        final delay = retryDelays[failures];
+        failures++;
+        await _waitBeforeRetry(delay, handle, info.name);
       }
-      await partial.delete();
-      existing = 0;
     }
+  }
 
+  Future<void> _downloadOnce(
+    ModelInfo info,
+    ModelArtifact artifact,
+    File file,
+    _DownloadHandle handle, {
+    required void Function(int received, int total)? onProgress,
+    required int baseBytes,
+    required int totalModelBytes,
+  }) async {
+    final partial = File('${file.path}.part');
     final url = Uri.https(
       'huggingface.co',
       '/${info.huggingFaceRepo}/resolve/${info.revision}/${artifact.path}',
@@ -380,6 +455,29 @@ class OfflineModelManager {
 
     while (true) {
       if (handle.pauseRequested) throw ModelDownloadPaused(info.name);
+      var existing = await partial.exists() ? await partial.length() : 0;
+
+      if (artifact.sizeBytes != null &&
+          existing > 0 &&
+          existing > artifact.sizeBytes!) {
+        await partial.delete();
+        existing = 0;
+      }
+      if (existing > 0 &&
+          artifact.sizeBytes != null &&
+          existing == artifact.sizeBytes) {
+        if (await _valid(partial, artifact)) {
+          await _commitPartial(partial, file, artifact);
+          onProgress?.call(
+            baseBytes + (artifact.sizeBytes ?? existing),
+            totalModelBytes,
+          );
+          return;
+        }
+        await partial.delete();
+        existing = 0;
+      }
+
       final client = _client ?? http.Client();
       final ownsClient = _client == null;
       final request = http.Request('GET', url)..followRedirects = true;
@@ -421,7 +519,6 @@ class OfflineModelManager {
           return;
         }
         await partial.delete();
-        existing = 0;
         continue;
       }
 
@@ -438,14 +535,15 @@ class OfflineModelManager {
         handle.onPause = null;
         if (ownsClient) client.close();
         if (handle.pauseRequested) throw ModelDownloadPaused(info.name);
-        if (code == 404 ||
-            (code >= 400 && code < 500 && code != 408 && code != 429)) {
+        final message =
+            'Failed to download ${info.name}/${artifact.path}: HTTP $code';
+        if (code == 408 || code == 429 || code >= 500) {
+          throw _RetryableHttpException(message, url);
+        }
+        if (code == 404 || (code >= 400 && code < 500)) {
           if (await partial.exists()) await partial.delete();
         }
-        throw HttpException(
-          'Failed to download ${info.name}/${artifact.path}: HTTP $code',
-          uri: url,
-        );
+        throw HttpException(message, uri: url);
       }
 
       final sink = partial.openWrite(
@@ -533,17 +631,12 @@ class OfflineModelManager {
       if (ownsClient) client.close();
 
       if (artifact.sizeBytes != null && received < artifact.sizeBytes!) {
-        await partial.delete();
-        throw StateError(
-          'Incomplete or corrupt download: ${info.name}/${artifact.path}. Retry setup.',
-        );
+        // Keep `.part` so the next attempt continues from the saved offset.
+        throw const _IncompleteDownloadException();
       }
       final length = await partial.length();
       if (artifact.sizeBytes != null && length < artifact.sizeBytes!) {
-        await partial.delete();
-        throw StateError(
-          'Incomplete or corrupt download: ${info.name}/${artifact.path}. Retry setup.',
-        );
+        throw const _IncompleteDownloadException();
       }
       if (!await _valid(partial, artifact)) {
         await partial.delete();

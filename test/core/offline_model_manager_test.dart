@@ -51,27 +51,118 @@ void main() {
     expect(requests, hasLength(2));
   });
 
+  test('short download is never accepted and keeps .part for resume', () async {
+    final manager = OfflineModelManager.forTesting(
+      directory: directory,
+      client: MockClient((_) async => http.Response('bad', 200)),
+      models: {'asr': model('asr', 'YeeNyunn/nara-sar', 'onnx/acoustic.onnx')},
+      retryDelays: const [],
+    );
+    await expectLater(manager.getModelPath('asr'), throwsStateError);
+    expect(await manager.isModelAvailable('asr'), isFalse);
+    final installed = File('${directory.path}/asr/onnx/acoustic.onnx');
+    expect(await installed.exists(), isFalse);
+    final partial = File('${directory.path}/asr/onnx/acoustic.onnx.part');
+    expect(await partial.exists(), isTrue);
+    expect(await partial.readAsString(), 'bad');
+  });
+
   test(
-    'interrupted/short download is never accepted as an installed model',
+    'short body auto-retries and resumes from .part with HTTP Range',
     () async {
+      final payload = utf8.encode('abcdefgh');
+      final ranges = <String?>[];
       final manager = OfflineModelManager.forTesting(
         directory: directory,
-        client: MockClient((_) async => http.Response('bad', 200)),
+        client: MockClient.streaming((request, _) async {
+          final range = request.headers['Range'] ?? request.headers['range'];
+          ranges.add(range);
+          if (range == null) {
+            return http.StreamedResponse(
+              Stream.value(payload.sublist(0, 4)),
+              200,
+              contentLength: 4,
+            );
+          }
+          expect(range, 'bytes=4-');
+          return http.StreamedResponse(
+            Stream.value(payload.sublist(4)),
+            206,
+            contentLength: 4,
+          );
+        }),
         models: {
-          'asr': model('asr', 'YeeNyunn/nara-sar', 'onnx/acoustic.onnx'),
+          'asr': ModelInfo(
+            name: 'asr',
+            huggingFaceRepo: 'YeeNyunn/nara-sar',
+            revision: 'main',
+            files: [
+              ModelArtifact(
+                path: 'onnx/acoustic.onnx',
+                sizeBytes: payload.length,
+              ),
+            ],
+          ),
         },
+        retryDelays: const [Duration.zero, Duration.zero],
       );
-      await expectLater(manager.getModelPath('asr'), throwsStateError);
-      expect(await manager.isModelAvailable('asr'), isFalse);
+
+      final path = await manager.getModelPath('asr');
+      expect(await File(path).readAsBytes(), payload);
+      expect(ranges, [null, 'bytes=4-']);
       expect(
         await File('${directory.path}/asr/onnx/acoustic.onnx.part').exists(),
         isFalse,
       );
+      expect(await manager.isModelAvailable('asr'), isTrue);
     },
   );
 
   test(
-    '404 leaves no model and a subsequent call retries successfully',
+    '503 and 429 responses are retried automatically until success',
+    () async {
+      var calls = 0;
+      final manager = OfflineModelManager.forTesting(
+        directory: directory,
+        client: MockClient((_) async {
+          calls++;
+          if (calls == 1) return http.Response('busy', 503);
+          if (calls == 2) return http.Response('slow down', 429);
+          return http.Response('data', 200);
+        }),
+        models: {
+          'asr': model('asr', 'YeeNyunn/nara-sar', 'onnx/acoustic.onnx'),
+        },
+        retryDelays: const [Duration.zero, Duration.zero],
+      );
+
+      final path = await manager.getModelPath('asr');
+      expect(calls, 3);
+      expect(await File(path).readAsString(), 'data');
+    },
+  );
+
+  test('exhausted retryable HTTP errors surface as HttpException', () async {
+    var calls = 0;
+    final manager = OfflineModelManager.forTesting(
+      directory: directory,
+      client: MockClient((_) async {
+        calls++;
+        return http.Response('down', 503);
+      }),
+      models: {'asr': model('asr', 'YeeNyunn/nara-sar', 'onnx/acoustic.onnx')},
+      retryDelays: const [Duration.zero],
+    );
+    await expectLater(
+      manager.getModelPath('asr'),
+      throwsA(isA<HttpException>()),
+    );
+    expect(calls, 2);
+    expect(await manager.isModelAvailable('asr'), isFalse);
+  });
+
+  test(
+    '404 leaves no model, is not retried, and a later call succeeds',
     () async {
       var attempt = 0;
       final manager = OfflineModelManager.forTesting(
@@ -84,18 +175,171 @@ void main() {
         models: {
           'asr': model('asr', 'YeeNyunn/nara-sar', 'onnx/acoustic.onnx'),
         },
+        retryDelays: const [Duration.zero, Duration.zero],
       );
       await expectLater(
         manager.getModelPath('asr'),
         throwsA(isA<HttpException>()),
       );
+      expect(attempt, 1);
       expect(await manager.isModelAvailable('asr'), isFalse);
       expect(
         await File(await manager.getModelPath('asr')).readAsString(),
         'data',
       );
+      expect(attempt, 2);
     },
   );
+
+  test(
+    'checksum mismatch is not retried and does not leave a partial model',
+    () async {
+      var calls = 0;
+      final manager = OfflineModelManager.forTesting(
+        directory: directory,
+        client: MockClient((_) async {
+          calls++;
+          return http.Response('bad!', 200);
+        }),
+        models: {
+          'asr': model(
+            'asr',
+            'YeeNyunn/nara-sar',
+            'onnx/acoustic.onnx',
+            hash: sha256.convert(utf8.encode('data')).toString(),
+          ),
+        },
+        retryDelays: const [Duration.zero, Duration.zero],
+      );
+      await expectLater(manager.getModelPath('asr'), throwsStateError);
+      expect(calls, 1);
+      expect(await manager.isModelAvailable('asr'), isFalse);
+      final partial = File('${directory.path}/asr/onnx/acoustic.onnx.part');
+      expect(await partial.exists(), isFalse);
+    },
+  );
+
+  test(
+    'network interruptions auto-retry from the saved Range offset',
+    () async {
+      final payload = utf8.encode('abcdefgh');
+      final ranges = <String?>[];
+      var calls = 0;
+      final manager = OfflineModelManager.forTesting(
+        directory: directory,
+        client: MockClient.streaming((request, _) async {
+          calls++;
+          final range = request.headers['Range'] ?? request.headers['range'];
+          ranges.add(range);
+          if (calls == 1) {
+            return http.StreamedResponse(
+              Stream<List<int>>.fromFutures([
+                Future.value(payload.sublist(0, 4)),
+                Future.error(const SocketException('connection lost')),
+              ]),
+              200,
+              contentLength: payload.length,
+            );
+          }
+          expect(range, 'bytes=4-');
+          return http.StreamedResponse(
+            Stream.value(payload.sublist(4)),
+            206,
+            contentLength: 4,
+          );
+        }),
+        models: {
+          'asr': ModelInfo(
+            name: 'asr',
+            huggingFaceRepo: 'YeeNyunn/nara-sar',
+            revision: 'main',
+            files: [
+              ModelArtifact(
+                path: 'onnx/acoustic.onnx',
+                sizeBytes: payload.length,
+              ),
+            ],
+          ),
+        },
+        retryDelays: const [Duration.zero, Duration.zero],
+      );
+
+      final path = await manager.getModelPath('asr');
+      expect(await File(path).readAsBytes(), payload);
+      expect(calls, 2);
+      expect(ranges.first, isNull);
+      expect(ranges[1], 'bytes=4-');
+      expect(await manager.isModelAvailable('asr'), isTrue);
+    },
+  );
+
+  test('pause interrupts a retry wait and keeps the partial file', () async {
+    final payload = utf8.encode('abcdefgh');
+    final ranges = <String?>[];
+    var calls = 0;
+    final manager = OfflineModelManager.forTesting(
+      directory: directory,
+      client: MockClient.streaming((request, _) async {
+        calls++;
+        final range = request.headers['Range'] ?? request.headers['range'];
+        ranges.add(range);
+        if (calls == 1) {
+          return http.StreamedResponse(
+            Stream<List<int>>.fromFutures([
+              Future.value(payload.sublist(0, 4)),
+              Future.error(const SocketException('connection lost')),
+            ]),
+            200,
+            contentLength: payload.length,
+          );
+        }
+        expect(range, 'bytes=4-');
+        return http.StreamedResponse(
+          Stream.value(payload.sublist(4)),
+          206,
+          contentLength: 4,
+        );
+      }),
+      models: {
+        'asr': ModelInfo(
+          name: 'asr',
+          huggingFaceRepo: 'YeeNyunn/nara-sar',
+          revision: 'main',
+          files: [
+            ModelArtifact(
+              path: 'onnx/acoustic.onnx',
+              sizeBytes: payload.length,
+            ),
+          ],
+        ),
+      },
+      retryDelays: const [Duration(seconds: 5)],
+    );
+
+    final partial = File('${directory.path}/asr/onnx/acoustic.onnx.part');
+    final future = manager.getModelPath('asr');
+    for (var i = 0; i < 100; i++) {
+      if (await partial.exists()) {
+        final length = await partial.length();
+        if (length == 4) break;
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+    expect(await partial.readAsBytes(), payload.sublist(0, 4));
+    final watch = Stopwatch()..start();
+    manager.pauseDownloads('asr');
+    await expectLater(future, throwsA(isA<ModelDownloadPaused>()));
+    watch.stop();
+    expect(watch.elapsed, lessThan(const Duration(seconds: 2)));
+    expect(calls, 1);
+    expect(await partial.exists(), isTrue);
+    expect(await manager.isModelAvailable('asr'), isFalse);
+
+    final path = await manager.getModelPath('asr');
+    expect(await File(path).readAsBytes(), payload);
+    expect(calls, 2);
+    expect(ranges, [null, 'bytes=4-']);
+  });
 
   test(
     'a same-size corrupt cache is replaced using the release checksum',
@@ -249,6 +493,7 @@ void main() {
     var calls = 0;
     final manager = OfflineModelManager.forTesting(
       directory: directory,
+      retryDelays: const [],
       client: MockClient.streaming((request, _) async {
         calls++;
         if (calls == 1) {

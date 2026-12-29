@@ -17,11 +17,41 @@ import 'package:taung_thu_meit_swe/core/theme/app_theme.dart';
 import 'package:taung_thu_meit_swe/core/widgets/farm_ui_kit.dart';
 import 'package:taung_thu_meit_swe/features/disease/disease_screen.dart';
 import 'package:taung_thu_meit_swe/features/disease/scan_progress_card.dart';
+import 'package:taung_thu_meit_swe/core/services/voice/offline_model_manager.dart';
+import 'package:taung_thu_meit_swe/features/voice/services/voice_assistant_backend.dart';
+import 'package:taung_thu_meit_swe/features/voice/voice_assistant_controller.dart';
 import 'package:taung_thu_meit_swe/l10n/app_localizations.dart';
 
 final Uint8List _transparentPng = base64Decode(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
 );
+
+class _ReadyVoiceBackend extends VoiceAssistantBackend {
+  _ReadyVoiceBackend();
+
+  @override
+  Future<List<ModelDownloadStatus>> getOfflineDownloadStatus() async => [
+    for (final key in kRequiredVoiceModelKeys)
+      ModelDownloadStatus(
+        key: key,
+        downloadedBytes: 1,
+        totalBytes: 1,
+        ready: true,
+        partialBytes: 0,
+      ),
+  ];
+
+  @override
+  Future<bool> areOfflineModelsReady() async => true;
+
+  @override
+  void pauseOfflineDownloads() {}
+
+  @override
+  Future<void> downloadOfflineModels(
+    Function(String, int, int)? onProgress,
+  ) async {}
+}
 
 class _FakeKnowledgeSync implements KnowledgeRepository {
   @override
@@ -232,6 +262,7 @@ Future<void> _pumpDisease(
       overrides: [
         sharedPreferencesProvider.overrideWithValue(prefs),
         knowledgeRepositoryProvider.overrideWithValue(_FakeKnowledgeSync()),
+        voiceBackendProvider.overrideWithValue(_ReadyVoiceBackend()),
         scanSessionControllerProvider.overrideWith(() => controller),
       ],
       child: MaterialApp(

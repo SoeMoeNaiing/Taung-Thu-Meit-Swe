@@ -205,6 +205,34 @@ cards keep the same 44dp+ targets and readable semantic text tokens.
   already on `/disease`. Route detection uses `router.state.matchedLocation`
   so imperative pushes are recognized.
 
+## Offline AI downloads
+
+- **Entry points:** Settings → Offline AI card (`settings_offline_ai_card`) is
+  the quiet management surface with status, progress, error, and
+  Download/Pause/Continue/Retry actions (`settings_offline_ai_*`). The Home
+  voice card and crop scan never show a download panel or downloaded badge;
+  tapping the voice button or starting a crop scan while models are missing
+  opens the solid `offline_download_prompt` bottom sheet with Download,
+  Continue, or Retry.
+- **Floating resource:** `OfflineDownloadResource`
+  (`offline_download_resource`) sits in `OfflineDownloadResourceLayer` above
+  the bottom dock (or bottom safe area on the rail) only while a download is
+  active, paused, failed, or has resumable partial data. Expose
+  `offline_download_progress`, `offline_download_status`, and
+  `offline_download_pause_button` / `offline_download_retry_button` /
+  `offline_download_continue_button`. When every model is ready the layer
+  returns `SizedBox.shrink` so completed downloads leave no visible or keyed
+  trace. Wrap the layer in `Positioned.fill` when stacking it so it never
+  affects stack sizing.
+- **Resume and retry:** `.part` files keep partial bytes across pauses and
+  failures; downloads resume with HTTP `Range` from the saved offset.
+  Transient failures (network errors, short bodies, 408/429/5xx) retry
+  automatically with backoff, pause interrupts the retry wait, and 404 or
+  checksum mismatches fail immediately with Retry surfaced. Download errors are
+  tracked separately from voice errors and clear once all models are ready.
+- **Labels:** all status/error copy is bilingual English/Myanmar and must fit
+  360px. Missing-model crop scan copy points to Settings → Offline AI.
+
 ## Knowledge text and RAG readability
 
 - Burmese knowledge snippets and guidance are truncated on grapheme

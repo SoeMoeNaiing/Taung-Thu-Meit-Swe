@@ -945,6 +945,14 @@ void main() {
       contains('Offline crop check is not ready'),
     );
     expect(
+      scanErrorMessage(my: false, code: 'modelUnavailable'),
+      contains('Settings'),
+    );
+    expect(
+      scanErrorMessage(my: true, code: 'projectorMissing'),
+      contains('ဆက်တင်များ'),
+    );
+    expect(
       scanErrorMessage(my: false, code: 'storageFailed'),
       contains('Could not save'),
     );

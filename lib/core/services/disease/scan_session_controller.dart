@@ -141,8 +141,8 @@ String scanErrorMessage({
     case 'modelUnavailable':
     case 'projectorMissing':
       return my
-          ? 'အော့ဖ်လိုင်း သီးနှံစစ်ဆေးမှု အသင့်မဖြစ်သေးပါ။ ပင်မစာမျက်နှာမှ ဒေါင်းလုဒ်လုပ်ပြီး ထပ်စမ်းပါ။'
-          : 'Offline crop check is not ready yet. Download it from Home and try again.';
+          ? 'အော့ဖ်လိုင်း သီးနှံစစ်ဆေးမှု အသင့်မဖြစ်သေးပါ။ ဆက်တင်များတွင် အော့ဖ်လိုင်း AI ကို ဒေါင်းလုဒ်လုပ်ပြီး ထပ်စမ်းပါ။'
+          : 'Offline crop check is not ready yet. Download offline AI in Settings and try again.';
     case 'visionUnsupported':
       return my
           ? 'ဤဖုန်းတွင် အော့ဖ်လိုင်း သီးနှံစစ်ဆေးမှုကို မလုပ်ဆောင်နိုင်ပါ။ အင်တာနက်ရသောအခါ ထပ်စမ်းပါ။'

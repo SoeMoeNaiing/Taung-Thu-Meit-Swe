@@ -110,6 +110,7 @@ class VoiceAssistantState {
     this.downloadTotalBytes = 0,
     this.downloadModel = '',
     this.isDownloadPaused = false,
+    this.downloadErrorText,
     this.downloadStatusLoaded = false,
     this.models = const [],
   });
@@ -124,6 +125,7 @@ class VoiceAssistantState {
   final int downloadTotalBytes;
   final String downloadModel;
   final bool isDownloadPaused;
+  final String? downloadErrorText;
   final bool downloadStatusLoaded;
   final List<VoiceModelProgress> models;
 
@@ -134,6 +136,18 @@ class VoiceAssistantState {
 
   bool get hasPartialDownload =>
       models.any((model) => !model.ready && model.downloadedBytes > 0);
+
+  bool get hasDownloadError =>
+      downloadErrorText != null && downloadErrorText!.isNotEmpty;
+
+  /// A paused, failed or interrupted (but resumable) download. The floating
+  /// download resource is visible only while this is true so completed
+  /// downloads leave no UI trace.
+  bool get showDownloadResource =>
+      isDownloading ||
+      isDownloadPaused ||
+      hasDownloadError ||
+      hasPartialDownload;
 
   int get totalModelBytes =>
       models.fold<int>(0, (sum, model) => sum + model.totalBytes);
@@ -165,9 +179,11 @@ class VoiceAssistantState {
     int? downloadTotalBytes,
     String? downloadModel,
     bool? isDownloadPaused,
+    String? downloadErrorText,
     bool? downloadStatusLoaded,
     List<VoiceModelProgress>? models,
     bool clearError = false,
+    bool clearDownloadError = false,
   }) {
     return VoiceAssistantState(
       phase: phase ?? this.phase,
@@ -180,6 +196,9 @@ class VoiceAssistantState {
       downloadTotalBytes: downloadTotalBytes ?? this.downloadTotalBytes,
       downloadModel: downloadModel ?? this.downloadModel,
       isDownloadPaused: isDownloadPaused ?? this.isDownloadPaused,
+      downloadErrorText: clearDownloadError
+          ? null
+          : (downloadErrorText ?? this.downloadErrorText),
       downloadStatusLoaded: downloadStatusLoaded ?? this.downloadStatusLoaded,
       models: models ?? this.models,
     );
@@ -255,6 +274,7 @@ class VoiceAssistantController extends Notifier<VoiceAssistantState> {
         downloadTotalBytes: total,
         downloadStatusLoaded: true,
         isDownloadPaused: state.isDownloadPaused && !allReady,
+        clearDownloadError: allReady,
       );
     } catch (_) {
       if (!ref.mounted || _downloading) return;
@@ -340,6 +360,7 @@ class VoiceAssistantController extends Notifier<VoiceAssistantState> {
       isDownloadPaused: false,
       initProgress: 0,
       clearError: true,
+      clearDownloadError: true,
     );
     var paused = false;
     var failed = false;
@@ -365,6 +386,7 @@ class VoiceAssistantController extends Notifier<VoiceAssistantState> {
         isDownloadPaused: true,
         phase: VoiceAssistantPhase.idle,
         initProgress: 0,
+        clearDownloadError: true,
       );
     } else if (failed) {
       state = state.copyWith(
@@ -372,9 +394,9 @@ class VoiceAssistantController extends Notifier<VoiceAssistantState> {
         isDownloadPaused: false,
         phase: VoiceAssistantPhase.idle,
         initProgress: 0,
-        errorText: _tr(
-          'Could not finish the download. Check your connection and try again.',
-          'ဒေါင်းလုဒ် မပြီးမြောက်ပါ။ အင်တာနက် စစ်ဆေးပြီး ထပ်စမ်းပါ။',
+        downloadErrorText: _tr(
+          'Download failed. Check your connection and tap Retry — saved progress is kept.',
+          'ဒေါင်းလုဒ် မအောင်မြင်ပါ။ အင်တာနက် စစ်ဆေးပြီး ထပ်စမ်းပါ — သိမ်းထားသည့် တိုးတက်မှု မပျောက်ပါ။',
         ),
       );
     } else {
@@ -383,6 +405,7 @@ class VoiceAssistantController extends Notifier<VoiceAssistantState> {
         isDownloadPaused: false,
         phase: VoiceAssistantPhase.idle,
         initProgress: 0,
+        clearDownloadError: true,
       );
     }
     await refreshDownloadStatus();
@@ -401,12 +424,23 @@ class VoiceAssistantController extends Notifier<VoiceAssistantState> {
     if (future != null) await future;
   }
 
-  /// Continue a paused or interrupted download from the saved byte offset.
-  Future<void> resumeDownload() async {
+  /// Continue a paused, failed, or app-restart-interrupted download from the
+  /// saved `.part` byte offset.
+  Future<void> continueDownload() async {
     if (_downloading) return;
-    state = state.copyWith(isDownloadPaused: false, clearError: true);
+    state = state.copyWith(
+      isDownloadPaused: false,
+      clearError: true,
+      clearDownloadError: true,
+    );
     await startDownload();
   }
+
+  /// Retry a failed download. Already saved bytes are reused.
+  Future<void> retryDownload() => continueDownload();
+
+  /// Continue a paused or interrupted download from the saved byte offset.
+  Future<void> resumeDownload() => continueDownload();
 
   /// Initialize offline models runtime. Models must already be downloaded;
   /// this never starts a download implicitly.

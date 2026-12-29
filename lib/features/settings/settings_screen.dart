@@ -21,6 +21,7 @@ import '../../core/theme/theme_controller.dart';
 import '../../core/widgets/farm_ui_kit.dart';
 import '../market/market_repository.dart';
 import '../observations/observations_controller.dart';
+import '../voice/voice_assistant_controller.dart';
 
 /// Dedicated settings screen: recovery code, sync, location, language and
 /// app version live here instead of inside the Records tab.
@@ -173,6 +174,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final pendingNotes =
         observationsAsync.value?.where((o) => o.remoteId == null).length ?? 0;
     final pendingTotal = pendingNotes + (extraPendingAsync.value ?? 0);
+    final voiceState = ref.watch(voiceAssistantControllerProvider);
 
     return Scaffold(
       appBar: AppBar(
@@ -190,6 +192,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             _buildSyncCard(context, l10n, colors, syncState, pendingTotal),
             const SizedBox(height: 16),
             _buildLocationCard(context, l10n, colors),
+            const SizedBox(height: 16),
+            _buildOfflineAiCard(context, l10n, colors, voiceState),
             const SizedBox(height: 16),
             _buildLanguageCard(context, l10n, colors, locale),
             const SizedBox(height: 16),
@@ -428,6 +432,188 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             height: 48,
             onPressed: _changeLocation,
           ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildOfflineAiCard(
+    BuildContext context,
+    AppLocalizations l10n,
+    AppColors colors,
+    VoiceAssistantState voiceState,
+  ) {
+    final ready = voiceState.allModelsDownloaded || voiceState.isInitialized;
+    final isDownloading = voiceState.isDownloading;
+    final failed = voiceState.hasDownloadError;
+    final paused = voiceState.isDownloadPaused && !isDownloading;
+    final resumable = voiceState.hasPartialDownload || paused;
+    final totalBytes = voiceState.totalModelBytes > 0
+        ? voiceState.totalModelBytes
+        : voiceState.downloadTotalBytes;
+    final downloadedBytes = voiceState.totalModelBytes > 0
+        ? voiceState.totalDownloadedBytes
+        : voiceState.downloadedBytes;
+    final fraction = totalBytes > 0
+        ? (downloadedBytes / totalBytes).clamp(0.0, 1.0)
+        : 0.0;
+    final percent = (fraction * 100).round();
+
+    final statusLabel = ready
+        ? context.tr('Ready', 'အသင့်')
+        : isDownloading
+        ? '$percent%'
+        : failed
+        ? context.tr('Failed', 'မအောင်မြင်')
+        : resumable
+        ? context.tr('Paused', 'ရပ်ထားသည်')
+        : context.tr('Not installed', 'မထည့်ရသေးပါ');
+    final statusForeground = ready || isDownloading
+        ? colors.brandStrong
+        : failed || resumable
+        ? colors.accentHarvest
+        : colors.textMuted;
+    final statusBackground = ready || isDownloading
+        ? colors.brandTint
+        : failed || resumable
+        ? colors.accentHarvestTint
+        : colors.leafMist50;
+
+    return FarmCard(
+      key: const Key('settings_offline_ai_card'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          FarmSectionHeader(
+            icon: Icons.offline_bolt_outlined,
+            title: context.tr('Offline AI', 'အော့ဖ်လိုင်း AI'),
+            trailing: FarmPill(
+              label: statusLabel,
+              icon: ready
+                  ? Icons.offline_pin_rounded
+                  : isDownloading
+                  ? Icons.downloading_rounded
+                  : failed
+                  ? Icons.error_outline_rounded
+                  : null,
+              foreground: statusForeground,
+              background: statusBackground,
+            ),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            ready
+                ? context.tr(
+                    'Voice help and crop checks run offline on this phone.',
+                    'အသံအကူအညီနှင့် သီးနှံစစ်ဆေးမှုကို ဤဖုန်းတွင် အော့ဖ်လိုင်းသုံးနိုင်ပါပြီ။',
+                  )
+                : context.tr(
+                    'One-time download for offline voice help and crop checks. Wi-Fi is recommended.',
+                    'အော့ဖ်လိုင်း အသံအကူအညီနှင့် သီးနှံစစ်ဆေးမှုအတွက် တစ်ကြိမ်သိမ်းပါ။ Wi-Fi အသုံးပြုရန် အကြံပြုပါသည်။',
+                  ),
+            key: const Key('settings_offline_ai_description'),
+            style: Theme.of(context).textTheme.bodySmall
+                ?.copyWith(color: colors.textMuted),
+          ),
+          if (failed && voiceState.downloadErrorText != null) ...[
+            const SizedBox(height: 10),
+            Container(
+              key: const Key('settings_offline_ai_error'),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              decoration: BoxDecoration(
+                color: colors.accentHarvestTint,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: colors.accentHarvest.withValues(alpha: 0.25),
+                ),
+              ),
+              child: Text(
+                voiceState.downloadErrorText!,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: colors.accentHarvest,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+          if (!ready &&
+              (isDownloading || resumable || downloadedBytes > 0)) ...[
+            const SizedBox(height: 12),
+            Text(
+              '$percent% · ${formatVoiceBytes(downloadedBytes)} / ${formatVoiceBytes(totalBytes)}',
+              key: const Key('settings_offline_ai_progress_text'),
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: colors.textMuted,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 6),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: LinearProgressIndicator(
+                key: const Key('settings_offline_ai_progress'),
+                minHeight: 6,
+                value: fraction,
+                backgroundColor: colors.brandTint,
+                color: failed || paused
+                    ? colors.accentHarvest
+                    : colors.brandStrong,
+              ),
+            ),
+          ],
+          if (!ready) ...[
+            const SizedBox(height: 12),
+            if (isDownloading)
+              FarmActionButton(
+                buttonKey: const Key('settings_offline_ai_pause_button'),
+                label: voiceState.isDownloadPaused
+                    ? context.tr('Pausing…', 'ခေတ္တရပ်နေသည်…')
+                    : context.tr('Pause download', 'ဒေါင်းလုဒ် ခေတ္တရပ်မည်'),
+                icon: Icons.pause_rounded,
+                variant: FarmButtonVariant.outline,
+                height: 48,
+                onPressed: voiceState.isDownloadPaused
+                    ? null
+                    : () => ref
+                          .read(voiceAssistantControllerProvider.notifier)
+                          .pauseDownload(),
+              )
+            else if (failed)
+              FarmActionButton(
+                buttonKey: const Key('settings_offline_ai_retry_button'),
+                label: context.tr('Retry', 'ထပ်စမ်းပါ'),
+                icon: Icons.refresh_rounded,
+                height: 48,
+                onPressed: () => ref
+                    .read(voiceAssistantControllerProvider.notifier)
+                    .retryDownload(),
+              )
+            else if (resumable)
+              FarmActionButton(
+                buttonKey: const Key('settings_offline_ai_continue_button'),
+                label: context.tr('Continue', 'ဆက်လုပ်မည်'),
+                icon: Icons.play_arrow_rounded,
+                height: 48,
+                onPressed: () => ref
+                    .read(voiceAssistantControllerProvider.notifier)
+                    .continueDownload(),
+              )
+            else
+              FarmActionButton(
+                buttonKey: const Key('settings_offline_ai_download_button'),
+                label: context.tr(
+                  'Download offline AI (${formatVoiceBytes(totalBytes)})',
+                  'အော့ဖ်လိုင်း AI သိမ်းမည် (${formatVoiceBytes(totalBytes)})',
+                ),
+                icon: Icons.download_rounded,
+                height: 50,
+                onPressed: voiceState.downloadStatusLoaded
+                    ? () => ref
+                          .read(voiceAssistantControllerProvider.notifier)
+                          .startDownload()
+                    : null,
+              ),
+          ],
         ],
       ),
     );
