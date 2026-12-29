@@ -158,7 +158,7 @@ void main() {
       await tester.fling(find.byType(PageView), const Offset(-240, 0), 1200);
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      expect(find.byKey(const Key('shops_header_card')), findsOneWidget);
+      expect(find.byKey(const Key('shops_app_bar')), findsOneWidget);
       expect(find.byKey(const Key('home_disease_hero')), findsNothing);
       expect(find.byKey(const Key('home_top_bar')), findsNothing);
       expect(
@@ -195,7 +195,7 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(midX, greaterThan(startX + 1));
     expect(midX, lessThan(endX - 1));
-    expect(find.byKey(const Key('shops_header_card')), findsOneWidget);
+    expect(find.byKey(const Key('shops_app_bar')), findsOneWidget);
     expect(
       tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
       1,
@@ -252,7 +252,7 @@ void main() {
         1,
       );
       expect(tester.getCenter(indicator).dx, closeTo(slotCenter(1).dx, 1.0));
-      expect(find.byKey(const Key('shops_header_card')), findsOneWidget);
+      expect(find.byKey(const Key('shops_app_bar')), findsOneWidget);
 
       // The whole drag records exactly one history entry.
       await tester.binding.handlePopRoute();
@@ -336,7 +336,7 @@ void main() {
 
       await tester.tap(_navIcon(Icons.storefront_outlined));
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('shops_header_card')), findsOneWidget);
+      expect(find.byKey(const Key('shops_app_bar')), findsOneWidget);
       await tester.tap(_navIcon(Icons.home_outlined));
       await tester.pumpAndSettle();
       expect(
@@ -373,7 +373,7 @@ void main() {
         tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
         0,
       );
-      expect(find.byKey(const Key('shops_header_card')), findsNothing);
+      expect(find.byKey(const Key('shops_app_bar')), findsNothing);
     },
   );
 
@@ -396,7 +396,7 @@ void main() {
       tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
       3,
     );
-    expect(find.byKey(const Key('shops_header_card')), findsNothing);
+    expect(find.byKey(const Key('shops_app_bar')), findsNothing);
     expect(find.byKey(const Key('home_disease_hero')), findsNothing);
   });
 
@@ -406,7 +406,7 @@ void main() {
     await _pumpShell(tester);
     await tester.fling(find.byType(PageView), const Offset(-240, 0), 1200);
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('shops_header_card')), findsOneWidget);
+    expect(find.byKey(const Key('shops_app_bar')), findsOneWidget);
 
     await tester.binding.handlePopRoute();
     await tester.pump();

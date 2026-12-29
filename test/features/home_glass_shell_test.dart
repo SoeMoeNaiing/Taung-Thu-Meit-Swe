@@ -263,7 +263,7 @@ void main() {
       await tester.tap(shopsIcon);
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      expect(find.byKey(const Key('shops_header_card')), findsOneWidget);
+      expect(find.byKey(const Key('shops_app_bar')), findsOneWidget);
       // Tab content does not carry the Home top bar.
       expect(topBar, findsNothing);
 
@@ -367,17 +367,26 @@ void main() {
     await tapDestination(Icons.storefront_outlined);
     expect(find.byKey(const Key('home_top_bar')), findsNothing);
     expect(find.byType(AppBar), findsNothing);
-    final stickyBar = find.byKey(const Key('shops_sticky_bar'));
-    final headerCard = find.byKey(const Key('shops_header_card'));
-    expect(stickyBar, findsOneWidget);
-    expect(headerCard, findsOneWidget);
-    // Sticky search/filter bar clears only the status bar, not a hidden top
-    // bar; the collapsible title/weather card scrolls below it.
-    expect(tester.getTopLeft(stickyBar).dy, lessThan(68));
-    expect(
-      tester.getTopLeft(headerCard).dy,
-      greaterThanOrEqualTo(tester.getBottomLeft(stickyBar).dy),
-    );
+    final appBar = find.byKey(const Key('shops_app_bar'));
+    expect(appBar, findsOneWidget);
+    expect(find.byKey(const Key('shops_sticky_bar')), findsNothing);
+    expect(find.byKey(const Key('shops_header_card')), findsNothing);
+    expect(find.byKey(const Key('shops_weather_tip')), findsNothing);
+    // The unified pinned glass app bar clears only the status bar, not the
+    // hidden Home top bar, and keeps every control together.
+    expect(tester.getTopLeft(appBar).dy, lessThan(68));
+    for (final key in [
+      'open_orders_button',
+      'shops_mode_products',
+      'shops_mode_shops',
+      'shops_filters_button',
+    ]) {
+      expect(
+        find.descendant(of: appBar, matching: find.byKey(Key(key))),
+        findsOneWidget,
+        reason: key,
+      );
+    }
 
     await tapDestination(Icons.shopping_basket_outlined);
     expect(find.byKey(const Key('home_top_bar')), findsNothing);
@@ -429,7 +438,7 @@ void main() {
 
   for (final brightness in Brightness.values) {
     for (final locale in ['en', 'my']) {
-      testWidgets('Shops uses glass sticky/header and matte cards '
+      testWidgets('Shops uses unified glass app bar and matte cards '
           '(${brightness.name}, $locale)', (tester) async {
         await _pumpShell(tester, locale: locale, brightness: brightness);
         expect(tester.takeException(), isNull);
@@ -440,18 +449,34 @@ void main() {
         );
         expect(tester.takeException(), isNull);
 
-        final stickyBar = find.byKey(const Key('shops_sticky_bar'));
-        final header = find.byKey(const Key('shops_header_card'));
-        final weather = find.byKey(const Key('shops_weather_tip'));
-        expect(stickyBar, findsOneWidget);
-        expect(header, findsOneWidget);
-        expect(weather, findsOneWidget);
-        expect(tester.widget(stickyBar), isA<FarmGlassSurface>());
-        expect(tester.widget(header), isA<FarmGlassSurface>());
-        expect(tester.widget(weather), isA<FarmGlassSurface>());
-        expect(tester.widget<FarmGlassSurface>(stickyBar).blur, 12);
-        expect(tester.widget<FarmGlassSurface>(header).blur, 14);
-        expect(tester.widget<FarmGlassSurface>(weather).blur, 14);
+        final appBar = find.byKey(const Key('shops_app_bar'));
+        expect(appBar, findsOneWidget);
+        expect(find.byKey(const Key('shops_sticky_bar')), findsNothing);
+        expect(find.byKey(const Key('shops_header_card')), findsNothing);
+        expect(find.byKey(const Key('shops_weather_tip')), findsNothing);
+        expect(tester.widget(appBar), isA<FarmGlassSurface>());
+        expect(tester.widget<FarmGlassSurface>(appBar).blur, 14);
+        expect(tester.widget<FarmGlassSurface>(appBar).glow, isTrue);
+        for (final key in [
+          'open_orders_button',
+          'shops_mode_products',
+          'shops_mode_shops',
+          'shops_filters_button',
+        ]) {
+          expect(
+            find.descendant(of: appBar, matching: find.byKey(Key(key))),
+            findsOneWidget,
+            reason: key,
+          );
+        }
+        expect(
+          find.descendant(of: appBar, matching: find.byType(TextField)),
+          findsOneWidget,
+        );
+        expect(
+          find.textContaining('Very hot — stock up on water'),
+          findsNothing,
+        );
         expect(find.text('Today’s farm tip'), findsNothing);
         expect(find.text("Today's farm tip"), findsNothing);
         expect(find.text('ယနေ့ လယ်ယာအကြံဉာဏ်'), findsNothing);

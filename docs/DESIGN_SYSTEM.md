@@ -194,19 +194,21 @@ tappable cards keep the same 44dp+ targets and readable semantic text tokens.
 
 ## Shops tab
 
-- **Sticky bar:** `shops_sticky_bar` is a pinned `SliverPersistentHeader`
-  inside the Shops `CustomScrollView` (blur 12, no shadow, fixed height). It
-  holds the search field, the `Filter & sort` / `Clear` row, and active filter
-  chips in a horizontal `SingleChildScrollView` (`shops_active_filters_strip`)
-  so chips scroll sideways without paging over to the next tab. While
-  refreshing, a slim progress line is appended inside the bar and the pinned
-  extent grows to match.
-- **Collapsible header:** below the sticky bar, `shops_header_card` (blur 14)
-  holds the `Farm shop` title, `My orders` action, and `Supplies` / `Shops`
-  mode switch. It scrolls away with the content instead of staying on screen.
-- **Weather:** a slim glass `shops_weather_tip` strip (blur 14, no label)
-  shows a short weather-based shopping hint and hides when weather is
-  unavailable. It scrolls with the header card. `NearbyShopsStrip` lives on
+- **Unified glass app bar:** `shops_app_bar` is the single pinned
+  `SliverPersistentHeader` inside the Shops `CustomScrollView`, rendered as a
+  `FarmGlassSurface` (blur 14, radius 22, subtle glow) floating over the
+  scrolling catalog. It stacks the `Farm shop` title with the `My orders`
+  action (`open_orders_button`), the `Supplies` / `Shops` mode switch
+  (`shops_mode_products` / `shops_mode_shops`), the search field, and the
+  `Filter & sort` / `Clear` row (`shops_filters_button` / `clear_filters_button`).
+  Active filter chips sit inside a horizontal `SingleChildScrollView`
+  (`shops_active_filters_strip`) so chips scroll sideways without paging over
+  to the next tab. While refreshing, a slim progress line is appended inside
+  the bar and the pinned extent grows to match. The top status-bar inset is
+  painted with the page canvas; the bar itself stays pinned while catalog
+  cards scroll beneath it. There is no separate collapsible header card.
+- **No Shops weather tip:** the Shops tab has no weather banner or shopping
+  tip. Weather advice remains on Home only. `NearbyShopsStrip` also lives on
   Home only.
 - **Catalog and sheets:** product and shop cards use matte `FarmCard(blur: 0)`
   (no nested `FarmGlassSurface`, no per-card blur/shadow) for smoother

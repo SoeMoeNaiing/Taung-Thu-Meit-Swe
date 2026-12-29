@@ -247,26 +247,42 @@ Future<void> _scrollShopsTo(
 }
 
 void main() {
-  testWidgets('sticky search/filter bar stays pinned while header scrolls', (
+  testWidgets('unified glass app bar stays pinned while catalog scrolls', (
     tester,
   ) async {
     await _pumpShopsTab(tester);
     expect(tester.takeException(), isNull);
 
-    final stickyBar = find.byKey(const Key('shops_sticky_bar'));
-    final headerCard = find.byKey(const Key('shops_header_card'));
-    final weather = find.byKey(const Key('shops_weather_tip'));
-    expect(stickyBar, findsOneWidget);
-    expect(headerCard, findsOneWidget);
-    expect(weather, findsOneWidget);
-
-    final initialStickyTop = tester.getTopLeft(stickyBar).dy;
-    final initialHeaderTop = tester.getTopLeft(headerCard).dy;
-    expect(initialStickyTop, 12);
+    final appBar = find.byKey(const Key('shops_app_bar'));
+    expect(appBar, findsOneWidget);
+    expect(tester.widget(appBar), isA<FarmGlassSurface>());
+    expect(tester.widget<FarmGlassSurface>(appBar).blur, 14);
+    expect(find.byKey(const Key('shops_sticky_bar')), findsNothing);
+    expect(find.byKey(const Key('shops_header_card')), findsNothing);
+    expect(find.byKey(const Key('shops_weather_tip')), findsNothing);
     expect(
-      initialHeaderTop,
-      greaterThanOrEqualTo(tester.getBottomLeft(stickyBar).dy),
+      find.descendant(of: appBar, matching: find.text('Farm shop')),
+      findsOneWidget,
     );
+    for (final key in [
+      'open_orders_button',
+      'shops_mode_products',
+      'shops_mode_shops',
+      'shops_filters_button',
+    ]) {
+      expect(
+        find.descendant(of: appBar, matching: find.byKey(Key(key))),
+        findsOneWidget,
+        reason: key,
+      );
+    }
+    expect(
+      find.descendant(of: appBar, matching: find.byType(TextField)),
+      findsOneWidget,
+    );
+
+    final initialTop = tester.getTopLeft(appBar).dy;
+    expect(initialTop, 12);
 
     await tester.drag(_shopsScrollable(), const Offset(0, -420));
     await tester.pumpAndSettle();
@@ -274,35 +290,29 @@ void main() {
 
     final position = tester.state<ScrollableState>(_shopsScrollable()).position;
     expect(position.pixels, greaterThan(200));
-    expect(tester.getTopLeft(stickyBar).dy, closeTo(initialStickyTop, 0.5));
+    expect(tester.getTopLeft(appBar).dy, closeTo(initialTop, 0.5));
+    expect(appBar.hitTestable(), findsOneWidget);
     expect(
-      find.byKey(const Key('shops_header_card')).hitTestable(),
-      findsNothing,
-    );
-    expect(
-      find.byKey(const Key('shops_weather_tip')).hitTestable(),
-      findsNothing,
-    );
-    expect(
-      find.byKey(const Key('shops_sticky_bar')).hitTestable(),
+      find
+          .descendant(
+            of: appBar,
+            matching: find.byKey(const Key('shops_filters_button')),
+          )
+          .hitTestable(),
       findsOneWidget,
     );
     expect(
-      find.descendant(
-        of: stickyBar,
-        matching: find.byKey(const Key('shops_filters_button')),
-      ),
+      find
+          .descendant(of: appBar, matching: find.byType(TextField))
+          .hitTestable(),
       findsOneWidget,
     );
 
     await tester.drag(_shopsScrollable(), const Offset(0, 520));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
-    expect(
-      find.byKey(const Key('shops_header_card')).hitTestable(),
-      findsOneWidget,
-    );
-    expect(tester.getTopLeft(headerCard).dy, closeTo(initialHeaderTop, 1));
+    expect(tester.getTopLeft(appBar).dy, closeTo(initialTop, 0.5));
+    expect(appBar.hitTestable(), findsOneWidget);
   });
 
   testWidgets('active filter chips scroll horizontally inside Shops', (
@@ -365,7 +375,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     expect(strip.hitTestable(), findsOneWidget);
-    expect(tester.getTopLeft(find.byKey(const Key('shops_sticky_bar'))).dy, 12);
+    expect(tester.getTopLeft(find.byKey(const Key('shops_app_bar'))).dy, 12);
     expect(pageView().controller!.page, closeTo(1, 0.001));
   });
 
@@ -436,7 +446,7 @@ void main() {
       await tester.tap(find.byType(FarmBackButton));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('market_map_screen')), findsNothing);
-      expect(find.byKey(const Key('shops_sticky_bar')), findsOneWidget);
+      expect(find.byKey(const Key('shops_app_bar')), findsOneWidget);
 
       final detailButton = find.byKey(const Key('view_products_s-taungoo'));
       await _scrollShopsTo(tester, detailButton);

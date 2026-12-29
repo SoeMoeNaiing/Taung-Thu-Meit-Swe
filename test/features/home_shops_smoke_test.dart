@@ -216,15 +216,16 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.text('Farm shop'), findsOneWidget);
     expect(find.byKey(const Key('open_orders_button')), findsOneWidget);
-    expect(find.byKey(const Key('shops_weather_tip')), findsOneWidget);
-    expect(find.textContaining('Very hot — stock up on water'), findsOneWidget);
+    expect(find.byKey(const Key('shops_weather_tip')), findsNothing);
+    expect(find.textContaining('Very hot — stock up on water'), findsNothing);
     expect(find.byKey(const Key('shops_mode_products')), findsOneWidget);
     expect(find.byKey(const Key('shops_mode_shops')), findsOneWidget);
     expect(find.byKey(const Key('shops_filters_button')), findsOneWidget);
     expect(find.byKey(const Key('nearby_shops_strip')), findsNothing);
-    expect(find.byKey(const Key('shops_header_card')), findsOneWidget);
+    expect(find.byKey(const Key('shops_app_bar')), findsOneWidget);
+    expect(find.byKey(const Key('shops_header_card')), findsNothing);
 
-    // Single-column product cards sit below the taller Shops header.
+    // Single-column product cards sit below the unified Shops app bar.
     await _scrollShopsTo(tester, find.byKey(const Key('product_card_p1')));
     expect(find.text('Fungicide Plus'), findsOneWidget);
     expect(find.byKey(const Key('buy_product_p1')), findsOneWidget);
@@ -329,7 +330,8 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.text('လယ်ယာဆိုင်'), findsOneWidget);
     expect(find.byKey(const Key('open_orders_button')), findsOneWidget);
-    expect(find.byKey(const Key('shops_weather_tip')), findsOneWidget);
+    expect(find.byKey(const Key('shops_app_bar')), findsOneWidget);
+    expect(find.byKey(const Key('shops_weather_tip')), findsNothing);
     expect(find.byKey(const Key('shops_filters_button')), findsOneWidget);
 
     await _safeTap(tester, find.byKey(const Key('shops_filters_button')));

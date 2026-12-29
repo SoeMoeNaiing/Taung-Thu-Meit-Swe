@@ -12,7 +12,6 @@ import '../../core/widgets/appwrite_file_image.dart';
 import '../../core/widgets/farm_ui_kit.dart';
 import '../../core/widgets/product_buy_sheet.dart';
 import '../market/market_map_screen.dart';
-import 'widgets/shops_weather_banner.dart';
 
 enum _CatalogMode { products, shops }
 
@@ -124,8 +123,8 @@ class _CatalogFilterKey {
   );
 }
 
-class _StickyBarHeaderDelegate extends SliverPersistentHeaderDelegate {
-  _StickyBarHeaderDelegate({
+class _ShopsAppBarDelegate extends SliverPersistentHeaderDelegate {
+  _ShopsAppBarDelegate({
     required this.topInset,
     required this.hasChips,
     required this.isRefreshing,
@@ -137,25 +136,30 @@ class _StickyBarHeaderDelegate extends SliverPersistentHeaderDelegate {
   final bool isRefreshing;
   final Widget bar;
 
-  static const double _padding = 10;
+  static const double padding = 10;
   // FarmGlassSurface draws a 1px border and 1px Material shape edge.
   static const double _surfaceBorder = 2;
-  static const double _searchHeight = 48;
-  static const double _filterGap = 8;
-  static const double _filterHeight = 44;
-  static const double _chipGap = 8;
-  static const double _chipHeight = 48;
-  static const double _refreshGap = 8;
-  static const double _refreshHeight = 3;
+  static const double titleHeight = 44;
+  static const double modeHeight = 48;
+  static const double searchHeight = 48;
+  static const double filterHeight = 44;
+  static const double chipHeight = 48;
+  static const double sectionGap = 8;
+  static const double refreshGap = 8;
+  static const double refreshHeight = 3;
 
   double get _barHeight =>
-      _padding * 2 +
+      padding * 2 +
       _surfaceBorder +
-      _searchHeight +
-      _filterGap +
-      _filterHeight +
-      (hasChips ? _chipGap + _chipHeight : 0) +
-      (isRefreshing ? _refreshGap + _refreshHeight : 0);
+      titleHeight +
+      sectionGap +
+      modeHeight +
+      sectionGap +
+      searchHeight +
+      sectionGap +
+      filterHeight +
+      (hasChips ? sectionGap + chipHeight : 0) +
+      (isRefreshing ? refreshGap + refreshHeight : 0);
 
   double get _extent => topInset + _barHeight;
 
@@ -171,17 +175,28 @@ class _StickyBarHeaderDelegate extends SliverPersistentHeaderDelegate {
     double shrinkOffset,
     bool overlapsContent,
   ) {
-    return ColoredBox(
-      color: context.appColors.bgPage,
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(16, topInset, 16, 0),
-        child: SizedBox(height: _barHeight, child: bar),
-      ),
+    // The glass bar floats over scrolling content; only the status-bar inset
+    // above it is painted with the page canvas so status icons stay readable.
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          height: topInset,
+          child: ColoredBox(color: context.appColors.bgPage),
+        ),
+        Padding(
+          padding: EdgeInsets.fromLTRB(16, topInset, 16, 0),
+          child: SizedBox(height: _barHeight, child: bar),
+        ),
+      ],
     );
   }
 
   @override
-  bool shouldRebuild(covariant _StickyBarHeaderDelegate oldDelegate) {
+  bool shouldRebuild(covariant _ShopsAppBarDelegate oldDelegate) {
     return true;
   }
 }
@@ -453,7 +468,7 @@ class _ShopsTabState extends ConsumerState<ShopsTab> {
     );
   }
 
-  Widget _buildStickyBar(
+  Widget _buildAppBar(
     BuildContext context,
     AppColors colors,
     ShopCatalog? catalog, {
@@ -465,16 +480,75 @@ class _ShopsTabState extends ConsumerState<ShopsTab> {
     final chips = _activeFilterChips(context);
 
     return FarmGlassSurface(
-      key: const Key('shops_sticky_bar'),
-      radius: 18,
-      blur: 12,
-      shadow: false,
-      padding: const EdgeInsets.all(10),
+      key: const Key('shops_app_bar'),
+      radius: 22,
+      blur: 14,
+      padding: const EdgeInsets.all(_ShopsAppBarDelegate.padding),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           SizedBox(
-            height: _StickyBarHeaderDelegate._searchHeight,
+            height: _ShopsAppBarDelegate.titleHeight,
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    context.tr('Farm shop', 'လယ်ယာဆိုင်'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      color: colors.textMain,
+                      fontSize: 19,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                OutlinedButton(
+                  key: const Key('open_orders_button'),
+                  onPressed: () => context.push('/orders'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: colors.brandStrong,
+                    backgroundColor: colors.bgSurface.withValues(
+                      alpha: isDark ? 0.42 : 0.82,
+                    ),
+                    minimumSize: const Size(0, 44),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    side: BorderSide(
+                      color: colors.brandStrong.withValues(alpha: 0.26),
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.receipt_long_outlined, size: 18),
+                      const SizedBox(width: 6),
+                      Text(
+                        context.tr('My orders', 'အော်ဒါများ'),
+                        maxLines: 1,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: _ShopsAppBarDelegate.sectionGap),
+          SizedBox(
+            height: _ShopsAppBarDelegate.modeHeight,
+            child: _buildModeToggle(context),
+          ),
+          const SizedBox(height: _ShopsAppBarDelegate.sectionGap),
+          SizedBox(
+            height: _ShopsAppBarDelegate.searchHeight,
             child: TextField(
               controller: _searchController,
               onChanged: (_) => setState(() {}),
@@ -538,15 +612,15 @@ class _ShopsTabState extends ConsumerState<ShopsTab> {
               ),
             ),
           ),
-          const SizedBox(height: _StickyBarHeaderDelegate._filterGap),
+          const SizedBox(height: _ShopsAppBarDelegate.sectionGap),
           SizedBox(
-            height: _StickyBarHeaderDelegate._filterHeight,
+            height: _ShopsAppBarDelegate.filterHeight,
             child: _buildFilterRow(context, colors, catalog, isDark: isDark),
           ),
           if (chips.isNotEmpty) ...[
-            const SizedBox(height: _StickyBarHeaderDelegate._chipGap),
+            const SizedBox(height: _ShopsAppBarDelegate.sectionGap),
             SizedBox(
-              height: _StickyBarHeaderDelegate._chipHeight,
+              height: _ShopsAppBarDelegate.chipHeight,
               child: SingleChildScrollView(
                 key: const Key('shops_active_filters_strip'),
                 scrollDirection: Axis.horizontal,
@@ -563,93 +637,19 @@ class _ShopsTabState extends ConsumerState<ShopsTab> {
             ),
           ],
           if (isRefreshing) ...[
-            const SizedBox(height: _StickyBarHeaderDelegate._refreshGap),
+            const SizedBox(height: _ShopsAppBarDelegate.refreshGap),
             SizedBox(
-              height: _StickyBarHeaderDelegate._refreshHeight,
+              height: _ShopsAppBarDelegate.refreshHeight,
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(2),
                 child: LinearProgressIndicator(
-                  minHeight: _StickyBarHeaderDelegate._refreshHeight,
+                  minHeight: _ShopsAppBarDelegate.refreshHeight,
                   color: colors.brandStrong,
                   backgroundColor: colors.leafMint200,
                 ),
               ),
             ),
           ],
-        ],
-      ),
-    );
-  }
-
-  Widget _buildHeaderCard(
-    BuildContext context,
-    AppColors colors,
-    ShopCatalog? catalog,
-  ) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-
-    return FarmGlassSurface(
-      key: const Key('shops_header_card'),
-      radius: 20,
-      blur: 14,
-      padding: const EdgeInsets.all(14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  context.tr('Farm shop', 'လယ်ယာဆိုင်'),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.titleLarge?.copyWith(
-                    color: colors.textMain,
-                    fontSize: 19,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              OutlinedButton(
-                key: const Key('open_orders_button'),
-                onPressed: () => context.push('/orders'),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: colors.brandStrong,
-                  backgroundColor: colors.bgSurface.withValues(
-                    alpha: isDark ? 0.42 : 0.82,
-                  ),
-                  minimumSize: const Size(0, 44),
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                  side: BorderSide(
-                    color: colors.brandStrong.withValues(alpha: 0.26),
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(Icons.receipt_long_outlined, size: 18),
-                    const SizedBox(width: 6),
-                    Text(
-                      context.tr('My orders', 'အော်ဒါများ'),
-                      maxLines: 1,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          _buildModeToggle(context),
         ],
       ),
     );
@@ -873,27 +873,15 @@ class _ShopsTabState extends ConsumerState<ShopsTab> {
         slivers: [
           SliverPersistentHeader(
             pinned: true,
-            delegate: _StickyBarHeaderDelegate(
+            delegate: _ShopsAppBarDelegate(
               topInset: widget.topInset,
               hasChips: hasActiveChips,
               isRefreshing: isRefreshing,
-              bar: _buildStickyBar(
+              bar: _buildAppBar(
                 context,
                 colors,
                 catalog,
                 isRefreshing: isRefreshing,
-              ),
-            ),
-          ),
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-            sliver: SliverToBoxAdapter(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _buildHeaderCard(context, colors, catalog),
-                  const ShopsWeatherBanner(),
-                ],
               ),
             ),
           ),
