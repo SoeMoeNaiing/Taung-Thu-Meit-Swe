@@ -219,14 +219,19 @@ tappable cards keep the same 44dp+ targets and readable semantic text tokens.
 - **No Shops weather tip:** the Shops tab has no weather banner or shopping
   tip. Weather advice remains on Home only. `NearbyShopsStrip` also lives on
   Home only.
-- **Catalog and sheets:** product and shop cards use matte `FarmCard(blur: 0)`
-  (no nested `FarmGlassSurface`, no per-card blur/shadow) for smoother
-  scrolling, with simplified labels (`Stock`, `Sort by`, `Town`,
-  `All towns`). Catalog indexes and filtered lists are cached per catalog
-  identity and filter key so unrelated rebuilds do not recompute filters.
-  Product detail, shop detail, and filter sheets are solid with drag handles
-  and keys `shops_product_detail_sheet`, `shops_shop_detail_sheet`, and
-  `shops_filters_sheet`.
+- **Catalog and sheets:** product and shop cards use matte
+  `FarmCard(blur: 0, glow: false)` (no nested `FarmGlassSurface`, no per-card
+  blur or ambient glow) for smoother scrolling, with simplified labels
+  (`Stock`, `Sort by`, `Town`, `All towns`). Catalog images pass physical-pixel
+  decode bounds (`cacheWidth`/`cacheHeight` sized from the slot and device pixel
+  ratio) so thumbnails do not decode full-resolution bitmaps. The Shops scroll
+  view uses `ScrollCacheExtent.pixels(600)`, and lazily-built catalog cards disable automatic
+  keep-alives. Ambient halo layers are wrapped in `RepaintBoundary` so
+  scrolling content does not repaint them. Catalog indexes and filtered lists
+  are cached per catalog identity and filter key so unrelated rebuilds do not
+  recompute filters. Product detail, shop detail, and filter sheets are solid
+  with drag handles and keys `shops_product_detail_sheet`,
+  `shops_shop_detail_sheet`, and `shops_filters_sheet`.
 - **Map route:** shops with valid coordinates expose `shop_map_<id>` on the
   card and `shop_map_detail_<id>` in the solid shop detail sheet; shops without
   coordinates hide both. The route opens `MarketMapScreen` with the shop point

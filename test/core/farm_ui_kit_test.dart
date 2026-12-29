@@ -94,6 +94,16 @@ void main() {
       final secondary = find.byKey(const Key('farm_ambient_glow_secondary'));
       expect(primary, findsOneWidget);
       expect(secondary, findsOneWidget);
+      // Static halo layers are isolated so scrolling content does not repaint
+      // the ambient gradients on every frame.
+      expect(
+        find.ancestor(of: primary, matching: find.byType(RepaintBoundary)),
+        findsWidgets,
+      );
+      expect(
+        find.ancestor(of: secondary, matching: find.byType(RepaintBoundary)),
+        findsWidgets,
+      );
       final primaryGradient =
           (tester.widget<DecoratedBox>(primary).decoration as BoxDecoration)
                   .gradient

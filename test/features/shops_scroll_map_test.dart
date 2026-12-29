@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -272,6 +273,21 @@ void main() {
       find.byType(RefreshIndicator),
     );
     expect(refresh.edgeOffset, greaterThan(12 + 58));
+
+    // Offscreen catalog cards are prepared ahead of the viewport, and matte
+    // cards skip the per-card ambient glow while scrolling.
+    final scrollView = tester.widget<CustomScrollView>(
+      find.byKey(const Key('shops_scroll_view')),
+    );
+    expect(scrollView.scrollCacheExtent, const ScrollCacheExtent.pixels(600));
+    final productCards = find.byWidgetPredicate(
+      (widget) =>
+          widget is FarmCard &&
+          (widget.key?.toString().contains('product_card_') ?? false),
+    );
+    final builtCards = tester.widgetList<FarmCard>(productCards);
+    expect(builtCards, isNotEmpty);
+    expect(builtCards.every((card) => !card.glow), isTrue);
 
     // The title lives in the scrolling catalog, not the pinned bar.
     final catalogHeader = find.byKey(const Key('shops_catalog_header'));

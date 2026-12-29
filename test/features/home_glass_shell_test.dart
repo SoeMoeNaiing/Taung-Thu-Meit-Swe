@@ -539,6 +539,7 @@ void main() {
         expect(tester.takeException(), isNull);
         expect(tester.widget(productCard), isA<FarmCard>());
         expect(tester.widget<FarmCard>(productCard).blur, 0);
+        expect(tester.widget<FarmCard>(productCard).glow, isFalse);
         expect(
           find.descendant(
             of: productCard,

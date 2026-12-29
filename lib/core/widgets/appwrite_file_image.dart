@@ -17,6 +17,8 @@ class AppwriteFileImage extends ConsumerWidget {
     this.fit = BoxFit.cover,
     this.width,
     this.height,
+    this.cacheWidth,
+    this.cacheHeight,
     this.borderRadius,
     this.placeholderIcon = Icons.image_outlined,
   });
@@ -26,6 +28,12 @@ class AppwriteFileImage extends ConsumerWidget {
   final BoxFit fit;
   final double? width;
   final double? height;
+
+  /// Optional decode-size hint in physical pixels. Pass a value sized for the
+  /// on-screen slot (`logicalSize * devicePixelRatio`) to avoid decoding and
+  /// holding a full-resolution bitmap for small thumbnails in scrolling lists.
+  final int? cacheWidth;
+  final int? cacheHeight;
   final BorderRadius? borderRadius;
   final IconData placeholderIcon;
 
@@ -42,6 +50,8 @@ class AppwriteFileImage extends ConsumerWidget {
               fit: fit,
               width: width,
               height: height,
+              cacheWidth: cacheWidth,
+              cacheHeight: cacheHeight,
               placeholderIcon: placeholderIcon,
             ),
             loading: () => _Placeholder(
@@ -54,6 +64,8 @@ class AppwriteFileImage extends ConsumerWidget {
               fit: fit,
               width: width,
               height: height,
+              cacheWidth: cacheWidth,
+              cacheHeight: cacheHeight,
               placeholderIcon: placeholderIcon,
             ),
           );
@@ -63,6 +75,8 @@ class AppwriteFileImage extends ConsumerWidget {
         fit: fit,
         width: width,
         height: height,
+        cacheWidth: cacheWidth,
+        cacheHeight: cacheHeight,
         placeholderIcon: placeholderIcon,
       );
     }
@@ -78,6 +92,8 @@ class _ImageBytes extends StatelessWidget {
     required this.fit,
     required this.width,
     required this.height,
+    required this.cacheWidth,
+    required this.cacheHeight,
     required this.placeholderIcon,
   });
 
@@ -85,6 +101,8 @@ class _ImageBytes extends StatelessWidget {
   final BoxFit fit;
   final double? width;
   final double? height;
+  final int? cacheWidth;
+  final int? cacheHeight;
   final IconData placeholderIcon;
 
   @override
@@ -94,6 +112,8 @@ class _ImageBytes extends StatelessWidget {
       fit: fit,
       width: width,
       height: height,
+      cacheWidth: cacheWidth,
+      cacheHeight: cacheHeight,
       gaplessPlayback: true,
       errorBuilder: (_, _, _) =>
           _Placeholder(width: width, height: height, icon: placeholderIcon),
@@ -107,6 +127,8 @@ class _RemoteOrPlaceholder extends StatelessWidget {
     required this.fit,
     required this.width,
     required this.height,
+    required this.cacheWidth,
+    required this.cacheHeight,
     required this.placeholderIcon,
   });
 
@@ -114,6 +136,8 @@ class _RemoteOrPlaceholder extends StatelessWidget {
   final BoxFit fit;
   final double? width;
   final double? height;
+  final int? cacheWidth;
+  final int? cacheHeight;
   final IconData placeholderIcon;
 
   @override
@@ -127,6 +151,8 @@ class _RemoteOrPlaceholder extends StatelessWidget {
       fit: fit,
       width: width,
       height: height,
+      cacheWidth: cacheWidth,
+      cacheHeight: cacheHeight,
       errorBuilder: (_, _, _) =>
           _Placeholder(width: width, height: height, icon: placeholderIcon),
       loadingBuilder: (context, child, progress) {

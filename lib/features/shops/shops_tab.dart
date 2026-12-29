@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -942,6 +943,7 @@ class _ShopsTabState extends ConsumerState<ShopsTab> {
       child: CustomScrollView(
         key: const Key('shops_scroll_view'),
         physics: const AlwaysScrollableScrollPhysics(),
+        scrollCacheExtent: const ScrollCacheExtent.pixels(600),
         slivers: [
           SliverPersistentHeader(
             pinned: true,
@@ -1099,6 +1101,7 @@ class _ShopsTabState extends ConsumerState<ShopsTab> {
                 ),
                 sliver: SliverList.separated(
                   itemCount: items.length,
+                  addAutomaticKeepAlives: false,
                   separatorBuilder: (_, _) => const SizedBox(height: 12),
                   itemBuilder: (context, index) {
                     final product = items[index];
@@ -1129,18 +1132,22 @@ class _ShopsTabState extends ConsumerState<ShopsTab> {
                   mainAxisSpacing: 12,
                   mainAxisExtent: 316,
                 ),
-                delegate: SliverChildBuilderDelegate((context, index) {
-                  final product = items[index];
-                  final shop = product.shopId == null
-                      ? null
-                      : catalogIndex.shopById[product.shopId];
-                  return _ProductGridCard(
-                    product: product,
-                    shop: shop,
-                    onTap: () => _openProduct(product),
-                    onBuy: product.isOrderable ? () => _buy(product) : null,
-                  );
-                }, childCount: items.length),
+                delegate: SliverChildBuilderDelegate(
+                  (context, index) {
+                    final product = items[index];
+                    final shop = product.shopId == null
+                        ? null
+                        : catalogIndex.shopById[product.shopId];
+                    return _ProductGridCard(
+                      product: product,
+                      shop: shop,
+                      onTap: () => _openProduct(product),
+                      onBuy: product.isOrderable ? () => _buy(product) : null,
+                    );
+                  },
+                  childCount: items.length,
+                  addAutomaticKeepAlives: false,
+                ),
               ),
             );
           },
@@ -1177,6 +1184,7 @@ class _ShopsTabState extends ConsumerState<ShopsTab> {
           padding: EdgeInsets.fromLTRB(16, 2, 16, 28 + widget.bottomInset),
           sliver: SliverList.separated(
             itemCount: shops.length,
+            addAutomaticKeepAlives: false,
             separatorBuilder: (_, _) => const SizedBox(height: 12),
             itemBuilder: (context, itemIndex) {
               final shop = shops[itemIndex];
@@ -1289,11 +1297,13 @@ class _ProductListCard extends StatelessWidget {
     final unit = product.unit?.trim() ?? '';
     final stock = product.stock;
     final available = product.isOrderable;
+    final thumbPx = (86 * MediaQuery.devicePixelRatioOf(context)).round();
 
     return FarmCard(
       key: Key('product_card_${product.id}'),
       padding: const EdgeInsets.all(12),
       blur: 0,
+      glow: false,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -1313,6 +1323,8 @@ class _ProductListCard extends StatelessWidget {
                         AppwriteFileImage(
                           fileId: product.imageFileId,
                           remoteUrl: product.photoUrl,
+                          cacheWidth: thumbPx,
+                          cacheHeight: thumbPx,
                           placeholderIcon: Icons.inventory_2_outlined,
                         ),
                         if (!available)
@@ -1457,11 +1469,14 @@ class _ProductGridCard extends StatelessWidget {
     final unit = product.unit?.trim() ?? '';
     final stock = product.stock;
     final available = product.isOrderable;
+    final imageHeightPx = (126 * MediaQuery.devicePixelRatioOf(context))
+        .round();
 
     return FarmCard(
       key: Key('product_card_${product.id}'),
       padding: EdgeInsets.zero,
       blur: 0,
+      glow: false,
       child: InkWell(
         onTap: onTap,
         child: Column(
@@ -1475,6 +1490,7 @@ class _ProductGridCard extends StatelessWidget {
                   AppwriteFileImage(
                     fileId: product.imageFileId,
                     remoteUrl: product.photoUrl,
+                    cacheHeight: imageHeightPx,
                     placeholderIcon: Icons.inventory_2_outlined,
                   ),
                   if (!available)
@@ -1645,11 +1661,13 @@ class _ShopCard extends StatelessWidget {
     final phone = (shop.phone ?? '').trim();
     final inStockCount = products.where((p) => p.isOrderable).length;
     final listed = products.length;
+    final logoPx = (62 * MediaQuery.devicePixelRatioOf(context)).round();
 
     return FarmCard(
       key: Key('shop_card_${shop.id}'),
       padding: const EdgeInsets.all(12),
       blur: 0,
+      glow: false,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -1663,6 +1681,8 @@ class _ShopCard extends StatelessWidget {
                   child: AppwriteFileImage(
                     fileId: shop.logoFileId,
                     remoteUrl: shop.photoUrl,
+                    cacheWidth: logoPx,
+                    cacheHeight: logoPx,
                     placeholderIcon: Icons.storefront_outlined,
                   ),
                 ),

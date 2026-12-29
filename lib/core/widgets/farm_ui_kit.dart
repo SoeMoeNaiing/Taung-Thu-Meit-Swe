@@ -400,36 +400,40 @@ class FarmAmbientBackground extends StatelessWidget {
         fit: StackFit.expand,
         children: [
           Positioned.fill(
-            child: IgnorePointer(
-              child: DecoratedBox(
-                key: const Key('farm_ambient_glow_primary'),
-                decoration: BoxDecoration(
-                  gradient: RadialGradient(
-                    center: const Alignment(-0.85, -0.95),
-                    radius: 1.15,
-                    colors: [
-                      colors.ambientGlowPrimary,
-                      colors.ambientGlowPrimary.withValues(alpha: 0),
-                    ],
-                    stops: const [0, 1],
+            child: RepaintBoundary(
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  key: const Key('farm_ambient_glow_primary'),
+                  decoration: BoxDecoration(
+                    gradient: RadialGradient(
+                      center: const Alignment(-0.85, -0.95),
+                      radius: 1.15,
+                      colors: [
+                        colors.ambientGlowPrimary,
+                        colors.ambientGlowPrimary.withValues(alpha: 0),
+                      ],
+                      stops: const [0, 1],
+                    ),
                   ),
                 ),
               ),
             ),
           ),
           Positioned.fill(
-            child: IgnorePointer(
-              child: DecoratedBox(
-                key: const Key('farm_ambient_glow_secondary'),
-                decoration: BoxDecoration(
-                  gradient: RadialGradient(
-                    center: const Alignment(0.95, 0.75),
-                    radius: 1.05,
-                    colors: [
-                      colors.ambientGlowSecondary,
-                      colors.ambientGlowSecondary.withValues(alpha: 0),
-                    ],
-                    stops: const [0, 1],
+            child: RepaintBoundary(
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  key: const Key('farm_ambient_glow_secondary'),
+                  decoration: BoxDecoration(
+                    gradient: RadialGradient(
+                      center: const Alignment(0.95, 0.75),
+                      radius: 1.05,
+                      colors: [
+                        colors.ambientGlowSecondary,
+                        colors.ambientGlowSecondary.withValues(alpha: 0),
+                      ],
+                      stops: const [0, 1],
+                    ),
                   ),
                 ),
               ),
