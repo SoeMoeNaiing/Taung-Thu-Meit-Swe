@@ -407,6 +407,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           child: SizedBox(
             height: 44,
             child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 Container(
                   key: const Key('home_brand_medallion'),
@@ -448,24 +449,28 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     ),
                   ),
                 ),
-                SizedBox(width: compact ? 7 : 9),
+                SizedBox(width: compact ? 6 : 9),
                 Expanded(
-                  child: Text(
-                    l10n.appTitle,
-                    key: const Key('home_app_title'),
-                    maxLines: 1,
-                    softWrap: false,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      color: colors.textMain,
-                      fontSize: compact ? 14.5 : 16,
-                      fontWeight: FontWeight.w700,
-                      height: 1.15,
-                      letterSpacing: -0.1,
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      l10n.appTitle,
+                      key: const Key('home_app_title'),
+                      maxLines: 1,
+                      softWrap: false,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.start,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        color: colors.textMain,
+                        fontSize: compact ? 14.5 : 16,
+                        fontWeight: FontWeight.w700,
+                        height: 1.15,
+                        letterSpacing: -0.1,
+                      ),
                     ),
                   ),
                 ),
-                const SizedBox(width: 6),
+                SizedBox(width: compact ? 4 : 6),
                 if (!isLockedToOnboarding &&
                     pendingCount > 0 &&
                     showPendingBadge) ...[
@@ -1276,7 +1281,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Container(
-                      padding: const EdgeInsets.fromLTRB(14, 10, 12, 10),
+                      padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
                       decoration: BoxDecoration(
                         color: colors.leafMist50.withValues(alpha: 0.56),
                         border: Border(
@@ -1287,6 +1292,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         ),
                       ),
                       child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
                           FarmIconBadge(
                             icon: Icons.location_on,
@@ -1367,6 +1373,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
                                   Row(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.center,
                                     children: [
                                       FarmIconBadge(
                                         icon: _weatherIcon(snap.weatherCode),
@@ -1704,14 +1712,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       ),
     ];
 
-    return Row(
-      children: [
-        Expanded(child: actions[0]),
-        const SizedBox(width: 8),
-        Expanded(child: actions[1]),
-        const SizedBox(width: 8),
-        Expanded(child: actions[2]),
-      ],
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(child: actions[0]),
+          const SizedBox(width: 8),
+          Expanded(child: actions[1]),
+          const SizedBox(width: 8),
+          Expanded(child: actions[2]),
+        ],
+      ),
     );
   }
 
@@ -1750,6 +1761,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   FarmIconBadge(
                     icon: Icons.record_voice_over,

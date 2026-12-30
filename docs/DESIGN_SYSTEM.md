@@ -189,6 +189,10 @@ semantic text tokens.
   sits closer to the status bar, while Market and Records receive
   `topInset = statusBarTop + 12` (no top-bar reservation). All mobile tabs
   receive `bottomInset = 96` (24 on rail) so content clears the bottom chrome.
+- **Home alignment:** top-bar controls share one vertical centerline; the
+  Today card header and body use matching 16px inner side gutters; the three
+  quick-action cards sit in an `IntrinsicHeight` row with stretched equal
+  heights so every card aligns top and bottom in EN and MY.
 - **Labels:** Home / Shops / Market / Records in English; ပင်မ / ဆိုင်များ /
   ဈေးကွက် / မှတ်တမ်း in Myanmar.
 
@@ -276,20 +280,23 @@ semantic text tokens.
 
 ## Market tab
 
-- **Harvest banner:** `MarketBanner` is the single harvest call-to-action in
-  the Market feed, rendered by `_MarketFeedView` as a `Stack` overlay outside
-  the scrolling list so exactly one instance stays visible while scrolling.
-- **Wide (≥720px):** sticky right-side glass panel, 296px wide, offset
-  `right: 16` and `top: topInset + 16`. Feed list padding reserves
-  `16 + 296 + 16 = 328px` on the right so cards never sit under the panel.
-- **Phone (<720px):** compact floating glass pill (blur 12, `maxWidth: 236`),
-  offset `right: 16`, `bottom: bottomInset + 8` (plus any safe-area bottom
-  when `bottomInset == 0`) so it sits above the bottom navigation dock. Feed
-  list adds 84px bottom padding for the pill.
-- Tapping either variant pushes `SellScreen`. `MarketScreen(onlyMine: true)`
+- **Harvest banner:** `MarketBanner` (`market_harvest_pill`) is the single
+  harvest call-to-action in the Market feed, rendered by `_MarketFeedView` as
+  a `Stack` overlay outside the scrolling list so exactly one instance stays
+  visible while scrolling. It is always a compact 44dp stadium pill (radius
+  22, `maxWidth: 200`, small 24px icon badge, single-line label, small
+  trailing arrow) on both phone and wide layouts — never a tall panel.
+- **Wide (≥720px):** the same pill is pinned top-right, offset `right: 16`
+  and `top: topInset + 16`. Feed list padding reserves
+  `16 + 200 + 16 = 232px` on the right so cards never sit under the pill.
+- **Phone (<720px):** the same pill floats bottom-right, offset `right: 16`,
+  `bottom: bottomInset + 8` (plus any safe-area bottom when
+  `bottomInset == 0`) so it sits above the bottom navigation dock. Feed list
+  adds 84px bottom padding for the pill.
+- Tapping the pill pushes `SellScreen`. `MarketScreen(onlyMine: true)`
   (Records → My posts) intentionally has no harvest banner.
-- Banner copy: “Sell your harvest” / “သီးနှံရောင်းမည်”, with the 1 tin = 15
-  viss hint on the wide panel.
+- Banner copy: “Sell your harvest” / “သီးနှံရောင်းမည်” (or “Farmers’ market” /
+  “တောင်သူဈေးကွက်” for the browse variant).
 
 ## Orders
 
@@ -427,8 +434,18 @@ semantic text tokens.
   automatically with backoff, pause interrupts the retry wait, and 404 or
   checksum mismatches fail immediately with Retry surfaced. Download errors are
   tracked separately from voice errors and clear once all models are ready.
+- **Scan gate feedback:** starting a crop scan checks offline readiness via
+  `checkOfflineModelsReadyOrPrompt` (`OfflineModelReadiness`: ready,
+  downloading, notReady). Missing models open the download prompt; if the
+  farmer cancels, or if a download is already running, Disease shows an inline
+  `disease_model_gate_error` card plus a `disease_model_gate_retry` button
+  instead of silently doing nothing. While downloading, the error includes
+  live progress percent from the shared controller. The error clears
+  automatically when models become ready, when a new photo is picked, or when
+  a scan starts.
 - **Labels:** all status/error copy is bilingual English/Myanmar and must fit
-  360px. Missing-model crop scan copy points to Settings → Offline AI.
+  360px. Missing-model crop scan copy points to the download prompt and
+  Settings → Offline AI.
 
 ## Knowledge text and RAG readability
 

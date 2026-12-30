@@ -55,135 +55,65 @@ extension on BuildContext {
 }
 
 class MarketBanner extends StatelessWidget {
-  const MarketBanner({
-    super.key,
-    required this.onTap,
-    this.sell = false,
-    this.compact = false,
-  });
+  const MarketBanner({super.key, required this.onTap, this.sell = false});
   final VoidCallback onTap;
   final bool sell;
-  final bool compact;
 
   @override
   Widget build(BuildContext context) {
     final t = context.tr;
     final colors = context.appColors;
-    if (compact) {
-      return ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 236),
-        child: FarmGlassSurface(
-          tintColor: Color.lerp(colors.glassSurface, colors.leafMist50, 0.5)!,
-          borderColor: colors.brandStrong.withValues(alpha: 0.20),
-          radius: 20,
-          blur: 12,
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-          onTap: onTap,
+    final label = sell
+        ? t('Sell your harvest', 'သီးနှံရောင်းမည်')
+        : t('Farmers’ market', 'တောင်သူဈေးကွက်');
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 200),
+      child: FarmGlassSurface(
+        key: const Key('market_harvest_pill'),
+        tintColor: Color.lerp(colors.glassSurface, colors.leafMist50, 0.55)!,
+        borderColor: colors.brandStrong.withValues(alpha: 0.20),
+        radius: 22,
+        blur: 10,
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        onTap: onTap,
+        child: SizedBox(
+          // FarmGlassSurface's 1px border insets the child by 1px on each
+          // side, so 42px content yields a 44dp pill (minimum tap target).
+          height: 42,
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               FarmIconBadge(
                 icon: Icons.agriculture_rounded,
-                size: 34,
-                iconSize: 18,
-                radius: 10,
+                size: 24,
+                iconSize: 14,
+                radius: 8,
                 background: colors.accentHarvestTint,
                 foreground: colors.accentHarvest,
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 6),
               Flexible(
                 child: Text(
-                  sell
-                      ? t('Sell your harvest', 'သီးနှံရောင်းမည်')
-                      : t('Farmers’ market', 'တောင်သူဈေးကွက်'),
+                  label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
                     color: colors.textMain,
                     fontWeight: FontWeight.w700,
-                    height: 1.15,
+                    fontSize: 13,
+                    height: 1.1,
                   ),
                 ),
               ),
-              const SizedBox(width: 8),
-              Container(
-                width: 30,
-                height: 30,
-                decoration: BoxDecoration(
-                  color: colors.brandPrimary,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Icon(
-                  sell ? Icons.add : Icons.arrow_forward,
-                  color: colors.onBrand,
-                  size: 18,
-                ),
+              const SizedBox(width: 6),
+              Icon(
+                sell ? Icons.add_rounded : Icons.arrow_forward_rounded,
+                color: colors.brandStrong,
+                size: 17,
               ),
             ],
           ),
         ),
-      );
-    }
-
-    return FarmGlassSurface(
-      tintColor: colors.leafMist50.withValues(alpha: 0.78),
-      borderColor: colors.brandStrong.withValues(alpha: 0.16),
-      radius: FarmLayout.radiusHero,
-      padding: const EdgeInsets.all(16),
-      onTap: onTap,
-      child: Row(
-        children: [
-          FarmIconBadge(
-            icon: Icons.agriculture_rounded,
-            size: 44,
-            iconSize: 24,
-            radius: 13,
-            background: colors.accentHarvestTint,
-            foreground: colors.accentHarvest,
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  sell
-                      ? t('Sell your harvest', 'သီးနှံရောင်းမည်')
-                      : t('Farmers’ market', 'တောင်သူဈေးကွက်'),
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    color: colors.textMain,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  sell
-                      ? '၁ တင်း = ၁၅ ပိဿာ'
-                      : t(
-                          'Browse crops or sell yours',
-                          'သီးနှံများ ဝယ်ယူရန်၊ ရောင်းချရန်',
-                        ),
-                  style: Theme.of(context).textTheme.bodySmall
-                      ?.copyWith(color: colors.textMuted),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: colors.brandPrimary,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Icon(
-              sell ? Icons.add : Icons.arrow_forward,
-              color: colors.onBrand,
-              size: 20,
-            ),
-          ),
-        ],
       ),
     );
   }
@@ -449,13 +379,13 @@ class _MarketFeedViewState extends ConsumerState<_MarketFeedView> {
   }
 
   static const double _wideBreakpoint = 720;
-  static const double _sidePanelWidth = 296;
+  static const double _widePillReserve = 200;
 
   EdgeInsets _listPadding({required bool wide}) {
     return EdgeInsets.fromLTRB(
       16,
       16 + widget.topInset,
-      16 + (wide ? _sidePanelWidth + 16 : 0),
+      16 + (wide ? _widePillReserve + 16 : 0),
       32 + widget.bottomInset + (wide ? 0 : 84),
     );
   }
@@ -469,7 +399,6 @@ class _MarketFeedViewState extends ConsumerState<_MarketFeedView> {
         ? Positioned(
             top: widget.topInset + 16,
             right: 16,
-            width: _sidePanelWidth,
             child: MarketBanner(sell: true, onTap: _openSell),
           )
         : Positioned(
@@ -480,7 +409,7 @@ class _MarketFeedViewState extends ConsumerState<_MarketFeedView> {
                 (widget.bottomInset == 0
                     ? MediaQuery.paddingOf(context).bottom
                     : 0),
-            child: MarketBanner(sell: true, compact: true, onTap: _openSell),
+            child: MarketBanner(sell: true, onTap: _openSell),
           );
 
     return Stack(

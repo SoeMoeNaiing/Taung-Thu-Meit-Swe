@@ -229,6 +229,71 @@ void main() {
     });
   }
 
+  for (final locale in ['en', 'my']) {
+    testWidgets(
+      'Home aligns top bar, Today gutters, and quick actions ($locale)',
+      (tester) async {
+        await _pumpShell(tester, locale: locale);
+        expect(tester.takeException(), isNull);
+
+        // Top bar controls share one vertical centerline.
+        final bar = tester.getRect(find.byKey(const Key('home_top_bar')));
+        final barCenter = bar.center.dy;
+        for (final key in [
+          'home_brand_medallion',
+          'home_app_title',
+          'locale_toggle_button',
+          'settings_button',
+        ]) {
+          final rect = tester.getRect(find.byKey(Key(key)));
+          expect(
+            rect.center.dy,
+            closeTo(barCenter, 1.0),
+            reason: '$key is vertically centered in the top bar',
+          );
+        }
+
+        // Today header and body share the same 16px inner gutter inside the
+        // 1px FarmGlassSurface border.
+        final today = tester.getRect(find.byKey(const Key('home_today_card')));
+        final innerLeft = today.left + 17;
+        final innerRight = today.right - 17;
+
+        final changeLocation = tester.getRect(
+          find.byKey(const Key('weather_change_location_link')),
+        );
+        expect(changeLocation.right, closeTo(innerRight, 0.6));
+        expect(changeLocation.height, greaterThanOrEqualTo(44));
+
+        final tipsHeading = tester.getRect(
+          find.byKey(const Key('weather_tips_heading')),
+        );
+        expect(tipsHeading.left, closeTo(innerLeft, 0.6));
+
+        // Quick action cards share one row height, top, and width, and sit
+        // flush with the Today gutter on both sides.
+        final buy = tester.getRect(
+          find.byKey(const Key('quick_buy_inputs_button')),
+        );
+        final sell = tester.getRect(
+          find.byKey(const Key('quick_sell_produce_button')),
+        );
+        final records = tester.getRect(
+          find.byKey(const Key('quick_records_button')),
+        );
+        for (final rect in [buy, sell, records]) {
+          expect(rect.top, closeTo(buy.top, 0.6));
+          expect(rect.height, closeTo(buy.height, 0.6));
+          expect(rect.width, closeTo(buy.width, 0.6));
+          expect(rect.height, greaterThanOrEqualTo(44));
+          expect(tester.takeException(), isNull);
+        }
+        expect(buy.left, closeTo(innerLeft, 0.6));
+        expect(records.right, closeTo(innerRight, 0.6));
+      },
+    );
+  }
+
   testWidgets(
     'Home top bar hides on scroll down and returns on scroll up/tab',
     (tester) async {

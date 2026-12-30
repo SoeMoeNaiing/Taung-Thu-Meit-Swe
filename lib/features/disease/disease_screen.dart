@@ -20,6 +20,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/widgets/appwrite_file_image.dart';
 import '../../core/widgets/farm_ui_kit.dart';
 import '../../core/widgets/product_buy_sheet.dart';
+import '../voice/voice_assistant_controller.dart';
 import '../voice/widgets/offline_download_resource.dart';
 import 'scan_progress_card.dart';
 
@@ -35,6 +36,8 @@ class _DiseaseScreenState extends ConsumerState<DiseaseScreen> {
   String? _pickedPath;
   String? _pickedName;
   bool _locBusy = false;
+  bool _checkingModels = false;
+  OfflineModelReadiness? _gateIssue;
 
   @override
   void initState() {
@@ -63,16 +66,29 @@ class _DiseaseScreenState extends ConsumerState<DiseaseScreen> {
     setState(() {
       _pickedPath = f.path;
       _pickedName = p.basename(f.path);
+      _gateIssue = null;
     });
   }
 
   Future<void> _startScan() async {
     final session = ref.read(scanSessionControllerProvider);
-    if (session.isRunning) return;
+    if (session.isRunning || _checkingModels) return;
     final path = session.imagePath ?? _pickedPath;
     if (path == null || path.isEmpty) return;
-    final ready = await ensureOfflineModelsReadyOrPrompt(context, ref);
-    if (!ready || !mounted) return;
+    setState(() {
+      _checkingModels = true;
+      _gateIssue = null;
+    });
+    final readiness = await checkOfflineModelsReadyOrPrompt(context, ref);
+    if (!mounted) return;
+    if (readiness != OfflineModelReadiness.ready) {
+      setState(() {
+        _checkingModels = false;
+        _gateIssue = readiness;
+      });
+      return;
+    }
+    setState(() => _checkingModels = false);
     if (ref.read(scanSessionControllerProvider).isRunning) return;
     final name = session.imageName ?? _pickedName ?? p.basename(path);
     unawaited(
@@ -131,10 +147,42 @@ class _DiseaseScreenState extends ConsumerState<DiseaseScreen> {
     final loc = ref.watch(farmLocationControllerProvider).location;
     final colors = context.appColors;
     final session = ref.watch(scanSessionControllerProvider);
+    final voiceState = ref.watch(voiceAssistantControllerProvider);
+    ref.listen(voiceAssistantControllerProvider, (previous, next) {
+      if (mounted && _gateIssue != null && next.isDownloaded) {
+        setState(() => _gateIssue = null);
+      }
+    });
     final running = session.isRunning;
     final imagePath = session.imagePath ?? _pickedPath;
     final result = session.result;
     final my = context.isMyanmar;
+
+    final gateActive = _gateIssue != null && !voiceState.isDownloaded;
+    String? gateMessage;
+    if (gateActive) {
+      if (voiceState.isDownloading) {
+        final total = voiceState.totalModelBytes > 0
+            ? voiceState.totalModelBytes
+            : voiceState.downloadTotalBytes;
+        final downloaded = voiceState.totalModelBytes > 0
+            ? voiceState.totalDownloadedBytes
+            : voiceState.downloadedBytes;
+        final percent = total > 0
+            ? ((downloaded / total).clamp(0.0, 1.0) * 100).round()
+            : null;
+        final suffix = percent != null ? ' ($percent%)' : '';
+        gateMessage = context.tr(
+          'Offline AI is still downloading$suffix. Wait until it finishes, then scan this photo.',
+          'အော့ဖ်လိုင်း AI ကို ဒေါင်းလုဒ်လုပ်နေဆဲဖြစ်သည်$suffix။ ပြီးဆုံးသည်အထိ စောင့်ပြီးမှ ဤဓာတ်ပုံကို ထပ်စစ်ပါ။',
+        );
+      } else {
+        gateMessage = context.tr(
+          'Offline AI is not downloaded yet. Download it before scanning this photo.',
+          'အော့ဖ်လိုင်း AI ကို မသိမ်းရသေးပါ။ ဤဓာတ်ပုံကို မစစ်ဆေးမီ ဒေါင်းလုဒ်လုပ်ပါ။',
+        );
+      }
+    }
 
     final failureMessage = session.isFailed
         ? scanErrorMessage(
@@ -195,7 +243,9 @@ class _DiseaseScreenState extends ConsumerState<DiseaseScreen> {
             ),
             const SizedBox(height: 12),
             FilledButton.icon(
-              onPressed: (imagePath == null || running) ? null : _startScan,
+              onPressed: (imagePath == null || running || _checkingModels)
+                  ? null
+                  : _startScan,
               icon: running
                   ? SizedBox(
                       width: 18,
@@ -212,6 +262,22 @@ class _DiseaseScreenState extends ConsumerState<DiseaseScreen> {
                     : context.tr('Scan for disease', 'ရောဂါစစ်ဆေးရန်'),
               ),
             ),
+            if (gateMessage != null) ...[
+              const SizedBox(height: 12),
+              _ErrorCard(
+                key: const Key('disease_model_gate_error'),
+                message: gateMessage,
+              ),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                key: const Key('disease_model_gate_retry'),
+                onPressed: (running || _checkingModels || imagePath == null)
+                    ? null
+                    : _startScan,
+                icon: const Icon(Icons.refresh),
+                label: Text(context.tr('Try again', 'ထပ်စမ်းပါ')),
+              ),
+            ],
             if (running) ...[
               const SizedBox(height: 12),
               ScanProgressCard(
@@ -226,7 +292,10 @@ class _DiseaseScreenState extends ConsumerState<DiseaseScreen> {
               _ErrorCard(message: failureMessage),
               const SizedBox(height: 8),
               OutlinedButton.icon(
-                onPressed: (running || imagePath == null) ? null : _startScan,
+                key: const Key('disease_scan_retry_button'),
+                onPressed: (running || _checkingModels || imagePath == null)
+                    ? null
+                    : _startScan,
                 icon: const Icon(Icons.refresh),
                 label: Text(context.tr('Try again', 'ထပ်စမ်းပါ')),
               ),
@@ -917,7 +986,7 @@ class _SuggestedProductCard extends StatelessWidget {
 }
 
 class _ErrorCard extends StatelessWidget {
-  const _ErrorCard({required this.message});
+  const _ErrorCard({super.key, required this.message});
   final String message;
 
   @override

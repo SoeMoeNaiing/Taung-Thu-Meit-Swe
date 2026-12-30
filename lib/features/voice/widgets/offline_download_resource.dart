@@ -381,22 +381,42 @@ Future<void> showOfflineDownloadPrompt(BuildContext context, WidgetRef ref) {
   );
 }
 
+/// Result of checking whether offline AI models are ready before an action
+/// that needs them (crop scanning or voice help).
+enum OfflineModelReadiness { ready, downloading, notReady }
+
+/// Checks offline model readiness, refreshing on-device status once when
+/// needed. Missing models open the download prompt. Unlike the boolean
+/// wrapper below, this distinguishes an in-progress download so callers can
+/// show a clear message instead of silently stopping.
+Future<OfflineModelReadiness> checkOfflineModelsReadyOrPrompt(
+  BuildContext context,
+  WidgetRef ref,
+) async {
+  final controller = ref.read(voiceAssistantControllerProvider.notifier);
+  var state = ref.read(voiceAssistantControllerProvider);
+  if (state.isDownloaded) return OfflineModelReadiness.ready;
+  if (!state.downloadStatusLoaded) {
+    await controller.refreshDownloadStatus();
+    if (!context.mounted) return OfflineModelReadiness.notReady;
+    state = ref.read(voiceAssistantControllerProvider);
+    if (state.isDownloaded) return OfflineModelReadiness.ready;
+  }
+  if (state.isDownloading) return OfflineModelReadiness.downloading;
+  await showOfflineDownloadPrompt(context, ref);
+  if (!context.mounted) return OfflineModelReadiness.notReady;
+  final latest = ref.read(voiceAssistantControllerProvider);
+  if (latest.isDownloaded) return OfflineModelReadiness.ready;
+  if (latest.isDownloading) return OfflineModelReadiness.downloading;
+  return OfflineModelReadiness.notReady;
+}
+
 /// Returns true when the offline models are ready. Otherwise refreshes the
 /// on-device status once and shows the download prompt for missing models.
 Future<bool> ensureOfflineModelsReadyOrPrompt(
   BuildContext context,
   WidgetRef ref,
 ) async {
-  final controller = ref.read(voiceAssistantControllerProvider.notifier);
-  var state = ref.read(voiceAssistantControllerProvider);
-  if (state.isDownloaded) return true;
-  if (!state.downloadStatusLoaded) {
-    await controller.refreshDownloadStatus();
-    if (!context.mounted) return false;
-    state = ref.read(voiceAssistantControllerProvider);
-    if (state.isDownloaded) return true;
-  }
-  if (state.isDownloading) return false;
-  await showOfflineDownloadPrompt(context, ref);
-  return false;
+  final readiness = await checkOfflineModelsReadyOrPrompt(context, ref);
+  return readiness == OfflineModelReadiness.ready;
 }

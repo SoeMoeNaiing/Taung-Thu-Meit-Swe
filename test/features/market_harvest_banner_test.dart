@@ -133,7 +133,7 @@ void main() {
       final bannerFinder = find.byType(MarketBanner);
       final banner = tester.widget<MarketBanner>(bannerFinder);
       expect(banner.sell, isTrue);
-      expect(banner.compact, isTrue);
+      expect(find.byKey(const Key('market_harvest_pill')), findsOneWidget);
       expect(find.text('Sell your harvest'), findsOneWidget);
 
       final rect = tester.getRect(bannerFinder);
@@ -141,8 +141,8 @@ void main() {
       // bottomInset(96) + 8 keeps the pill clear of a 96px bottom nav.
       expect(rect.bottom, closeTo(800 - 96 - 8, 0.1));
       expect(rect.left, greaterThanOrEqualTo(0));
-      expect(rect.width, lessThanOrEqualTo(236));
-      expect(rect.height, greaterThan(0));
+      expect(rect.width, lessThanOrEqualTo(200));
+      expect(rect.height, closeTo(44, 0.1));
 
       // The overlay stays fixed while the feed underneath scrolls.
       await tester.drag(find.byType(ListView), const Offset(0, -700));
@@ -205,12 +205,11 @@ void main() {
 
     expect(find.byType(MarketBanner), findsOneWidget);
     expect(find.text('သီးနှံရောင်းမည်'), findsOneWidget);
-    final banner = tester.widget<MarketBanner>(find.byType(MarketBanner));
-    expect(banner.compact, isTrue);
     final rect = tester.getRect(find.byType(MarketBanner));
     expect(rect.left, greaterThanOrEqualTo(0));
     expect(rect.right, closeTo(360 - 16, 0.1));
-    expect(rect.width, lessThanOrEqualTo(236));
+    expect(rect.width, lessThanOrEqualTo(200));
+    expect(rect.height, closeTo(44, 0.1));
     expect(tester.takeException(), isNull);
   });
 
@@ -227,11 +226,11 @@ void main() {
       final bannerFinder = find.byType(MarketBanner);
       final banner = tester.widget<MarketBanner>(bannerFinder);
       expect(banner.sell, isTrue);
-      expect(banner.compact, isFalse);
       expect(find.text('Sell your harvest'), findsOneWidget);
 
       final rect = tester.getRect(bannerFinder);
-      expect(rect.width, closeTo(296, 0.1));
+      expect(rect.width, lessThanOrEqualTo(200));
+      expect(rect.height, closeTo(44, 0.1));
       expect(rect.right, closeTo(1024 - 16, 0.1));
       expect(rect.top, closeTo(68 + 16, 0.1));
 
@@ -239,7 +238,7 @@ void main() {
       final padding = list.padding! as EdgeInsets;
       expect(padding.left, 16);
       expect(padding.top, 16 + 68);
-      expect(padding.right, 16 + 296 + 16);
+      expect(padding.right, 16 + 200 + 16);
       expect(padding.bottom, 32 + 96);
 
       // Visible listing content ends before the overlay panel starts.
