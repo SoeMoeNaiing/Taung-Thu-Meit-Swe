@@ -274,7 +274,7 @@ void main() {
         find.descendant(of: cardFinder, matching: find.byType(Image)),
       );
       final resized = image.image as ResizeImage;
-      final thumbPx = (64 * tester.view.devicePixelRatio).round();
+      final thumbPx = (52 * tester.view.devicePixelRatio).round();
       expect(resized.width, thumbPx);
       expect(resized.height, thumbPx);
     },
@@ -348,22 +348,14 @@ void main() {
     expect(find.text('ORD-PAGE-00'), findsOneWidget);
     expect(find.text('ORD-PAGE-20'), findsNothing);
 
-    await tester.drag(
-      find.byKey(const Key('orders_list')),
-      const Offset(0, -4000),
-    );
-    await tester.pumpAndSettle();
-    await tester.drag(
-      find.byKey(const Key('orders_list')),
-      const Offset(0, -4000),
-    );
-    await tester.pumpAndSettle();
+    final list = find.byKey(const Key('orders_list'));
+    for (var i = 0; i < 8 && find.text('ORD-PAGE-22').evaluate().isEmpty; i++) {
+      await tester.drag(list, const Offset(0, -1200));
+      await tester.pumpAndSettle();
+    }
     expect(find.text('ORD-PAGE-22'), findsOneWidget);
 
-    await tester.drag(
-      find.byKey(const Key('orders_list')),
-      const Offset(0, 6000),
-    );
+    await tester.drag(list, const Offset(0, 6000));
     await tester.pumpAndSettle();
     expect(find.text('23 orders'), findsOneWidget);
   });
@@ -382,6 +374,7 @@ void main() {
     expect(card, findsOneWidget);
     final farmCard = tester.widget<FarmCard>(card);
     expect(farmCard.color, colors.matteCardSurface);
+    expect(farmCard.borderColor, colors.borderSubtle);
     expect(farmCard.blur, 0);
     expect(farmCard.glow, isFalse);
     expect(
@@ -407,37 +400,36 @@ void main() {
     final name = tester.widget<Text>(
       find.descendant(of: card, matching: find.text('Fungicide Plus')),
     );
-    expect(name.style?.fontSize, 16.5);
+    expect(name.style?.fontSize, 15);
     expect(name.style?.fontWeight, FontWeight.w700);
     expect(name.style?.color, colors.textMain);
     final total = tester.widget<Text>(
       find.descendant(of: card, matching: find.text('10,000 MMK')),
     );
-    expect(total.style?.fontSize, 18);
+    expect(total.style?.fontSize, 16.5);
     expect(total.style?.fontWeight, FontWeight.w700);
     expect(total.style?.color, colors.accentHarvest);
     final shop = tester.widget<Text>(
       find.descendant(of: card, matching: find.text('Taungoo Agro')),
     );
-    expect(shop.style?.fontSize, 13);
-    final qtyDate = tester.widget<Text>(
-      find.descendant(of: card, matching: find.textContaining('2 × bottle')),
+    expect(shop.style?.fontSize, 12.5);
+    final qty = tester.widget<Text>(
+      find.descendant(of: card, matching: find.text('2 × bottle')),
     );
-    expect(qtyDate.style?.fontSize, 13);
-    expect((qtyDate.data ?? ''), contains('•'));
+    expect(qty.style?.fontSize, 12);
     final phone = tester.widget<Text>(
       find.descendant(of: card, matching: find.text('0912345678')),
     );
-    expect(phone.style?.fontSize, 13);
+    expect(phone.style?.fontSize, 12);
     final pendingPill = tester.widget<Text>(
       find.descendant(of: card, matching: find.text('Pending')),
     );
-    expect(pendingPill.style?.fontSize, 12);
+    expect(pendingPill.style?.fontSize, 11);
     expect(pendingPill.style?.fontWeight, FontWeight.w600);
     final syncPill = tester.widget<Text>(
       find.descendant(of: card, matching: find.text('Pending sync')),
     );
-    expect(syncPill.style?.fontSize, 12);
+    expect(syncPill.style?.fontSize, 11);
     expect(syncPill.style?.fontWeight, FontWeight.w600);
     expect(tester.takeException(), isNull);
   });
@@ -482,7 +474,7 @@ void main() {
         expect(text.overflow, TextOverflow.visible);
         expect(text.softWrap, isTrue);
         final style = text.style!;
-        expect(style.fontSize, 13);
+        expect(style.fontSize, 12.5);
         expect(style.fontWeight, FontWeight.w600);
         expect(style.color, AppColors.light.textMain);
         expect(
@@ -561,11 +553,10 @@ void main() {
       expect(find.byKey(const Key('cancel_order_cancelled-1')), findsNothing);
 
       final cancelFinder = find.byKey(const Key('cancel_order_pending-online'));
-      expect(tester.getSize(cancelFinder).height, 48);
+      expect(tester.getSize(cancelFinder).height, 44);
       final button = tester.widget<OutlinedButton>(cancelFinder);
       expect(button.onPressed, isNotNull);
-      final shape = button.style?.shape?.resolve({}) as RoundedRectangleBorder;
-      expect(shape.borderRadius, BorderRadius.circular(14));
+      expect(button.style?.shape?.resolve({}), isA<StadiumBorder>());
       expect(
         button.style?.foregroundColor?.resolve({}),
         Theme.of(tester.element(cancelFinder)).colorScheme.error,
@@ -591,13 +582,13 @@ void main() {
     expect(find.text('Cancel this order?'), findsOneWidget);
     expect(
       tester.getSize(find.byKey(const Key('keep_order_button'))).height,
-      48,
+      44,
     );
     expect(
       tester
           .getSize(find.byKey(const Key('confirm_cancel_order_button')))
           .height,
-      48,
+      44,
     );
 
     await tester.tap(find.byKey(const Key('keep_order_button')));

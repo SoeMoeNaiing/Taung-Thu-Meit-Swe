@@ -441,12 +441,15 @@ void main() {
       expect(find.text('Order ID'), findsOneWidget);
       final idFinder = find.text(longId);
       expect(idFinder, findsOneWidget);
+      final heading = tester.widget<Text>(find.text('Order ID'));
+      expect(heading.style?.fontSize, 10);
+      expect(heading.style?.fontWeight, FontWeight.w600);
       final text = tester.widget<Text>(idFinder);
       expect(text.maxLines, isNull);
       expect(text.overflow, TextOverflow.visible);
       expect(text.softWrap, isTrue);
       final style = text.style!;
-      expect(style.fontSize, 13);
+      expect(style.fontSize, 12.5);
       expect(style.fontWeight, FontWeight.w600);
       expect(style.color, AppColors.light.textMain);
       expect(style.fontFeatures, contains(const FontFeature.tabularFigures()));

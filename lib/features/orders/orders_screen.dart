@@ -471,16 +471,22 @@ class _OrderCard extends StatelessWidget {
         : DateTime.tryParse(order.createdAt!)?.toLocal();
     final dateLabel = created == null ? null : _formatDate(context, created);
     final status = _OrderStatusStyle.of(context, order.status);
-    final thumbPx = (64 * MediaQuery.devicePixelRatioOf(context)).round();
+    final thumbPx = (52 * MediaQuery.devicePixelRatioOf(context)).round();
     final mutedStyle = Theme.of(context).textTheme.bodySmall
-        ?.copyWith(color: colors.textMuted, fontSize: 13, height: 1.2);
+        ?.copyWith(color: colors.textMuted, fontSize: 12, height: 1.2);
     final pillStyle = Theme.of(context).textTheme.labelSmall
-        ?.copyWith(fontSize: 12, fontWeight: FontWeight.w600, height: 1.2);
+        ?.copyWith(fontSize: 11, fontWeight: FontWeight.w600, height: 1.2);
+    final quantityLabel = '${order.quantity} ×${unit.isEmpty ? '' : ' $unit'}';
+    final phoneLabel = order.hasFarmerPhone
+        ? order.farmerPhone!.trim()
+        : context.tr('Phone not recorded', 'ဖုန်းနံပါတ် မမှတ်တမ်းတင်ရသေးပါ');
 
     return FarmCard(
       key: Key('order_card_${order.id}'),
       color: colors.matteCardSurface,
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      borderColor: colors.borderSubtle,
+      padding: const EdgeInsets.all(10),
+      radius: 16,
       blur: 0,
       glow: false,
       child: Column(
@@ -489,10 +495,16 @@ class _OrderCard extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(12),
-                child: SizedBox.square(
-                  dimension: 64,
+              Container(
+                width: 52,
+                height: 52,
+                decoration: BoxDecoration(
+                  color: colors.leafSurfaceAlt,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: colors.borderSubtle),
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(11),
                   child: AppwriteFileImage(
                     fileId: product?.imageFileId,
                     remoteUrl: product?.photoUrl,
@@ -502,34 +514,76 @@ class _OrderCard extends StatelessWidget {
                   ),
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 10),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      product?.name ?? context.tr('Product', 'ပစ္စည်း'),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                        color: colors.textMain,
-                        fontSize: 16.5,
-                        fontWeight: FontWeight.w700,
-                        height: 1.2,
-                      ),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            product?.name ?? context.tr('Product', 'ပစ္စည်း'),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.titleSmall
+                                ?.copyWith(
+                                  color: colors.textMain,
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w700,
+                                  height: 1.2,
+                                ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          formatMmk(order.totalMmk),
+                          maxLines: 1,
+                          style: Theme.of(context).textTheme.titleSmall
+                              ?.copyWith(
+                                color: colors.accentHarvest,
+                                fontSize: 16.5,
+                                fontWeight: FontWeight.w700,
+                                height: 1.15,
+                              ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 3),
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.storefront_outlined,
+                          size: 13,
+                          color: colors.textMuted,
+                        ),
+                        const SizedBox(width: 3),
+                        Expanded(
+                          child: Text(
+                            shopName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: mutedStyle?.copyWith(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 4),
                     Wrap(
-                      spacing: 6,
-                      runSpacing: 4,
+                      spacing: 5,
+                      runSpacing: 3,
                       children: [
                         FarmPill(
                           label: status.label,
                           foreground: status.foreground,
                           background: status.background,
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 3,
+                            horizontal: 7,
+                            vertical: 2.5,
                           ),
                           labelStyle: pillStyle?.copyWith(
                             color: status.foreground,
@@ -542,8 +596,8 @@ class _OrderCard extends StatelessWidget {
                             foreground: colors.accentHarvest,
                             background: colors.accentHarvestTint,
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 3,
+                              horizontal: 7,
+                              vertical: 2.5,
                             ),
                             labelStyle: pillStyle?.copyWith(
                               color: colors.accentHarvest,
@@ -551,104 +605,66 @@ class _OrderCard extends StatelessWidget {
                           ),
                       ],
                     ),
-                    const SizedBox(height: 4),
-                    FarmInfoRow(
-                      icon: Icons.storefront_outlined,
-                      text: shopName,
-                      iconSize: 14,
-                      gap: 4,
-                      textStyle: mutedStyle?.copyWith(
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        Expanded(
-                          child: Text(
-                            [
-                              '${order.quantity} ×',
-                              if (unit.isNotEmpty) unit,
-                              if (dateLabel != null) '• $dateLabel',
-                            ].join(' '),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: mutedStyle,
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          formatMmk(order.totalMmk),
-                          style: Theme.of(context).textTheme.titleSmall
-                              ?.copyWith(
-                                color: colors.accentHarvest,
-                                fontSize: 18,
-                                fontWeight: FontWeight.w700,
-                                height: 1.2,
-                              ),
-                        ),
-                      ],
-                    ),
                   ],
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 8),
-          Row(
+          const SizedBox(height: 7),
+          Wrap(
+            spacing: 5,
+            runSpacing: 4,
             children: [
-              Icon(Icons.phone_outlined, size: 14, color: colors.textMuted),
-              const SizedBox(width: 4),
-              Expanded(
-                child: Text(
-                  order.hasFarmerPhone
-                      ? order.farmerPhone!.trim()
-                      : context.tr(
-                          'Phone not recorded',
-                          'ဖုန်းနံပါတ် မမှတ်တမ်းတင်ရသေးပါ',
-                        ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+              _OrderMetaItem(
+                icon: Icons.inventory_2_outlined,
+                text: quantityLabel,
+                style: mutedStyle,
+              ),
+              if (dateLabel != null)
+                _OrderMetaItem(
+                  icon: Icons.schedule_rounded,
+                  text: dateLabel,
                   style: mutedStyle,
                 ),
+              _OrderMetaItem(
+                icon: Icons.phone_outlined,
+                text: phoneLabel,
+                style: mutedStyle,
               ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 7),
           FarmOrderIdBlock(
             orderId: order.orderId,
             copyButtonKey: Key('copy_order_id_${order.id}'),
           ),
           if (order.canCancel) ...[
             const SizedBox(height: 6),
-            SizedBox(
-              height: 48,
+            Align(
+              alignment: Alignment.centerRight,
               child: OutlinedButton.icon(
                 key: Key('cancel_order_${order.id}'),
                 onPressed: cancelling ? null : onCancel,
                 style: OutlinedButton.styleFrom(
                   foregroundColor: Theme.of(context).colorScheme.error,
                   disabledForegroundColor: colors.textMuted,
+                  backgroundColor: Theme.of(context).colorScheme.error
+                      .withValues(alpha: 0.04),
                   side: BorderSide(
                     color: Theme.of(context).colorScheme.error
-                        .withValues(alpha: cancelling ? 0.25 : 0.55),
-                    width: 1.2,
+                        .withValues(alpha: cancelling ? 0.2 : 0.4),
+                    width: 1,
                   ),
-                  minimumSize: const Size(0, 48),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 10,
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
+                  minimumSize: const Size(0, 44),
+                  padding: const EdgeInsets.symmetric(horizontal: 11),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  shape: const StadiumBorder(),
                 ),
-                icon: const Icon(Icons.close_rounded, size: 19),
+                icon: const Icon(Icons.close_rounded, size: 15),
                 label: Text(
                   context.tr('Cancel order', 'အော်ဒါ ပယ်ဖျက်မည်'),
                   style: const TextStyle(
-                    fontSize: 14,
+                    fontSize: 12.5,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -663,6 +679,27 @@ class _OrderCard extends StatelessWidget {
   String _formatDate(BuildContext context, DateTime date) {
     final material = MaterialLocalizations.of(context);
     return '${material.formatMediumDate(date)} · ${material.formatTimeOfDay(TimeOfDay.fromDateTime(date))}';
+  }
+}
+
+class _OrderMetaItem extends StatelessWidget {
+  const _OrderMetaItem({required this.icon, required this.text, this.style});
+
+  final IconData icon;
+  final String text;
+  final TextStyle? style;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = style?.color ?? context.appColors.textMuted;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 12.5, color: color),
+        const SizedBox(width: 3),
+        Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: style),
+      ],
+    );
   }
 }
 
@@ -740,8 +777,20 @@ class _CancelOrderDialogState extends State<_CancelOrderDialog> {
       canPop: !_busy,
       child: AlertDialog(
         key: const Key('cancel_order_dialog'),
+        backgroundColor: colors.bgSurface,
+        surfaceTintColor: Colors.transparent,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+        titlePadding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
+        contentPadding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+        actionsPadding: const EdgeInsets.fromLTRB(14, 8, 14, 12),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
         title: Text(
           context.tr('Cancel this order?', 'ဤအော်ဒါကို ပယ်ဖျက်မည်လား။'),
+          style: Theme.of(context).textTheme.titleMedium?.copyWith(
+            color: colors.textMain,
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
+          ),
         ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -752,16 +801,22 @@ class _CancelOrderDialogState extends State<_CancelOrderDialog> {
                 'Reserved stock will be restored. This cannot be undone.',
                 'သိမ်းဆည်းထားသော လက်ကျန်ကို ပြန်ထည့်ပေးပါမည်။ ပြန်ပြင်၍ မရနိုင်ပါ။',
               ),
-              style: Theme.of(context).textTheme.bodyMedium
-                  ?.copyWith(color: colors.textMuted),
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: colors.textMuted,
+                fontSize: 13,
+                height: 1.4,
+              ),
             ),
             if (_error != null) ...[
-              const SizedBox(height: 10),
+              const SizedBox(height: 8),
               Text(
                 _error!,
                 key: const Key('cancel_order_error'),
-                style: Theme.of(context).textTheme.bodySmall
-                    ?.copyWith(color: errorColor, fontWeight: FontWeight.w600),
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: errorColor,
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ],
           ],
@@ -771,9 +826,15 @@ class _CancelOrderDialogState extends State<_CancelOrderDialog> {
             key: const Key('keep_order_button'),
             onPressed: _busy ? null : () => Navigator.of(context).pop(),
             style: OutlinedButton.styleFrom(
-              minimumSize: const Size(0, 48),
+              minimumSize: const Size(0, 44),
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              textStyle: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+              ),
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(12),
               ),
             ),
             child: Text(context.tr('Keep order', 'အော်ဒါ ချန်ထားမည်')),
@@ -784,16 +845,22 @@ class _CancelOrderDialogState extends State<_CancelOrderDialog> {
             style: FilledButton.styleFrom(
               backgroundColor: errorColor,
               foregroundColor: Theme.of(context).colorScheme.onError,
-              minimumSize: const Size(0, 48),
+              minimumSize: const Size(0, 44),
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              textStyle: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+              ),
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(12),
               ),
             ),
             child: _busy
                 ? SizedBox.square(
-                    dimension: 18,
+                    dimension: 16,
                     child: CircularProgressIndicator(
-                      strokeWidth: 2.2,
+                      strokeWidth: 2,
                       color: Theme.of(context).colorScheme.onError,
                     ),
                   )

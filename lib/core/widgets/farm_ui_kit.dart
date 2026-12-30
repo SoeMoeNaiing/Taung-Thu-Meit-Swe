@@ -1261,7 +1261,7 @@ class FarmOrderIdBlock extends StatelessWidget {
     if (value.isEmpty) return const SizedBox.shrink();
     final heading = label ?? context.tr('Order ID', 'အော်ဒါ နံပါတ်');
     return Container(
-      padding: const EdgeInsets.fromLTRB(10, 0, 4, 0),
+      padding: const EdgeInsets.fromLTRB(9, 4, 2, 4),
       decoration: BoxDecoration(
         color: colors.leafSurfaceAlt,
         borderRadius: BorderRadius.circular(12),
@@ -1278,7 +1278,7 @@ class FarmOrderIdBlock extends StatelessWidget {
                   heading,
                   style: Theme.of(context).textTheme.labelSmall?.copyWith(
                     color: colors.textMuted,
-                    fontSize: 11,
+                    fontSize: 10,
                     fontWeight: FontWeight.w600,
                     height: 1.2,
                   ),
@@ -1290,7 +1290,7 @@ class FarmOrderIdBlock extends StatelessWidget {
                   overflow: TextOverflow.visible,
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                     color: colors.textMain,
-                    fontSize: 13,
+                    fontSize: 12.5,
                     fontWeight: FontWeight.w600,
                     height: 1.25,
                     fontFeatures: const [FontFeature.tabularFigures()],
@@ -1299,7 +1299,7 @@ class FarmOrderIdBlock extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(width: 4),
+          const SizedBox(width: 2),
           SizedBox.square(
             dimension: 44,
             child: IconButton(
@@ -1307,16 +1307,16 @@ class FarmOrderIdBlock extends StatelessWidget {
               tooltip: context.tr('Copy order ID', 'အော်ဒါ နံပါတ် ကူးယူရန်'),
               onPressed: () => _copy(context),
               padding: EdgeInsets.zero,
-              iconSize: 19,
+              iconSize: 18,
               style: IconButton.styleFrom(
                 foregroundColor: colors.brandStrong,
-                backgroundColor: colors.brandTint,
+                backgroundColor: Colors.transparent,
                 minimumSize: const Size.square(44),
                 maximumSize: const Size.square(44),
                 padding: EdgeInsets.zero,
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(10),
                 ),
               ),
               icon: const Icon(Icons.copy_rounded),
