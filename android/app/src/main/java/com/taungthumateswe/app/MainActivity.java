@@ -1,4 +1,4 @@
-package com.example.taung_thu_meit_swe;
+package com.taungthumateswe.app;
 
 import io.flutter.embedding.android.FlutterActivity;
 

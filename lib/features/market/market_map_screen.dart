@@ -188,7 +188,7 @@ class _MarketMapScreenState extends State<MarketMapScreen> {
                     TileLayer(
                       urlTemplate:
                           'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                      userAgentPackageName: 'com.example.taung_thu_meit_swe',
+                      userAgentPackageName: 'com.taungthumateswe.app',
                       tileProvider: widget.tileProvider,
                       maxNativeZoom: 19,
                       errorTileCallback: _onTileError,

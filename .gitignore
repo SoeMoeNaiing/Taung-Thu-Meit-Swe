@@ -69,3 +69,6 @@ android/.gradle/
 android/build/
 linux/flutter/ephemeral/
 linux/build/
+
+# Local release artifacts
+/release/

@@ -1,4 +1,4 @@
-# taung_thu_meit_swe
+# Taung Thu Mate Swe
 
 A new Flutter project.
 
@@ -25,3 +25,20 @@ Offline disease image analysis reuses the same cached bundle and shared
 llama.cpp engine, so no OpenRouter key or network access is required.
 See [offline voice setup and verification](DECISIONS/ADR-011-nara-offline-inference.md).
 See [model selection and response-quality limitations](DECISIONS/ADR-013-offline-model-selection.md).
+
+## Android release build
+
+Release APKs are built directly with Flutter (not the internal `tool/build_team_apk.py`
+helper) and include the runtime configuration from `config/dart_defines.json`:
+
+```bash
+flutter build apk --release \
+  --dart-define-from-file=config/dart_defines.json \
+  --obfuscate \
+  --split-debug-info=build/symbols/taung-thu-mate-swe \
+  --extra-gen-snapshot-options=--strip
+```
+
+Release signing reads `android/key.properties` and the referenced keystore
+(both gitignored; keep backups safe for future updates). The APK display name is
+`Taung Thu Mate Swe`.
