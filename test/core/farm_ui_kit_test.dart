@@ -33,7 +33,7 @@ void main() {
       expect(colors.accentHarvestTint, const Color(0xFFFBEFD9));
       expect(colors.accentInfo, const Color(0xFF176F96));
       expect(colors.accentInfoTint, const Color(0xFFE1F1F7));
-      expect(colors.matteCardSurface, const Color(0xFFE4EDE6));
+      expect(colors.matteCardSurface, const Color(0xFFFBFCFA));
       expect(
         colors.copyWith(brandPrimary: Colors.black).brandPrimary,
         Colors.black,
@@ -73,7 +73,7 @@ void main() {
       expect(dark.ambientGlowSecondary, const Color(0x1F7CAEBF));
       expect(dark.accentInfo, const Color(0xFF7CAEBF));
       expect(dark.accentInfoTint, const Color(0xFF1B2C33));
-      expect(dark.matteCardSurface, const Color(0xFF1B261F));
+      expect(dark.matteCardSurface, const Color(0xFF1A241E));
       expect(dark.heroStart, const Color(0xFF274B39));
       expect(dark.heroEnd, const Color(0xFF1F3B2E));
       expect(dark.onHero, const Color(0xFFE7EFE9));

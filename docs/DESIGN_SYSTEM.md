@@ -62,7 +62,7 @@ stays readable. SnackBar action text uses `brandTint` in light mode and
 Light tokens:
 
 - `bgPage`: `#F3F6F2`, `bgSurface`: `#FFFFFF`, `leafSurfaceAlt`: `#F8FAF7`
-- `matteCardSurface`: `#E4EDE6` (calm flat surface for product and order cards)
+- `matteCardSurface`: `#FBFCFA` (clean solid surface for product and order cards)
 - `leafMist50`: `#EAF1EB`, `leafMint200`: `#C9DECF`, `brandTint`: `#DCEBE0`
 - `brandPrimary`: medium green `#2F7D5B`, `brandStrong`: `#1E5B42`
 - `onBrand`: `#FFFFFF`, `leafMid`: `#2F7D5B`
@@ -79,7 +79,7 @@ Light tokens:
 Dark tokens:
 
 - `bgPage`: calm forest ink (`#111713`), `bgSurface`: raised pine (`#171F1A`)
-- `matteCardSurface`: `#1B261F` (calm flat surface for product and order cards)
+- `matteCardSurface`: `#1A241E` (clean solid surface for product and order cards)
 - `leafSurfaceAlt`: `#141B16`, `leafMist50`: `#1C2720`,
   `leafMint200`: `#2A3A30`, `brandTint`: `#22362A`
 - `brandPrimary`: muted sage `#5F9C7D`, `brandStrong`: `#73A188`,
@@ -108,7 +108,7 @@ with a default 12px `BackdropFilter` blur, a restrained diagonal
 with `blur: 0`: a flat, solid `BoxDecoration` that uses the supplied `color`
 directly (no 64% alpha wash), with no gradient sheen, glow, shadow, or
 `BackdropFilter`. Product and order cards pass the semantic
-`matteCardSurface` token (light `#E4EDE6`, dark `#1B261F`) so dense lists stay
+`matteCardSurface` token (light `#FBFCFA`, dark `#1A241E`) so dense lists stay
 calm and cheap to scroll. The full-bleed hero also carries a very faint radial
 highlight behind its content. Bottom sheets stay solid (`bgSurface`) for
 readability; all tappable cards keep the same 44dp+ targets and readable
