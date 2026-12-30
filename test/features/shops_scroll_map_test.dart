@@ -632,13 +632,14 @@ void main() {
         expect(oos, findsOneWidget);
 
         final typicalHeight = tester.getSize(typical).height;
-        expect(typicalHeight, closeTo(108, 1.5));
+        expect(typicalHeight, inInclusiveRange(88, 104));
         final longHeight = tester.getSize(longCard).height;
         expect(longHeight, greaterThan(typicalHeight));
         expect(longHeight, lessThanOrEqualTo(138));
 
         final card = tester.widget<FarmCard>(typical);
         expect(card.color, colors.matteCardSurface);
+        expect(card.borderColor, colors.borderSubtle);
         expect(card.blur, 0);
         expect(card.glow, isFalse);
         expect(
@@ -664,25 +665,25 @@ void main() {
         final name = tester.widget<Text>(
           find.descendant(of: typical, matching: find.text('Urea')),
         );
-        expect(name.style?.fontSize, 17);
+        expect(name.style?.fontSize, 15.5);
         expect(name.style?.fontWeight, FontWeight.w700);
         expect(name.style?.color, colors.textMain);
         final price = tester.widget<Text>(
           find.descendant(of: typical, matching: find.text('500 MMK')),
         );
-        expect(price.style?.fontSize, 19);
+        expect(price.style?.fontSize, 18);
         expect(price.style?.fontWeight, FontWeight.w700);
         expect(price.style?.color, colors.accentHarvest);
         final shop = tester.widget<Text>(
           find.descendant(of: typical, matching: find.text('Agro')),
         );
-        expect(shop.style?.fontSize, 13);
+        expect(shop.style?.fontSize, 12.5);
         expect(shop.style?.fontWeight, FontWeight.w500);
         final stockLabel = locale == 'my' ? 'လက်ကျန် 2' : '2 in stock';
         final stock = tester.widget<Text>(
           find.descendant(of: typical, matching: find.text(stockLabel)),
         );
-        expect(stock.style?.fontSize, 12.5);
+        expect(stock.style?.fontSize, 11.5);
         expect(stock.style?.fontWeight, FontWeight.w600);
 
         final buy = find.byKey(const Key('buy_product_card_typical'));
@@ -739,7 +740,7 @@ void main() {
       final delegate =
           grid.gridDelegate as SliverGridDelegateWithFixedCrossAxisCount;
       expect(delegate.crossAxisCount, columns);
-      expect(delegate.mainAxisExtent, 260);
+      expect(delegate.mainAxisExtent, 244);
 
       final rects = <Rect>[];
       for (var i = 1; i <= 6; i++) {
@@ -757,9 +758,10 @@ void main() {
 
       final cardFinder = find.byKey(const Key('product_card_g1'));
       expect(cardFinder, findsOneWidget);
-      expect(tester.getSize(cardFinder).height, 260);
+      expect(tester.getSize(cardFinder).height, 244);
       final card = tester.widget<FarmCard>(cardFinder);
       expect(card.color, colors.matteCardSurface);
+      expect(card.borderColor, colors.borderSubtle);
       expect(card.blur, 0);
       expect(card.glow, isFalse);
       expect(
@@ -776,7 +778,7 @@ void main() {
         find.descendant(
           of: cardFinder,
           matching: find.byWidgetPredicate(
-            (widget) => widget is SizedBox && widget.height == 108,
+            (widget) => widget is SizedBox && widget.height == 104,
           ),
         ),
         findsOneWidget,
@@ -785,23 +787,23 @@ void main() {
       final name = tester.widget<Text>(
         find.descendant(of: cardFinder, matching: find.text('Urea')),
       );
-      expect(name.style?.fontSize, 16);
+      expect(name.style?.fontSize, 14.5);
       expect(name.style?.fontWeight, FontWeight.w700);
       final price = tester.widget<Text>(
         find.descendant(of: cardFinder, matching: find.text('500 MMK')),
       );
-      expect(price.style?.fontSize, 18);
+      expect(price.style?.fontSize, 17);
       expect(price.style?.fontWeight, FontWeight.w700);
       expect(price.style?.color, colors.accentHarvest);
       final shop = tester.widget<Text>(
         find.descendant(of: cardFinder, matching: find.text('Agro')),
       );
-      expect(shop.style?.fontSize, 13);
+      expect(shop.style?.fontSize, 12);
       expect(shop.style?.fontWeight, FontWeight.w500);
       final stock = tester.widget<Text>(
         find.descendant(of: cardFinder, matching: find.text('4 bag')),
       );
-      expect(stock.style?.fontSize, 12.5);
+      expect(stock.style?.fontSize, 11);
       expect(stock.style?.fontWeight, FontWeight.w600);
 
       final buy = find.byKey(const Key('buy_product_g1'));

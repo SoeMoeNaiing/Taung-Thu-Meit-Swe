@@ -243,20 +243,23 @@ semantic text tokens.
   recompute filters. Product detail, shop detail, and filter sheets are solid
   with drag handles and keys `shops_product_detail_sheet`,
   `shops_shop_detail_sheet`, and `shops_filters_sheet`.
-- **Product cards:** product list and grid cards use the semantic
-  `matteCardSurface` token as a flat, solid matte surface (`FarmCard` with
-  `blur: 0, glow: false`): no glow, blur, gradient sheen, or shadow. Both keep
-  existing keys (`product_card_<id>`, `buy_product_<id>`) and fit 360px in
-  English and Myanmar without overflow.
-  - **Phone list:** compact single-row cards, typically ~108dp tall with a
-    ~138dp ceiling for long Myanmar names; 76dp rounded thumbnail, 10dp padding,
-    radius 16. Typography: product name 17 w700 `textMain`, price 19 w700
-    `accentHarvest`, shop 13 w500, stock 12.5 w600, out-of-stock overlay label
-    12 w700.
-  - **Wide grid:** `SliverGrid` with `mainAxisExtent: 260`, a 108dp image, and
-    2 / 3 / 4 columns at 720 / 860 / 1100px. Typography: name 16 w700
-    `textMain`, price 18 w700 `accentHarvest`, shop 13 w500, stock 12.5 w600,
-    out-of-stock label 12 w700.
+- **Product cards:** product list and grid cards use the clean solid
+  `matteCardSurface` token (`#FBFCFA` light / `#1A241E` dark) with a hairline
+  `borderSubtle` border (`FarmCard` with `blur: 0, glow: false`): no glow,
+  blur, gradient sheen, or shadow. Glass accents stay on headers/summary
+  surfaces only. Both cards keep existing keys (`product_card_<id>`,
+  `buy_product_<id>`) and fit 360px in English and Myanmar without overflow.
+  - **Phone list:** compact single-row cards, typically ~92–100dp tall with a
+    ~138dp ceiling for long Myanmar names; 68dp rounded thumbnail (with hairline
+    border and soft image well), 10dp padding, radius 16. Typography: product
+    name 15.5 w700 `textMain`, price 18 w700 `accentHarvest`, shop 12.5 w500,
+    stock in a small rounded `leafMist50` pill at 11.5 w600, out-of-stock
+    overlay label 12 w700.
+  - **Wide grid:** `SliverGrid` with `mainAxisExtent: 244`, a 104dp image well,
+    and 2 / 3 / 4 columns at 720 / 860 / 1100px. Typography: name 14.5 w700
+    `textMain`, price 17 w700 `accentHarvest`, shop 12 w500, stock 11 w600,
+    out-of-stock label 12 w700. Price and stock are anchored bottom-left with
+    the buy button bottom-right.
   - **Buy action:** one 48×48 rounded-rectangle icon-only bag button per card
     (`FarmIconActionButton` pattern, 14dp radius) with a tooltip and semantics
     label (`Buy now` / `ယခုဝယ်မည်` when available; out-of-stock status label
