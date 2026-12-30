@@ -192,8 +192,11 @@ semantic text tokens.
 - **Home alignment:** top-bar controls share one vertical centerline; the
   Today card header and body use matching 16px inner side gutters; the three
   quick-action cards sit in an `IntrinsicHeight` row with stretched equal
-  heights and top-aligned icon slots so every card aligns top and bottom and
-  all icons share one baseline in EN and MY, even when labels wrap differently.
+  heights, full-width centered content, and top-aligned icon slots so every
+  card aligns top and bottom and all icons share one baseline in EN and MY.
+  Quick-action labels clear inherited tracking so the bundled EN and MY labels
+  stay on one line at 360dp and keep balanced vertical padding; wrapping still
+  works at larger text scales via `maxLines: 2`.
 - **Labels:** Home / Shops / Market / Records in English; ပင်မ / ဆိုင်များ /
   ဈေးကွက် / မှတ်တမ်း in Myanmar.
 

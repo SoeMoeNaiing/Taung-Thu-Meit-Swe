@@ -2020,10 +2020,10 @@ class _QuickAction extends StatelessWidget {
       shadow: false,
       padding: EdgeInsets.zero,
       onTap: onTap,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 76),
+      child: SizedBox(
+        width: double.infinity,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 12),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.start,
             crossAxisAlignment: CrossAxisAlignment.center,
@@ -2047,6 +2047,10 @@ class _QuickAction extends StatelessWidget {
                   fontWeight: FontWeight.w600,
                   fontSize: 12,
                   height: 1.22,
+                  // Keep the bundled EN and MY labels on one line at 360dp;
+                  // inherited label tracking otherwise pushes "Buy supplies"
+                  // past the card's inner width.
+                  letterSpacing: 0,
                 ),
               ),
             ],

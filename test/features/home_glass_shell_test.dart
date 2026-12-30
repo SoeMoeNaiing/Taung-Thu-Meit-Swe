@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:appwrite/models.dart' as models;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -157,7 +159,25 @@ Finder _shopsScrollable() {
       .first;
 }
 
+Future<ByteData> _fontBytes(String path) =>
+    Future.value(ByteData.sublistView(File(path).readAsBytesSync()));
+
+Future<void> _loadBundledFonts() async {
+  final noto = FontLoader('NotoSans');
+  for (final name in ['Regular', 'Medium', 'SemiBold', 'Bold']) {
+    noto.addFont(_fontBytes('assets/fonts/NotoSans-$name.ttf'));
+  }
+  await noto.load();
+  final myanmar = FontLoader('NotoSansMyanmar');
+  for (final name in ['Regular', 'Medium', 'SemiBold', 'Bold']) {
+    myanmar.addFont(_fontBytes('assets/fonts/NotoSansMyanmar-$name.ttf'));
+  }
+  await myanmar.load();
+}
+
 void main() {
+  setUpAll(_loadBundledFonts);
+
   for (final locale in ['en', 'my']) {
     testWidgets('Home title clears language and settings controls ($locale)', (
       tester,
@@ -298,10 +318,17 @@ void main() {
           find.byKey(const Key('quick_sell_produce_button')),
           find.byKey(const Key('quick_records_button')),
         ];
+        final cardRects = [for (final card in cards) tester.getRect(card)];
         final iconRects = [
           for (final card in cards)
             tester.getRect(
               find.descendant(of: card, matching: find.byType(FarmIconBadge)),
+            ),
+        ];
+        final labelRects = [
+          for (final card in cards)
+            tester.getRect(
+              find.descendant(of: card, matching: find.byType(Text)),
             ),
         ];
         for (var i = 0; i < cards.length; i++) {
@@ -310,9 +337,17 @@ void main() {
             iconRects[i].center.dy,
             closeTo(iconRects.first.center.dy, 0.6),
           );
+          expect(iconRects[i].center.dx, closeTo(cardRects[i].center.dx, 0.6));
+
+          // Bundled EN and MY labels fit on one line at 360dp, share the same
+          // baseline, and stay centered with balanced vertical padding.
+          expect(labelRects[i].height, lessThan(20));
+          expect(labelRects[i].height, closeTo(labelRects.first.height, 0.6));
+          expect(labelRects[i].top, closeTo(labelRects.first.top, 0.6));
+          expect(labelRects[i].center.dx, closeTo(cardRects[i].center.dx, 0.6));
           expect(
-            iconRects[i].center.dx,
-            closeTo(tester.getRect(cards[i]).center.dx, 0.6),
+            iconRects[i].top - cardRects[i].top,
+            closeTo(cardRects[i].bottom - labelRects[i].bottom, 1.0),
           );
         }
       },
