@@ -30,6 +30,52 @@ class OrderRow {
 
   bool get hasFarmerPhone => (farmerPhone ?? '').trim().isNotEmpty;
 
+  bool get isCancelledStatus {
+    final normalized = status.trim().toLowerCase();
+    return normalized == 'cancelled' ||
+        normalized == 'canceled' ||
+        normalized == 'rejected';
+  }
+
+  /// Pending online orders and queued offline orders can be cancelled;
+  /// confirmed, completed, and already-cancelled orders cannot.
+  bool get canCancel {
+    final normalized = status.trim().toLowerCase();
+    return normalized.isEmpty || normalized == 'pending';
+  }
+
+  OrderRow copyWith({
+    String? id,
+    String? orderId,
+    String? ownerUserId,
+    String? shopId,
+    String? itemId,
+    int? quantity,
+    int? totalMmk,
+    String? status,
+    String? createdAt,
+    String? farmerPhone,
+    String? regionId,
+    String? townId,
+    bool? queued,
+  }) {
+    return OrderRow(
+      id: id ?? this.id,
+      orderId: orderId ?? this.orderId,
+      ownerUserId: ownerUserId ?? this.ownerUserId,
+      shopId: shopId ?? this.shopId,
+      itemId: itemId ?? this.itemId,
+      quantity: quantity ?? this.quantity,
+      totalMmk: totalMmk ?? this.totalMmk,
+      status: status ?? this.status,
+      createdAt: createdAt ?? this.createdAt,
+      farmerPhone: farmerPhone ?? this.farmerPhone,
+      regionId: regionId ?? this.regionId,
+      townId: townId ?? this.townId,
+      queued: queued ?? this.queued,
+    );
+  }
+
   const OrderRow({
     required this.id,
     required this.orderId,
@@ -491,6 +537,180 @@ class ShopOrderRepository {
         );
       } catch (_) {
         // The transaction may already have expired or rolled back.
+      }
+      rethrow;
+    }
+  }
+
+  /// Cancels a pending order owned by [userId]. Queued offline orders are
+  /// removed from the sync queue and cached as cancelled locally. Online
+  /// pending orders are cancelled atomically: the order row is marked
+  /// `cancelled`, its reserved stock is restored, and a best-effort reversal
+  /// entry is appended to the inventory ledger.
+  Future<OrderRow> cancelOrder({
+    required String userId,
+    required String rowId,
+  }) async {
+    final uid = userId.trim();
+    if (uid.isEmpty) {
+      throw const OrderException(
+        'missing_user',
+        'Your farmer profile is not ready yet.',
+      );
+    }
+    final rid = rowId.trim();
+    if (rid.isEmpty) {
+      throw const OrderException('not_found', 'This order no longer exists.');
+    }
+    final store = _localStore;
+    if (store != null) {
+      final queued = store.readQueue(uid);
+      final index = queued.indexWhere((row) => row.id == rid);
+      if (index >= 0) {
+        final order = queued[index];
+        final owner = order.ownerUserId.trim().isEmpty
+            ? uid
+            : order.ownerUserId.trim();
+        if (owner != uid) {
+          throw const OrderException(
+            'not_owner',
+            'You can only cancel your own orders.',
+          );
+        }
+        if (!order.canCancel) {
+          throw const OrderException(
+            'not_cancellable',
+            'Only pending orders can be cancelled.',
+          );
+        }
+        final cancelled = order.copyWith(status: 'cancelled', queued: false);
+        try {
+          await store.removeQueued(uid, rid);
+          await store.upsertCache(uid, cancelled);
+        } catch (_) {
+          // Local persistence is best effort.
+        }
+        _notifyLocalChange();
+        return cancelled;
+      }
+    }
+
+    models.Transaction? transaction;
+    try {
+      transaction = await _tables.createTransaction();
+      final models.Row current;
+      try {
+        current = await _tables.getRow(
+          databaseId: AppwriteConfig.databaseId,
+          tableId: AppwriteConfig.shopOrdersCollectionId,
+          rowId: rid,
+          transactionId: transaction.$id,
+        );
+      } on AppwriteException catch (error) {
+        if (error.code == 404) {
+          throw const OrderException(
+            'not_found',
+            'This order no longer exists.',
+          );
+        }
+        rethrow;
+      }
+      final order = OrderRow.fromRow(current.data, current.$id);
+      if (order.ownerUserId.trim() != uid) {
+        throw const OrderException(
+          'not_owner',
+          'You can only cancel your own orders.',
+        );
+      }
+      if (!order.canCancel) {
+        throw const OrderException(
+          'not_cancellable',
+          'Only pending orders can be cancelled.',
+        );
+      }
+      final quantity = order.quantity;
+      if (quantity > 0 && order.itemId.trim().isNotEmpty) {
+        var productFound = true;
+        int? liveStock;
+        try {
+          final productRow = await _tables.getRow(
+            databaseId: AppwriteConfig.databaseId,
+            tableId: kProductsTableId,
+            rowId: order.itemId,
+            transactionId: transaction.$id,
+          );
+          liveStock = (productRow.data['stock'] as num?)?.toInt();
+        } on AppwriteException catch (error) {
+          if (error.code != 404) rethrow;
+          productFound = false;
+        }
+        if (productFound && liveStock != null) {
+          await _tables.updateRow(
+            databaseId: AppwriteConfig.databaseId,
+            tableId: kProductsTableId,
+            rowId: order.itemId,
+            data: {'stock': liveStock + quantity},
+            transactionId: transaction.$id,
+          );
+        }
+      }
+      await _tables.updateRow(
+        databaseId: AppwriteConfig.databaseId,
+        tableId: AppwriteConfig.shopOrdersCollectionId,
+        rowId: rid,
+        data: {'status': 'cancelled'},
+        transactionId: transaction.$id,
+      );
+      final actorId = uid.length > 36 ? uid.substring(0, 36) : uid;
+      try {
+        await _tables.createRow(
+          databaseId: AppwriteConfig.databaseId,
+          tableId: AppwriteConfig.inventoryTransactionsTableId,
+          rowId: deterministicRowId('inventory_tx', '$rid|cancel'),
+          transactionId: transaction.$id,
+          data: {
+            'shopId': order.shopId,
+            'productId': order.itemId,
+            'quantity': quantity,
+            'reason': 'Order cancellation',
+            'actorId': actorId,
+            'orderId': rid,
+          },
+        );
+      } on AppwriteException catch (error) {
+        if (error.code != 401 && error.code != 403) rethrow;
+      }
+      await _tables.updateTransaction(
+        transactionId: transaction.$id,
+        commit: true,
+      );
+      final cancelled = order.copyWith(status: 'cancelled', queued: false);
+      if (store != null) {
+        try {
+          await store.upsertCache(uid, cancelled);
+        } catch (_) {
+          // Cache updates are best effort.
+        }
+        _notifyLocalChange();
+      }
+      return cancelled;
+    } catch (error) {
+      if (transaction != null) {
+        try {
+          await _tables.updateTransaction(
+            transactionId: transaction.$id,
+            rollback: true,
+          );
+        } catch (_) {
+          // The transaction may already have expired or rolled back.
+        }
+      }
+      if (error is OrderException) rethrow;
+      if (isOfflineNetworkError(error)) {
+        throw const OrderException(
+          'offline',
+          'Connect to the internet to cancel this order.',
+        );
       }
       rethrow;
     }

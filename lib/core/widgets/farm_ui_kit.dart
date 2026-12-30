@@ -1,8 +1,9 @@
-import 'dart:ui' show ImageFilter;
+import 'dart:ui' show FontFeature, ImageFilter;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../i18n/l10n_ext.dart';
 import '../theme/app_theme.dart';
 
 /// Gives any tappable control a subtle press-down scale and light haptic so
@@ -233,8 +234,9 @@ class _LanguageSegment extends StatelessWidget {
 /// [FarmGlassSurface] only for standalone chrome/hero surfaces.
 ///
 /// Dense scrollable lists should pass `blur: 0` to use the matte variant:
-/// a solid surface with a subtle gradient wash and glow edge but no
-/// [BackdropFilter], which avoids per-card blur cost while scrolling.
+/// a flat solid surface, using [color] directly when provided, with no
+/// gradient sheen, glow, or [BackdropFilter]. This avoids per-card blur cost
+/// while scrolling and keeps list cards calm.
 class FarmCard extends StatelessWidget {
   const FarmCard({
     super.key,
@@ -271,7 +273,9 @@ class FarmCard extends StatelessWidget {
     final matte = blur <= 0;
     final surfaceBase = matte ? colors.bgSurface : colors.glassSurface;
     final tint = color;
-    final baseTint = tint == null
+    final baseTint = matte
+        ? (tint ?? surfaceBase)
+        : tint == null
         ? surfaceBase
         : Color.alphaBlend(
             tint.withValues(alpha: isDark ? 0.72 : 0.64),
@@ -320,7 +324,9 @@ class FarmCard extends StatelessWidget {
     );
 
     Widget content = Ink(
-      decoration: BoxDecoration(gradient: glassGradient),
+      decoration: matte
+          ? BoxDecoration(color: baseTint)
+          : BoxDecoration(gradient: glassGradient),
       child: onTap == null
           ? Padding(padding: padding, child: child)
           : FarmPressable(
@@ -353,22 +359,21 @@ class FarmCard extends StatelessWidget {
             ),
     );
 
-    if (!matte || glow) {
+    if (!matte) {
       card = DecoratedBox(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(radius),
           boxShadow: [
-            if (!matte)
-              BoxShadow(
-                color: colors.shadowSoft,
-                blurRadius: 14,
-                offset: const Offset(0, 4),
-              ),
+            BoxShadow(
+              color: colors.shadowSoft,
+              blurRadius: 14,
+              offset: const Offset(0, 4),
+            ),
             if (glow)
               BoxShadow(
                 color: colors.glassGlow,
-                blurRadius: matte ? 10 : 18,
-                spreadRadius: matte ? 0 : 0.5,
+                blurRadius: 18,
+                spreadRadius: 0.5,
                 offset: const Offset(0, 2),
               ),
           ],
@@ -1144,6 +1149,181 @@ class FarmActionButton extends StatelessWidget {
       height: minHeight,
       width: expand ? double.infinity : null,
       child: FarmPressable(enabled: onPressed != null, child: button),
+    );
+  }
+}
+
+/// Square icon-only button with a built-in tooltip/semantics label, used for
+/// compact row actions such as the product-card buy button.
+class FarmIconActionButton extends StatelessWidget {
+  const FarmIconActionButton({
+    super.key,
+    required this.icon,
+    required this.tooltip,
+    this.onPressed,
+    this.buttonKey,
+    this.size = 48,
+    this.variant = FarmButtonVariant.primary,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback? onPressed;
+  final Key? buttonKey;
+  final double size;
+  final FarmButtonVariant variant;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    final Color background;
+    final Color foreground;
+    var side = BorderSide.none;
+    switch (variant) {
+      case FarmButtonVariant.primary:
+        background = colors.brandPrimary;
+        foreground = colors.onBrand;
+      case FarmButtonVariant.soft:
+        background = colors.brandTint;
+        foreground = colors.brandStrong;
+      case FarmButtonVariant.outline:
+        background = Colors.transparent;
+        foreground = colors.brandStrong;
+        side = BorderSide(color: colors.borderSubtle, width: 1.2);
+      case FarmButtonVariant.text:
+        background = Colors.transparent;
+        foreground = colors.brandStrong;
+    }
+    return SizedBox.square(
+      dimension: size,
+      child: FarmPressable(
+        enabled: onPressed != null,
+        child: IconButton(
+          key: buttonKey,
+          onPressed: onPressed,
+          tooltip: tooltip,
+          icon: Icon(icon, size: 22),
+          style: IconButton.styleFrom(
+            backgroundColor: background,
+            foregroundColor: foreground,
+            disabledBackgroundColor: variant == FarmButtonVariant.primary
+                ? colors.borderSubtle
+                : colors.leafMist50,
+            disabledForegroundColor: colors.textMuted.withValues(alpha: 0.6),
+            minimumSize: Size.square(size),
+            maximumSize: Size.square(size),
+            padding: EdgeInsets.zero,
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+              side: side,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Dedicated, copyable order-ID block. Shows the full stored `order_id` value
+/// with tabular figures and wrapping instead of ellipsis, plus a 44dp copy
+/// button that confirms with a snackbar.
+class FarmOrderIdBlock extends StatelessWidget {
+  const FarmOrderIdBlock({
+    super.key,
+    required this.orderId,
+    this.label,
+    this.copyButtonKey,
+  });
+
+  final String orderId;
+  final String? label;
+  final Key? copyButtonKey;
+
+  Future<void> _copy(BuildContext context) async {
+    final value = orderId.trim();
+    if (value.isEmpty) return;
+    await Clipboard.setData(ClipboardData(text: value));
+    if (!context.mounted) return;
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+      SnackBar(
+        content: Text(
+          context.tr('Order ID copied', 'အော်ဒါ နံပါတ် ကူးယူပြီးပါပြီ'),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    final value = orderId.trim();
+    if (value.isEmpty) return const SizedBox.shrink();
+    final heading = label ?? context.tr('Order ID', 'အော်ဒါ နံပါတ်');
+    return Container(
+      padding: const EdgeInsets.fromLTRB(10, 0, 4, 0),
+      decoration: BoxDecoration(
+        color: colors.leafSurfaceAlt,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: colors.borderSubtle),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  heading,
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    color: colors.textMuted,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    height: 1.2,
+                  ),
+                ),
+                const SizedBox(height: 1),
+                Text(
+                  value,
+                  softWrap: true,
+                  overflow: TextOverflow.visible,
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: colors.textMain,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    height: 1.25,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 4),
+          SizedBox.square(
+            dimension: 44,
+            child: IconButton(
+              key: copyButtonKey,
+              tooltip: context.tr('Copy order ID', 'အော်ဒါ နံပါတ် ကူးယူရန်'),
+              onPressed: () => _copy(context),
+              padding: EdgeInsets.zero,
+              iconSize: 19,
+              style: IconButton.styleFrom(
+                foregroundColor: colors.brandStrong,
+                backgroundColor: colors.brandTint,
+                minimumSize: const Size.square(44),
+                maximumSize: const Size.square(44),
+                padding: EdgeInsets.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+              icon: const Icon(Icons.copy_rounded),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

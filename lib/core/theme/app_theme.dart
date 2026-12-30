@@ -22,6 +22,7 @@ class AppColors extends ThemeExtension<AppColors> {
     required this.accentHarvestTint,
     required this.accentInfo,
     required this.accentInfoTint,
+    this.matteCardSurface = const Color(0xFFE4EDE6),
     this.glassSurface = const Color(0xF0FFFFFF),
     this.glassBorder = const Color(0xFFD5E1D7),
     this.glassHighlight = const Color(0x24FFFFFF),
@@ -58,6 +59,10 @@ class AppColors extends ThemeExtension<AppColors> {
   final Color accentInfo;
   final Color accentInfoTint;
 
+  /// Flat matte card surface for dense product and order lists. Calm sage in
+  /// light mode and deep forest in dark mode; no gradient sheen or glow.
+  final Color matteCardSurface;
+
   /// Restrained glass tint, border, subtle top wash and colored glow.
   final Color glassSurface;
   final Color glassBorder;
@@ -92,6 +97,7 @@ class AppColors extends ThemeExtension<AppColors> {
     accentHarvestTint: Color(0xFFFBEFD9),
     accentInfo: Color(0xFF176F96),
     accentInfoTint: Color(0xFFE1F1F7),
+    matteCardSurface: Color(0xFFE4EDE6),
     glassSurface: Color(0xF0FFFFFF),
     glassBorder: Color(0xFFD5E1D7),
     glassHighlight: Color(0x24FFFFFF),
@@ -122,6 +128,7 @@ class AppColors extends ThemeExtension<AppColors> {
     accentHarvestTint: Color(0xFF33291A),
     accentInfo: Color(0xFF7CAEBF),
     accentInfoTint: Color(0xFF1B2C33),
+    matteCardSurface: Color(0xFF1B261F),
     glassSurface: Color(0xF01A221D),
     glassBorder: Color(0xFF33433A),
     glassHighlight: Color(0x14FFFFFF),
@@ -153,6 +160,7 @@ class AppColors extends ThemeExtension<AppColors> {
     Color? accentHarvestTint,
     Color? accentInfo,
     Color? accentInfoTint,
+    Color? matteCardSurface,
     Color? glassSurface,
     Color? glassBorder,
     Color? glassHighlight,
@@ -182,6 +190,7 @@ class AppColors extends ThemeExtension<AppColors> {
       accentHarvestTint: accentHarvestTint ?? this.accentHarvestTint,
       accentInfo: accentInfo ?? this.accentInfo,
       accentInfoTint: accentInfoTint ?? this.accentInfoTint,
+      matteCardSurface: matteCardSurface ?? this.matteCardSurface,
       glassSurface: glassSurface ?? this.glassSurface,
       glassBorder: glassBorder ?? this.glassBorder,
       glassHighlight: glassHighlight ?? this.glassHighlight,
@@ -220,6 +229,11 @@ class AppColors extends ThemeExtension<AppColors> {
       )!,
       accentInfo: Color.lerp(accentInfo, other.accentInfo, t)!,
       accentInfoTint: Color.lerp(accentInfoTint, other.accentInfoTint, t)!,
+      matteCardSurface: Color.lerp(
+        matteCardSurface,
+        other.matteCardSurface,
+        t,
+      )!,
       glassSurface: Color.lerp(glassSurface, other.glassSurface, t)!,
       glassBorder: Color.lerp(glassBorder, other.glassBorder, t)!,
       glassHighlight: Color.lerp(glassHighlight, other.glassHighlight, t)!,

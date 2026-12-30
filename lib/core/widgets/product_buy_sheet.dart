@@ -587,11 +587,11 @@ class _ProductBuySheetState extends ConsumerState<_ProductBuySheet> {
                 value: formatMmk(_placedTotal),
                 emphasize: true,
               ),
-              if (_orderId != null) ...[
-                const SizedBox(height: 8),
-                _SuccessRow(
-                  label: context.tr('Order ref', 'အော်ဒါ ကိုးကား'),
-                  value: _orderId!,
+              if (_orderId != null && _orderId!.trim().isNotEmpty) ...[
+                const SizedBox(height: 10),
+                FarmOrderIdBlock(
+                  orderId: _orderId!,
+                  copyButtonKey: const Key('copy_order_id_success'),
                 ),
               ],
             ],

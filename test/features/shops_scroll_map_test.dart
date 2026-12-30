@@ -133,6 +133,52 @@ ShopCatalog _catalog() {
   );
 }
 
+ShopCatalog _cardCatalog() {
+  return ShopCatalog(
+    products: [
+      Product(
+        id: 'card_typical',
+        name: 'Urea',
+        price: 500,
+        stock: 2,
+        shopId: 's-card',
+      ),
+      Product(
+        id: 'card_long',
+        name: 'မြေဩဇာအစုံအလင်နှင့်ကာကွယ်ဆေး',
+        price: 0,
+        stock: 3,
+        shopId: 's-card',
+      ),
+      Product(
+        id: 'card_oos',
+        name: 'Seeds',
+        price: 500,
+        stock: 0,
+        shopId: 's-card',
+      ),
+    ],
+    shops: [Shop(id: 's-card', name: 'Agro', status: 'verified')],
+  );
+}
+
+ShopCatalog _gridCatalog() {
+  return ShopCatalog(
+    products: [
+      for (var i = 1; i <= 6; i++)
+        Product(
+          id: 'g$i',
+          name: i == 6 ? 'Seeds' : 'Urea',
+          price: 500,
+          stock: i == 6 ? 0 : 4,
+          unit: i == 6 ? null : 'bag',
+          shopId: 's-card',
+        ),
+    ],
+    shops: [Shop(id: 's-card', name: 'Agro', status: 'verified')],
+  );
+}
+
 final _hotWeather = WeatherSnapshot(
   temperatureCelsius: 35,
   weatherCode: 0,
@@ -140,9 +186,9 @@ final _hotWeather = WeatherSnapshot(
   rainChancePercent: 10,
 );
 
-Future<SharedPreferences> _mockPrefs() async {
+Future<SharedPreferences> _mockPrefs({String locale = 'en'}) async {
   SharedPreferences.setMockInitialValues({
-    'app_locale_code': 'en',
+    'app_locale_code': locale,
     'farm_location_onboarding_done_v1': true,
     'farm_location_is_gps_v1': true,
     'farm_location_region_id_v1': 'bago',
@@ -156,25 +202,28 @@ Future<SharedPreferences> _mockPrefs() async {
 Future<void> _pumpShopsTab(
   WidgetTester tester, {
   ShopMapBuilder? mapBuilder,
+  String locale = 'en',
+  Size size = const Size(360, 800),
+  ShopCatalog? catalog,
 }) async {
-  tester.view.physicalSize = const Size(360, 800);
+  tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
-  await tester.binding.setSurfaceSize(const Size(360, 800));
+  await tester.binding.setSurfaceSize(size);
   addTearDown(() => tester.binding.setSurfaceSize(null));
-  final prefs = await _mockPrefs();
-  final catalog = _catalog();
+  final prefs = await _mockPrefs(locale: locale);
+  final resolvedCatalog = catalog ?? _catalog();
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
         sharedPreferencesProvider.overrideWithValue(prefs),
-        shopCatalogProvider.overrideWith((ref) async => catalog),
+        shopCatalogProvider.overrideWith((ref) async => resolvedCatalog),
         currentWeatherProvider.overrideWith((ref) async => _hotWeather),
       ],
       child: MaterialApp(
-        theme: AppTheme.light(languageCode: 'en'),
-        locale: const Locale('en'),
+        theme: AppTheme.light(languageCode: locale),
+        locale: Locale(locale),
         supportedLocales: AppLocalizations.supportedLocales,
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         home: Scaffold(
@@ -566,4 +615,212 @@ void main() {
       expect(calls, hasLength(2));
     },
   );
+
+  for (final locale in ['en', 'my']) {
+    testWidgets(
+      'compact product list cards fit 360px with calm hierarchy ($locale)',
+      (tester) async {
+        await _pumpShopsTab(tester, locale: locale, catalog: _cardCatalog());
+        expect(tester.takeException(), isNull);
+
+        final colors = AppColors.light;
+        final typical = find.byKey(const Key('product_card_card_typical'));
+        final longCard = find.byKey(const Key('product_card_card_long'));
+        final oos = find.byKey(const Key('product_card_card_oos'));
+        expect(typical, findsOneWidget);
+        expect(longCard, findsOneWidget);
+        expect(oos, findsOneWidget);
+
+        final typicalHeight = tester.getSize(typical).height;
+        expect(typicalHeight, closeTo(108, 1.5));
+        final longHeight = tester.getSize(longCard).height;
+        expect(longHeight, greaterThan(typicalHeight));
+        expect(longHeight, lessThanOrEqualTo(138));
+
+        final card = tester.widget<FarmCard>(typical);
+        expect(card.color, colors.matteCardSurface);
+        expect(card.blur, 0);
+        expect(card.glow, isFalse);
+        expect(
+          find.descendant(of: typical, matching: find.byType(BackdropFilter)),
+          findsNothing,
+        );
+        final ink = tester.widget<Ink>(
+          find.descendant(of: typical, matching: find.byType(Ink)).first,
+        );
+        final decoration = ink.decoration! as BoxDecoration;
+        expect(decoration.color, colors.matteCardSurface);
+        expect(decoration.gradient, isNull);
+        final shadows = tester
+            .widgetList<DecoratedBox>(
+              find.descendant(of: typical, matching: find.byType(DecoratedBox)),
+            )
+            .map((box) => box.decoration)
+            .whereType<BoxDecoration>()
+            .expand((d) => d.boxShadow ?? const <BoxShadow>[])
+            .toList();
+        expect(shadows, isEmpty);
+
+        final name = tester.widget<Text>(
+          find.descendant(of: typical, matching: find.text('Urea')),
+        );
+        expect(name.style?.fontSize, 17);
+        expect(name.style?.fontWeight, FontWeight.w700);
+        expect(name.style?.color, colors.textMain);
+        final price = tester.widget<Text>(
+          find.descendant(of: typical, matching: find.text('500 MMK')),
+        );
+        expect(price.style?.fontSize, 19);
+        expect(price.style?.fontWeight, FontWeight.w700);
+        expect(price.style?.color, colors.accentHarvest);
+        final shop = tester.widget<Text>(
+          find.descendant(of: typical, matching: find.text('Agro')),
+        );
+        expect(shop.style?.fontSize, 13);
+        expect(shop.style?.fontWeight, FontWeight.w500);
+        final stockLabel = locale == 'my' ? 'လက်ကျန် 2' : '2 in stock';
+        final stock = tester.widget<Text>(
+          find.descendant(of: typical, matching: find.text(stockLabel)),
+        );
+        expect(stock.style?.fontSize, 12.5);
+        expect(stock.style?.fontWeight, FontWeight.w600);
+
+        final buy = find.byKey(const Key('buy_product_card_typical'));
+        expect(tester.getSize(buy), const Size(48, 48));
+        final buyButton = tester.widget<IconButton>(buy);
+        expect(buyButton.onPressed, isNotNull);
+        expect(buyButton.tooltip, locale == 'my' ? 'ယခုဝယ်မည်' : 'Buy now');
+        expect(
+          find.descendant(
+            of: typical,
+            matching: find.byTooltip(locale == 'my' ? 'ယခုဝယ်မည်' : 'Buy now'),
+          ),
+          findsOneWidget,
+        );
+
+        final oosLabel = locale == 'my' ? 'လက်ကျန်မရှိ' : 'Out of stock';
+        final oosTexts = tester.widgetList<Text>(
+          find.descendant(of: oos, matching: find.text(oosLabel)),
+        );
+        expect(
+          oosTexts
+              .where(
+                (text) =>
+                    text.style?.fontSize == 12 &&
+                    text.style?.fontWeight == FontWeight.w700,
+              )
+              .length,
+          1,
+        );
+        final oosBuy = find.byKey(const Key('buy_product_card_oos'));
+        expect(tester.getSize(oosBuy), const Size(48, 48));
+        final oosButton = tester.widget<IconButton>(oosBuy);
+        expect(oosButton.onPressed, isNull);
+        expect(oosButton.tooltip, oosLabel);
+
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
+  for (final (width, columns) in [(720.0, 2), (860.0, 3), (1100.0, 4)]) {
+    testWidgets('product grid uses $columns columns at ${width.toInt()}px', (
+      tester,
+    ) async {
+      await _pumpShopsTab(
+        tester,
+        size: Size(width, 900),
+        catalog: _gridCatalog(),
+      );
+      expect(tester.takeException(), isNull);
+
+      final colors = AppColors.light;
+      final grid = tester.widget<SliverGrid>(find.byType(SliverGrid));
+      final delegate =
+          grid.gridDelegate as SliverGridDelegateWithFixedCrossAxisCount;
+      expect(delegate.crossAxisCount, columns);
+      expect(delegate.mainAxisExtent, 260);
+
+      final rects = <Rect>[];
+      for (var i = 1; i <= 6; i++) {
+        final finder = find.byKey(Key('product_card_g$i'));
+        if (finder.evaluate().isEmpty) continue;
+        rects.add(tester.getRect(finder));
+      }
+      final minTop = rects
+          .map((rect) => rect.top)
+          .reduce((a, b) => a < b ? a : b);
+      final firstRowCount = rects
+          .where((rect) => (rect.top - minTop).abs() < 0.5)
+          .length;
+      expect(firstRowCount, columns);
+
+      final cardFinder = find.byKey(const Key('product_card_g1'));
+      expect(cardFinder, findsOneWidget);
+      expect(tester.getSize(cardFinder).height, 260);
+      final card = tester.widget<FarmCard>(cardFinder);
+      expect(card.color, colors.matteCardSurface);
+      expect(card.blur, 0);
+      expect(card.glow, isFalse);
+      expect(
+        find.descendant(of: cardFinder, matching: find.byType(BackdropFilter)),
+        findsNothing,
+      );
+      final ink = tester.widget<Ink>(
+        find.descendant(of: cardFinder, matching: find.byType(Ink)).first,
+      );
+      final decoration = ink.decoration! as BoxDecoration;
+      expect(decoration.color, colors.matteCardSurface);
+      expect(decoration.gradient, isNull);
+      expect(
+        find.descendant(
+          of: cardFinder,
+          matching: find.byWidgetPredicate(
+            (widget) => widget is SizedBox && widget.height == 108,
+          ),
+        ),
+        findsOneWidget,
+      );
+
+      final name = tester.widget<Text>(
+        find.descendant(of: cardFinder, matching: find.text('Urea')),
+      );
+      expect(name.style?.fontSize, 16);
+      expect(name.style?.fontWeight, FontWeight.w700);
+      final price = tester.widget<Text>(
+        find.descendant(of: cardFinder, matching: find.text('500 MMK')),
+      );
+      expect(price.style?.fontSize, 18);
+      expect(price.style?.fontWeight, FontWeight.w700);
+      expect(price.style?.color, colors.accentHarvest);
+      final shop = tester.widget<Text>(
+        find.descendant(of: cardFinder, matching: find.text('Agro')),
+      );
+      expect(shop.style?.fontSize, 13);
+      expect(shop.style?.fontWeight, FontWeight.w500);
+      final stock = tester.widget<Text>(
+        find.descendant(of: cardFinder, matching: find.text('4 bag')),
+      );
+      expect(stock.style?.fontSize, 12.5);
+      expect(stock.style?.fontWeight, FontWeight.w600);
+
+      final buy = find.byKey(const Key('buy_product_g1'));
+      expect(tester.getSize(buy), const Size(48, 48));
+      expect(tester.widget<IconButton>(buy).onPressed, isNotNull);
+      expect(tester.widget<IconButton>(buy).tooltip, 'Buy now');
+
+      final oos = find.byKey(const Key('product_card_g6'));
+      expect(oos, findsOneWidget);
+      final oosText = tester.widget<Text>(
+        find.descendant(of: oos, matching: find.text('Out of stock')),
+      );
+      expect(oosText.style?.fontSize, 12);
+      expect(oosText.style?.fontWeight, FontWeight.w700);
+      final oosBuy = find.byKey(const Key('buy_product_g6'));
+      expect(tester.getSize(oosBuy), const Size(48, 48));
+      expect(tester.widget<IconButton>(oosBuy).onPressed, isNull);
+
+      expect(tester.takeException(), isNull);
+    });
+  }
 }

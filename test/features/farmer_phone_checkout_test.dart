@@ -95,6 +95,12 @@ class _FakeOrderRepository implements ShopOrderRepository {
   }
 
   @override
+  Future<OrderRow> cancelOrder({
+    required String userId,
+    required String rowId,
+  }) => throw UnimplementedError();
+
+  @override
   Future<List<OrderRow>> listForUser(String userId, {int limit = 50}) =>
       throw UnimplementedError();
 

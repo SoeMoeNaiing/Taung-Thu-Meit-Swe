@@ -12,6 +12,7 @@ import 'package:taung_thu_meit_swe/core/services/backend/public_api_models.dart'
 import 'package:taung_thu_meit_swe/core/services/disease/disease_data_service.dart';
 import 'package:taung_thu_meit_swe/core/services/shops/nearby_shops_service.dart';
 import 'package:taung_thu_meit_swe/core/services/shops/shop_catalog.dart';
+import 'package:taung_thu_meit_swe/core/services/sync/pending_sync_provider.dart';
 import 'package:taung_thu_meit_swe/core/services/weather/weather_provider.dart';
 import 'package:taung_thu_meit_swe/core/theme/app_theme.dart';
 import 'package:taung_thu_meit_swe/core/widgets/farm_ui_kit.dart';
@@ -60,6 +61,7 @@ Future<void> _pumpShell(
   WidgetTester tester, {
   bool onboarded = true,
   String locale = 'en',
+  int extraPending = 0,
 }) async {
   tester.view.physicalSize = const Size(360, 800);
   tester.view.devicePixelRatio = 1.0;
@@ -84,6 +86,7 @@ Future<void> _pumpShell(
       overrides: [
         sharedPreferencesProvider.overrideWithValue(prefs),
         userObservationsStreamProvider.overrideWith((_) => Stream.value([])),
+        extraPendingSyncCountProvider.overrideWith((ref) async => extraPending),
         shopCatalogProvider.overrideWith(
           (ref) async => const ShopCatalog(products: [], shops: []),
         ),
@@ -417,6 +420,125 @@ void main() {
       tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
       0,
     );
+  });
+
+  testWidgets(
+    'bottom nav highlight and press targets fill each full destination slot',
+    (tester) async {
+      final semantics = tester.ensureSemantics();
+      await _pumpShell(tester);
+      expect(tester.takeException(), isNull);
+
+      final dock = find.byKey(const Key('farm_bottom_nav'));
+      final dockRect = tester.getRect(dock);
+      // 3dp outer padding plus the 1dp painted glass border makes up the
+      // inset around the inner slot row.
+      final innerLeft = dockRect.left + 4;
+      final innerTop = dockRect.top + 4;
+      final slotWidth = (dockRect.width - 8) / 4;
+
+      final indicatorFinder = find.byKey(
+        const Key('farm_bottom_nav_indicator'),
+      );
+      expect(indicatorFinder, findsOneWidget);
+      final indicator = tester.widget<FarmGlassSurface>(indicatorFinder);
+      expect(indicator.radius, 20);
+      expect(indicator.blur, 8);
+      expect(indicator.shadow, isFalse);
+      expect(tester.getSize(indicatorFinder), Size(slotWidth, 68));
+      expect(tester.getTopLeft(indicatorFinder), Offset(innerLeft, innerTop));
+
+      final nav = tester.widget<NavigationBar>(find.byType(NavigationBar));
+      for (final state in [
+        WidgetState.pressed,
+        WidgetState.hovered,
+        WidgetState.focused,
+      ]) {
+        expect(
+          nav.overlayColor?.resolve({state}),
+          Colors.transparent,
+          reason: state.toString(),
+        );
+      }
+
+      final expectedTint = AppColors.light.brandStrong.withValues(alpha: 0.09);
+      for (var i = 0; i < 4; i++) {
+        final slotFinder = find.byKey(Key('farm_bottom_nav_slot_$i'));
+        expect(slotFinder, findsOneWidget);
+        expect(
+          tester.getRect(slotFinder),
+          Rect.fromLTWH(innerLeft + slotWidth * i, innerTop, slotWidth, 68),
+        );
+        final ink = tester.widget<InkWell>(slotFinder);
+        expect(ink.onTap, isNotNull);
+        final overlay = ink.overlayColor!;
+        expect(overlay.resolve({}), isNull);
+        expect(overlay.resolve({WidgetState.pressed}), expectedTint);
+        expect(overlay.resolve({WidgetState.hovered}), expectedTint);
+        expect(overlay.resolve({WidgetState.focused}), expectedTint);
+      }
+
+      final navFinder = find.byType(NavigationBar);
+      for (final label in ['Home', 'Shops', 'Market', 'Records']) {
+        expect(
+          find.descendant(of: navFinder, matching: find.text(label)),
+          findsOneWidget,
+          reason: label,
+        );
+        expect(
+          find.descendant(
+            of: navFinder,
+            matching: find.bySemanticsLabel(RegExp(label)),
+          ),
+          findsOneWidget,
+          reason: label,
+        );
+      }
+      expect(
+        find.descendant(
+          of: navFinder,
+          matching: find.bySemanticsLabel(RegExp('^Home')),
+        ),
+        findsOneWidget,
+      );
+
+      final pageView = find.byKey(const Key('home_tab_pager'));
+      double page() => tester.widget<PageView>(pageView).controller!.page!;
+      Future<void> tapSlotEdge(double x, int expected) async {
+        await tester.tapAt(Offset(x, dockRect.center.dy));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(
+          tester
+              .widget<NavigationBar>(find.byType(NavigationBar))
+              .selectedIndex,
+          expected,
+        );
+        expect(page(), closeTo(expected, 0.001));
+      }
+
+      await tapSlotEdge(innerLeft + slotWidth + 2, 1);
+      await tapSlotEdge(innerLeft + slotWidth * 3 - 2, 2);
+      await tapSlotEdge(innerLeft + slotWidth * 4 - 2, 3);
+      await tapSlotEdge(innerLeft + 2, 0);
+      semantics.dispose();
+    },
+  );
+
+  testWidgets('records destination keeps its pending badge', (tester) async {
+    await _pumpShell(tester, extraPending: 1);
+    expect(tester.takeException(), isNull);
+    final recordsIcon = _navIcon(Icons.inventory_2_outlined);
+    expect(recordsIcon, findsOneWidget);
+    final badgeFinder = find.ancestor(
+      of: recordsIcon,
+      matching: find.byType(Badge),
+    );
+    expect(badgeFinder, findsOneWidget);
+    final badge = tester.widget<Badge>(badgeFinder);
+    expect(badge.isLabelVisible, isTrue);
+    expect(badge.smallSize, 8);
+    expect(badge.backgroundColor, AppColors.light.accentHarvest);
   });
 
   testWidgets('onboarding location gate stays locked without a pager', (

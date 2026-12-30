@@ -1130,7 +1130,7 @@ class _ShopsTabState extends ConsumerState<ShopsTab> {
                   crossAxisCount: columns,
                   crossAxisSpacing: 12,
                   mainAxisSpacing: 12,
-                  mainAxisExtent: 316,
+                  mainAxisExtent: 260,
                 ),
                 delegate: SliverChildBuilderDelegate(
                   (context, index) {
@@ -1297,152 +1297,158 @@ class _ProductListCard extends StatelessWidget {
     final unit = product.unit?.trim() ?? '';
     final stock = product.stock;
     final available = product.isOrderable;
-    final thumbPx = (86 * MediaQuery.devicePixelRatioOf(context)).round();
+    final thumbPx = (76 * MediaQuery.devicePixelRatioOf(context)).round();
+    final statusLabel = product.isOutOfStock
+        ? context.tr('Out of stock', 'လက်ကျန်မရှိ')
+        : context.tr('Unavailable', 'မရနိုင်ပါ');
+    final stockLabel = stock != null && stock > 0
+        ? (unit.isEmpty
+              ? context.tr('$stock in stock', 'လက်ကျန် $stock')
+              : context.tr('$stock $unit in stock', 'လက်ကျန် $stock $unit'))
+        : context.tr(
+            product.isOutOfStock ? 'Out of stock' : 'Available',
+            product.isOutOfStock ? 'လက်ကျန်မရှိ' : 'ရနိုင်သည်',
+          );
+    final buyTooltip = available
+        ? context.tr('Buy now', 'ယခုဝယ်မည်')
+        : statusLabel;
 
     return FarmCard(
       key: Key('product_card_${product.id}'),
-      padding: const EdgeInsets.all(12),
+      color: colors.matteCardSurface,
+      padding: const EdgeInsets.all(10),
+      radius: 16,
       blur: 0,
       glow: false,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          InkWell(
-            onTap: onTap,
-            borderRadius: BorderRadius.circular(12),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(14),
-                  child: SizedBox.square(
-                    dimension: 86,
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        AppwriteFileImage(
-                          fileId: product.imageFileId,
-                          remoteUrl: product.photoUrl,
-                          cacheWidth: thumbPx,
-                          cacheHeight: thumbPx,
-                          placeholderIcon: Icons.inventory_2_outlined,
-                        ),
-                        if (!available)
-                          Container(
-                            color: Colors.black.withValues(alpha: 0.45),
-                            alignment: Alignment.center,
-                            padding: const EdgeInsets.all(4),
-                            child: Text(
-                              product.isOutOfStock
-                                  ? context.tr('Out of stock', 'လက်ကျန်မရှိ')
-                                  : context.tr('Unavailable', 'မရနိုင်ပါ'),
-                              maxLines: 3,
-                              overflow: TextOverflow.ellipsis,
-                              textAlign: TextAlign.center,
-                              style: Theme.of(context).textTheme.labelSmall
-                                  ?.copyWith(
-                                    color: Colors.white,
-                                    fontSize: 10.5,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                            ),
-                          ),
-                      ],
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: SizedBox.square(
+                dimension: 76,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    AppwriteFileImage(
+                      fileId: product.imageFileId,
+                      remoteUrl: product.photoUrl,
+                      cacheWidth: thumbPx,
+                      cacheHeight: thumbPx,
+                      placeholderIcon: Icons.inventory_2_outlined,
                     ),
-                  ),
+                    if (!available)
+                      Container(
+                        color: Colors.black.withValues(alpha: 0.45),
+                        alignment: Alignment.center,
+                        padding: const EdgeInsets.all(4),
+                        child: Text(
+                          statusLabel,
+                          maxLines: 3,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.center,
+                          style: Theme.of(context).textTheme.labelSmall
+                              ?.copyWith(
+                                color: Colors.white,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                height: 1.15,
+                              ),
+                        ),
+                      ),
+                  ],
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        product.name,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.titleMedium,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 88),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      product.name,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        color: colors.textMain,
+                        fontSize: 17,
+                        fontWeight: FontWeight.w700,
+                        height: 1.22,
                       ),
-                      const SizedBox(height: 4),
-                      Row(
-                        children: [
-                          Icon(
-                            Icons.storefront_outlined,
-                            size: 14,
-                            color: colors.textMuted,
-                          ),
-                          const SizedBox(width: 4),
-                          Expanded(
-                            child: Text(
-                              shop?.name ??
-                                  context.tr('Shop unavailable', 'ဆိုင်မရှိပါ'),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: Theme.of(context).textTheme.bodySmall
-                                  ?.copyWith(color: colors.textMuted),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 6),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 4,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          Text(
-                            formatMmk(product.price ?? 0),
-                            style: Theme.of(context).textTheme.titleMedium
+                    ),
+                    const SizedBox(height: 3),
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.storefront_outlined,
+                          size: 14,
+                          color: colors.textMuted,
+                        ),
+                        const SizedBox(width: 4),
+                        Expanded(
+                          child: Text(
+                            shop?.name ??
+                                context.tr('Shop unavailable', 'ဆိုင်မရှိပါ'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.bodySmall
                                 ?.copyWith(
-                                  color: colors.accentHarvest,
-                                  fontWeight: FontWeight.w700,
+                                  color: colors.textMuted,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w500,
+                                  height: 1.2,
                                 ),
                           ),
-                          Text(
-                            stock != null && stock > 0
-                                ? (unit.isEmpty
-                                      ? context.tr(
-                                          '$stock in stock',
-                                          'လက်ကျန် $stock',
-                                        )
-                                      : context.tr(
-                                          '$stock $unit in stock',
-                                          'လက်ကျန် $stock $unit',
-                                        ))
-                                : context.tr(
-                                    product.isOutOfStock
-                                        ? 'Out of stock'
-                                        : 'Available',
-                                    product.isOutOfStock
-                                        ? 'လက်ကျန်မရှိ'
-                                        : 'ရနိုင်သည်',
-                                  ),
-                            style: Theme.of(context).textTheme.labelSmall
-                                ?.copyWith(color: colors.textMuted),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 5),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 2,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(
+                          formatMmk(product.price ?? 0),
+                          style: Theme.of(context).textTheme.titleMedium
+                              ?.copyWith(
+                                color: colors.accentHarvest,
+                                fontSize: 19,
+                                fontWeight: FontWeight.w700,
+                                height: 1.15,
+                              ),
+                        ),
+                        Text(
+                          stockLabel,
+                          style: Theme.of(context).textTheme.labelSmall
+                              ?.copyWith(
+                                color: colors.textMuted,
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
+                                height: 1.2,
+                              ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
-          ),
-          const SizedBox(height: 10),
-          FarmActionButton(
-            buttonKey: Key('buy_product_${product.id}'),
-            label: available
-                ? context.tr('Buy now', 'ယခုဝယ်မည်')
-                : context.tr(
-                    product.isOutOfStock ? 'Out of stock' : 'Unavailable',
-                    product.isOutOfStock ? 'လက်ကျန်မရှိ' : 'မရနိုင်ပါ',
-                  ),
-            icon: Icons.shopping_bag_outlined,
-            height: 48,
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            labelStyle: const TextStyle(fontSize: 14.5),
-            onPressed: onBuy,
-          ),
-        ],
+            const SizedBox(width: 8),
+            FarmIconActionButton(
+              buttonKey: Key('buy_product_${product.id}'),
+              icon: Icons.shopping_bag_outlined,
+              tooltip: buyTooltip,
+              onPressed: onBuy,
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -1469,12 +1475,20 @@ class _ProductGridCard extends StatelessWidget {
     final unit = product.unit?.trim() ?? '';
     final stock = product.stock;
     final available = product.isOrderable;
-    final imageHeightPx = (126 * MediaQuery.devicePixelRatioOf(context))
+    final imageHeightPx = (108 * MediaQuery.devicePixelRatioOf(context))
         .round();
+    final statusLabel = product.isOutOfStock
+        ? context.tr('Out of stock', 'လက်ကျန်မရှိ')
+        : context.tr('Unavailable', 'မရနိုင်ပါ');
+    final buyTooltip = available
+        ? context.tr('Buy now', 'ယခုဝယ်မည်')
+        : statusLabel;
 
     return FarmCard(
       key: Key('product_card_${product.id}'),
+      color: colors.matteCardSurface,
       padding: EdgeInsets.zero,
+      radius: 16,
       blur: 0,
       glow: false,
       child: InkWell(
@@ -1483,7 +1497,7 @@ class _ProductGridCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             SizedBox(
-              height: 126,
+              height: 108,
               child: Stack(
                 fit: StackFit.expand,
                 children: [
@@ -1507,13 +1521,12 @@ class _ProductGridCard extends StatelessWidget {
                           borderRadius: BorderRadius.circular(10),
                         ),
                         child: Text(
-                          product.isOutOfStock
-                              ? context.tr('Out of stock', 'လက်ကျန်မရှိ')
-                              : context.tr('Unavailable', 'မရနိုင်ပါ'),
+                          statusLabel,
                           style: Theme.of(context).textTheme.labelSmall
                               ?.copyWith(
                                 color: colors.textMain,
-                                fontWeight: FontWeight.w600,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
                               ),
                         ),
                       ),
@@ -1523,7 +1536,7 @@ class _ProductGridCard extends StatelessWidget {
             ),
             Expanded(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+                padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -1533,12 +1546,14 @@ class _ProductGridCard extends StatelessWidget {
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
-                          height: 1.3,
+                          color: colors.textMain,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                          height: 1.22,
                         ),
                       ),
                     ),
+                    const SizedBox(height: 1),
                     Row(
                       children: [
                         Icon(
@@ -1556,14 +1571,15 @@ class _ProductGridCard extends StatelessWidget {
                             style: Theme.of(context).textTheme.bodySmall
                                 ?.copyWith(
                                   color: colors.textMuted,
-                                  fontSize: 12,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w500,
                                   height: 1.2,
                                 ),
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 3),
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
@@ -1575,9 +1591,9 @@ class _ProductGridCard extends StatelessWidget {
                             style: Theme.of(context).textTheme.titleSmall
                                 ?.copyWith(
                                   color: colors.accentHarvest,
-                                  fontSize: 15,
+                                  fontSize: 18,
                                   fontWeight: FontWeight.w700,
-                                  height: 1.2,
+                                  height: 1.15,
                                 ),
                           ),
                         ),
@@ -1592,7 +1608,8 @@ class _ProductGridCard extends StatelessWidget {
                               style: Theme.of(context).textTheme.labelSmall
                                   ?.copyWith(
                                     color: colors.textMuted,
-                                    fontSize: 11.5,
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w600,
                                     height: 1.2,
                                   ),
                             ),
@@ -1600,17 +1617,15 @@ class _ProductGridCard extends StatelessWidget {
                         ],
                       ],
                     ),
-                    const SizedBox(height: 8),
-                    FarmActionButton(
-                      buttonKey: Key('buy_product_${product.id}'),
-                      label: available
-                          ? context.tr('Buy now', 'ယခုဝယ်မည်')
-                          : context.tr('Unavailable', 'မရနိုင်ပါ'),
-                      icon: Icons.shopping_bag_outlined,
-                      height: 44,
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                      labelStyle: const TextStyle(fontSize: 14),
-                      onPressed: onBuy,
+                    const SizedBox(height: 6),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: FarmIconActionButton(
+                        buttonKey: Key('buy_product_${product.id}'),
+                        icon: Icons.shopping_bag_outlined,
+                        tooltip: buyTooltip,
+                        onPressed: onBuy,
+                      ),
                     ),
                   ],
                 ),

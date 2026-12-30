@@ -596,7 +596,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         builder: (context, layerConstraints) {
                           final width = layerConstraints.maxWidth;
                           final slot = width / 4;
-                          final capsuleWidth = slot - 8;
                           return ValueListenableBuilder<double>(
                             valueListenable: _pagePosition,
                             builder: (context, page, _) {
@@ -614,10 +613,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                   return Stack(
                                     children: [
                                       Positioned(
-                                        left: position * slot + 4,
-                                        top: 4,
-                                        width: capsuleWidth,
-                                        height: 60,
+                                        left: position * slot,
+                                        top: 0,
+                                        width: slot,
+                                        height: 68,
                                         child: AnimatedScale(
                                           scale: dragging ? 1.045 : 1.0,
                                           duration: const Duration(
@@ -655,6 +654,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     elevation: 0,
                     surfaceTintColor: Colors.transparent,
                     indicatorColor: Colors.transparent,
+                    overlayColor: const WidgetStatePropertyAll(
+                      Colors.transparent,
+                    ),
                     onDestinationSelected: _selectTab,
                     destinations: [
                       NavigationDestination(
@@ -700,6 +702,45 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         label: l10n.navRecords,
                       ),
                     ],
+                  ),
+                  Positioned.fill(
+                    child: ExcludeSemantics(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          for (var i = 0; i < 4; i++)
+                            Expanded(
+                              child: Material(
+                                color: Colors.transparent,
+                                child: InkWell(
+                                  key: Key('farm_bottom_nav_slot_$i'),
+                                  onTap: () => _selectTab(i),
+                                  borderRadius: BorderRadius.circular(20),
+                                  overlayColor: WidgetStateProperty.resolveWith(
+                                    (states) {
+                                      if (states.contains(
+                                            WidgetState.pressed,
+                                          ) ||
+                                          states.contains(
+                                            WidgetState.hovered,
+                                          ) ||
+                                          states.contains(
+                                            WidgetState.focused,
+                                          )) {
+                                        return colors.brandStrong.withValues(
+                                          alpha: isDark ? 0.16 : 0.09,
+                                        );
+                                      }
+                                      return null;
+                                    },
+                                  ),
+                                  child: const SizedBox.expand(),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
                   ),
                 ],
               ),

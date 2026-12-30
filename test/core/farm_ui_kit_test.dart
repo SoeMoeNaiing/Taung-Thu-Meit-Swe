@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:taung_thu_meit_swe/core/theme/app_theme.dart';
 import 'package:taung_thu_meit_swe/core/widgets/farm_ui_kit.dart';
@@ -32,6 +33,7 @@ void main() {
       expect(colors.accentHarvestTint, const Color(0xFFFBEFD9));
       expect(colors.accentInfo, const Color(0xFF176F96));
       expect(colors.accentInfoTint, const Color(0xFFE1F1F7));
+      expect(colors.matteCardSurface, const Color(0xFFE4EDE6));
       expect(
         colors.copyWith(brandPrimary: Colors.black).brandPrimary,
         Colors.black,
@@ -41,8 +43,20 @@ void main() {
         Colors.black,
       );
       expect(colors.copyWith(glassGlow: Colors.black).glassGlow, Colors.black);
+      expect(
+        colors.copyWith(matteCardSurface: Colors.black).matteCardSurface,
+        Colors.black,
+      );
       expect(colors.lerp(colors, 0.5).bgPage, colors.bgPage);
       expect(colors.lerp(colors, 0.5).glassGlow, colors.glassGlow);
+      expect(
+        colors.lerp(colors, 0.5).matteCardSurface,
+        colors.matteCardSurface,
+      );
+      expect(
+        colors.lerp(AppColors.dark, 0.5).matteCardSurface,
+        Color.lerp(colors.matteCardSurface, dark.matteCardSurface, 0.5),
+      );
       expect(colors.lerp(AppColors.dark, 0.5).onBrand, isNotNull);
 
       // Dark mode uses muted sage tokens and more opaque neutral glass.
@@ -57,6 +71,9 @@ void main() {
       expect(dark.glassGlow, const Color(0x335F9C7D));
       expect(dark.ambientGlowPrimary, const Color(0x2B5F9C7D));
       expect(dark.ambientGlowSecondary, const Color(0x1F7CAEBF));
+      expect(dark.accentInfo, const Color(0xFF7CAEBF));
+      expect(dark.accentInfoTint, const Color(0xFF1B2C33));
+      expect(dark.matteCardSurface, const Color(0xFF1B261F));
       expect(dark.heroStart, const Color(0xFF274B39));
       expect(dark.heroEnd, const Color(0xFF1F3B2E));
       expect(dark.onHero, const Color(0xFFE7EFE9));
@@ -251,6 +268,205 @@ void main() {
     expect(find.text('Water early in the morning.'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'matte FarmCard paints its supplied token directly with no blur or glow',
+    (tester) async {
+      for (final (theme, colors) in [
+        (AppTheme.light(), AppColors.light),
+        (AppTheme.dark(), AppColors.dark),
+      ]) {
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: theme,
+            home: Scaffold(
+              body: Center(
+                child: SizedBox(
+                  width: 320,
+                  child: FarmCard(
+                    key: const Key('matte_card'),
+                    color: colors.matteCardSurface,
+                    blur: 0,
+                    glow: false,
+                    child: const Text('Matte body'),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final cardFinder = find.byKey(const Key('matte_card'));
+        expect(
+          find.descendant(
+            of: cardFinder,
+            matching: find.byType(BackdropFilter),
+          ),
+          findsNothing,
+        );
+        final inks = tester.widgetList<Ink>(
+          find.descendant(of: cardFinder, matching: find.byType(Ink)),
+        );
+        expect(inks, isNotEmpty);
+        final decoration = inks.first.decoration! as BoxDecoration;
+        expect(decoration.color, colors.matteCardSurface);
+        expect(decoration.gradient, isNull);
+        final shadows = tester
+            .widgetList<DecoratedBox>(
+              find.descendant(
+                of: cardFinder,
+                matching: find.byType(DecoratedBox),
+              ),
+            )
+            .map((box) => box.decoration)
+            .whereType<BoxDecoration>()
+            .expand((decoration) => decoration.boxShadow ?? const <BoxShadow>[])
+            .toList();
+        expect(shadows, isEmpty);
+        expect(find.text('Matte body'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      }
+    },
+  );
+
+  testWidgets(
+    'FarmIconActionButton is a 48dp rounded icon button with tooltip',
+    (tester) async {
+      var taps = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          home: Scaffold(
+            body: Center(
+              child: FarmIconActionButton(
+                buttonKey: const Key('icon_action'),
+                icon: Icons.shopping_bag_outlined,
+                tooltip: 'Buy now',
+                onPressed: () => taps++,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final finder = find.byKey(const Key('icon_action'));
+      expect(tester.getSize(finder), const Size(48, 48));
+      expect(find.byTooltip('Buy now'), findsOneWidget);
+      final button = tester.widget<IconButton>(finder);
+      expect(button.tooltip, 'Buy now');
+      expect((button.icon as Icon).icon, Icons.shopping_bag_outlined);
+      expect(
+        button.style?.backgroundColor?.resolve({}),
+        AppColors.light.brandPrimary,
+      );
+      expect(
+        button.style?.foregroundColor?.resolve({}),
+        AppColors.light.onBrand,
+      );
+      final shape = button.style?.shape?.resolve({}) as RoundedRectangleBorder;
+      expect(shape.borderRadius, BorderRadius.circular(14));
+
+      await tester.tap(finder);
+      await tester.pumpAndSettle();
+      expect(taps, 1);
+      expect(tester.takeException(), isNull);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          home: const Scaffold(
+            body: Center(
+              child: FarmIconActionButton(
+                buttonKey: Key('icon_action_disabled'),
+                icon: Icons.shopping_bag_outlined,
+                tooltip: 'Out of stock',
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final disabledFinder = find.byKey(const Key('icon_action_disabled'));
+      expect(tester.getSize(disabledFinder), const Size(48, 48));
+      final disabled = tester.widget<IconButton>(disabledFinder);
+      expect(disabled.onPressed, isNull);
+      expect(disabled.tooltip, 'Out of stock');
+      expect(
+        disabled.style?.backgroundColor?.resolve({WidgetState.disabled}),
+        AppColors.light.borderSubtle,
+      );
+    },
+  );
+
+  testWidgets(
+    'FarmOrderIdBlock shows the full wrapping ID and copies it with a snackbar',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(360, 640));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final calls = <MethodCall>[];
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        calls.add(call);
+        return null;
+      });
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+      );
+
+      const longId =
+          'ORD-20261224-ABCDEF0123456789-9F8E7D6C5B4A3210-EXTRA-LONG-SUFFIX';
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          home: Scaffold(
+            body: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Align(
+                alignment: Alignment.topLeft,
+                child: FarmOrderIdBlock(
+                  orderId: longId,
+                  copyButtonKey: const Key('copy_order_id_kit'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      expect(find.text('Order ID'), findsOneWidget);
+      final idFinder = find.text(longId);
+      expect(idFinder, findsOneWidget);
+      final text = tester.widget<Text>(idFinder);
+      expect(text.maxLines, isNull);
+      expect(text.overflow, TextOverflow.visible);
+      expect(text.softWrap, isTrue);
+      final style = text.style!;
+      expect(style.fontSize, 13);
+      expect(style.fontWeight, FontWeight.w600);
+      expect(style.color, AppColors.light.textMain);
+      expect(style.fontFeatures, contains(const FontFeature.tabularFigures()));
+      expect(tester.getSize(idFinder).height, greaterThan(20));
+
+      final copyFinder = find.byKey(const Key('copy_order_id_kit'));
+      expect(tester.getSize(copyFinder), const Size(44, 44));
+      expect(find.byTooltip('Copy order ID'), findsOneWidget);
+      await tester.tap(copyFinder);
+      await tester.pumpAndSettle();
+
+      final setCalls = calls.where(
+        (call) => call.method == 'Clipboard.setData',
+      );
+      expect(setCalls, hasLength(1));
+      expect((setCalls.single.arguments as Map)['text'], longId);
+      expect(find.text('Order ID copied'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets('farm action variants keep accessible heights', (tester) async {
     await tester.pumpWidget(

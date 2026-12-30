@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/i18n/l10n_ext.dart';
 import '../../core/services/auth/session_provider.dart';
 import '../../core/services/disease/disease_data_service.dart';
+import '../../core/services/shops/shop_catalog.dart';
 import '../../core/services/shops/shop_order_repository.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/appwrite_file_image.dart';
@@ -43,6 +44,7 @@ class _OrdersBodyState extends ConsumerState<_OrdersBody> {
   final ScrollController _scrollController = ScrollController();
 
   final List<OrderRow> _orders = [];
+  final Set<String> _cancellingIds = {};
   Map<String, Shop> _shopById = const {};
   Map<String, Product> _productById = const {};
   String? _nextCursor;
@@ -204,6 +206,41 @@ class _OrdersBodyState extends ConsumerState<_OrdersBody> {
     }
   }
 
+  Future<void> _confirmCancel(OrderRow order) async {
+    if (_cancellingIds.contains(order.id)) return;
+    setState(() => _cancellingIds.add(order.id));
+    OrderRow? updated;
+    try {
+      updated = await showDialog<OrderRow>(
+        context: context,
+        builder: (_) => _CancelOrderDialog(
+          order: order,
+          onConfirm: () => ref
+              .read(shopOrderRepositoryProvider)
+              .cancelOrder(userId: widget.userId, rowId: order.id),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        final cancelled = updated;
+        setState(() {
+          _cancellingIds.remove(order.id);
+          if (cancelled != null) {
+            final index = _orders.indexWhere((row) => row.id == cancelled.id);
+            if (index >= 0) _orders[index] = cancelled;
+          }
+        });
+      }
+    }
+    if (!mounted || updated == null) return;
+    ref.invalidate(shopCatalogProvider);
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+      SnackBar(
+        content: Text(context.tr('Order cancelled', 'အော်ဒါ ပယ်ဖျက်ပြီးပါပြီ')),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return RefreshIndicator(
@@ -263,7 +300,9 @@ class _OrdersBodyState extends ConsumerState<_OrdersBody> {
       );
     }
 
-    final total = _orders.fold<int>(0, (sum, order) => sum + order.totalMmk);
+    final total = _orders
+        .where((order) => !order.isCancelledStatus)
+        .fold<int>(0, (sum, order) => sum + order.totalMmk);
     final showFooter = _loadingMore || _loadMoreError != null;
     return ListView.separated(
       key: const Key('orders_list'),
@@ -284,10 +323,15 @@ class _OrdersBodyState extends ConsumerState<_OrdersBody> {
         final order = _orders[index - 1];
         final shop = _shopById[order.shopId];
         final product = _productById[order.itemId];
+        final cancelling = _cancellingIds.contains(order.id);
         return _OrderCard(
           order: order,
           product: product,
           shopName: shop?.name ?? order.shopId,
+          cancelling: cancelling,
+          onCancel: order.canCancel && !cancelling
+              ? () => _confirmCancel(order)
+              : null,
         );
       },
     );
@@ -408,11 +452,15 @@ class _OrderCard extends StatelessWidget {
     required this.order,
     required this.product,
     required this.shopName,
+    this.onCancel,
+    this.cancelling = false,
   });
 
   final OrderRow order;
   final Product? product;
   final String shopName;
+  final VoidCallback? onCancel;
+  final bool cancelling;
 
   @override
   Widget build(BuildContext context) {
@@ -424,19 +472,25 @@ class _OrderCard extends StatelessWidget {
     final dateLabel = created == null ? null : _formatDate(context, created);
     final status = _OrderStatusStyle.of(context, order.status);
     final thumbPx = (64 * MediaQuery.devicePixelRatioOf(context)).round();
+    final mutedStyle = Theme.of(context).textTheme.bodySmall
+        ?.copyWith(color: colors.textMuted, fontSize: 13, height: 1.2);
+    final pillStyle = Theme.of(context).textTheme.labelSmall
+        ?.copyWith(fontSize: 12, fontWeight: FontWeight.w600, height: 1.2);
 
     return FarmCard(
-      padding: const EdgeInsets.all(16),
+      key: Key('order_card_${order.id}'),
+      color: colors.matteCardSurface,
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       blur: 0,
       glow: false,
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               ClipRRect(
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(12),
                 child: SizedBox.square(
                   dimension: 64,
                   child: AppwriteFileImage(
@@ -457,9 +511,14 @@ class _OrderCard extends StatelessWidget {
                       product?.name ?? context.tr('Product', 'ပစ္စည်း'),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.titleSmall,
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                        color: colors.textMain,
+                        fontSize: 16.5,
+                        fontWeight: FontWeight.w700,
+                        height: 1.2,
+                      ),
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 4),
                     Wrap(
                       spacing: 6,
                       runSpacing: 4,
@@ -469,8 +528,11 @@ class _OrderCard extends StatelessWidget {
                           foreground: status.foreground,
                           background: status.background,
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 9,
-                            vertical: 4,
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
+                          labelStyle: pillStyle?.copyWith(
+                            color: status.foreground,
                           ),
                         ),
                         if (order.queued)
@@ -480,8 +542,11 @@ class _OrderCard extends StatelessWidget {
                             foreground: colors.accentHarvest,
                             background: colors.accentHarvestTint,
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 9,
-                              vertical: 4,
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
+                            labelStyle: pillStyle?.copyWith(
+                              color: colors.accentHarvest,
                             ),
                           ),
                       ],
@@ -492,11 +557,13 @@ class _OrderCard extends StatelessWidget {
                       text: shopName,
                       iconSize: 14,
                       gap: 4,
-                      textStyle: Theme.of(context).textTheme.bodySmall
-                          ?.copyWith(color: colors.textMuted),
+                      textStyle: mutedStyle?.copyWith(
+                        fontWeight: FontWeight.w500,
+                      ),
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 4),
                     Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
                         Expanded(
                           child: Text(
@@ -507,8 +574,7 @@ class _OrderCard extends StatelessWidget {
                             ].join(' '),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: Theme.of(context).textTheme.bodySmall
-                                ?.copyWith(color: colors.textMuted),
+                            style: mutedStyle,
                           ),
                         ),
                         const SizedBox(width: 8),
@@ -517,7 +583,9 @@ class _OrderCard extends StatelessWidget {
                           style: Theme.of(context).textTheme.titleSmall
                               ?.copyWith(
                                 color: colors.accentHarvest,
-                                fontWeight: FontWeight.w600,
+                                fontSize: 18,
+                                fontWeight: FontWeight.w700,
+                                height: 1.2,
                               ),
                         ),
                       ],
@@ -527,7 +595,7 @@ class _OrderCard extends StatelessWidget {
               ),
             ],
           ),
-          const Divider(height: 20),
+          const SizedBox(height: 8),
           Row(
             children: [
               Icon(Icons.phone_outlined, size: 14, color: colors.textMuted),
@@ -542,25 +610,51 @@ class _OrderCard extends StatelessWidget {
                         ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.bodySmall
-                      ?.copyWith(color: colors.textMuted),
+                  style: mutedStyle,
                 ),
               ),
-              if (order.orderId.trim().isNotEmpty) ...[
-                const SizedBox(width: 8),
-                Flexible(
-                  child: Text(
-                    order.orderId.trim(),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.right,
-                    style: Theme.of(context).textTheme.labelSmall
-                        ?.copyWith(color: colors.textMuted),
-                  ),
-                ),
-              ],
             ],
           ),
+          const SizedBox(height: 8),
+          FarmOrderIdBlock(
+            orderId: order.orderId,
+            copyButtonKey: Key('copy_order_id_${order.id}'),
+          ),
+          if (order.canCancel) ...[
+            const SizedBox(height: 6),
+            SizedBox(
+              height: 48,
+              child: OutlinedButton.icon(
+                key: Key('cancel_order_${order.id}'),
+                onPressed: cancelling ? null : onCancel,
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: Theme.of(context).colorScheme.error,
+                  disabledForegroundColor: colors.textMuted,
+                  side: BorderSide(
+                    color: Theme.of(context).colorScheme.error
+                        .withValues(alpha: cancelling ? 0.25 : 0.55),
+                    width: 1.2,
+                  ),
+                  minimumSize: const Size(0, 48),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 10,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+                icon: const Icon(Icons.close_rounded, size: 19),
+                label: Text(
+                  context.tr('Cancel order', 'အော်ဒါ ပယ်ဖျက်မည်'),
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -569,6 +663,145 @@ class _OrderCard extends StatelessWidget {
   String _formatDate(BuildContext context, DateTime date) {
     final material = MaterialLocalizations.of(context);
     return '${material.formatMediumDate(date)} · ${material.formatTimeOfDay(TimeOfDay.fromDateTime(date))}';
+  }
+}
+
+class _CancelOrderDialog extends StatefulWidget {
+  const _CancelOrderDialog({required this.order, required this.onConfirm});
+
+  final OrderRow order;
+  final Future<OrderRow> Function() onConfirm;
+
+  @override
+  State<_CancelOrderDialog> createState() => _CancelOrderDialogState();
+}
+
+class _CancelOrderDialogState extends State<_CancelOrderDialog> {
+  bool _busy = false;
+  String? _error;
+
+  Future<void> _confirm() async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final updated = await widget.onConfirm();
+      if (!mounted) return;
+      Navigator.of(context).pop(updated);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error = _messageFor(error);
+      });
+    }
+  }
+
+  String _messageFor(Object error) {
+    if (error is OrderException) {
+      switch (error.code) {
+        case 'offline':
+          return context.tr(
+            'You are offline. Connect to the internet to cancel this order.',
+            'အင်တာနက်မရှိပါ။ အော်ဒါ ပယ်ဖျက်ရန် အင်တာနက် ချိတ်ဆက်ပါ။',
+          );
+        case 'not_cancellable':
+          return context.tr(
+            'Only pending orders can be cancelled.',
+            'စောင့်ဆိုင်းဆဲ အော်ဒါများသာ ပယ်ဖျက်နိုင်ပါသည်။',
+          );
+        case 'not_owner':
+          return context.tr(
+            'You can only cancel your own orders.',
+            'သင့်အော်ဒါများကိုသာ ပယ်ဖျက်နိုင်ပါသည်။',
+          );
+        case 'not_found':
+          return context.tr(
+            'This order no longer exists.',
+            'ဤအော်ဒါ မရှိတော့ပါ။',
+          );
+        default:
+          return error.message;
+      }
+    }
+    return context.tr(
+      'Could not cancel the order. Please try again.',
+      'အော်ဒါကို မပယ်ဖျက်နိုင်ပါ။ ထပ်ကြိုးစားပါ။',
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    final errorColor = Theme.of(context).colorScheme.error;
+    return PopScope(
+      canPop: !_busy,
+      child: AlertDialog(
+        key: const Key('cancel_order_dialog'),
+        title: Text(
+          context.tr('Cancel this order?', 'ဤအော်ဒါကို ပယ်ဖျက်မည်လား။'),
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              context.tr(
+                'Reserved stock will be restored. This cannot be undone.',
+                'သိမ်းဆည်းထားသော လက်ကျန်ကို ပြန်ထည့်ပေးပါမည်။ ပြန်ပြင်၍ မရနိုင်ပါ။',
+              ),
+              style: Theme.of(context).textTheme.bodyMedium
+                  ?.copyWith(color: colors.textMuted),
+            ),
+            if (_error != null) ...[
+              const SizedBox(height: 10),
+              Text(
+                _error!,
+                key: const Key('cancel_order_error'),
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: errorColor, fontWeight: FontWeight.w600),
+              ),
+            ],
+          ],
+        ),
+        actions: [
+          OutlinedButton(
+            key: const Key('keep_order_button'),
+            onPressed: _busy ? null : () => Navigator.of(context).pop(),
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size(0, 48),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+            ),
+            child: Text(context.tr('Keep order', 'အော်ဒါ ချန်ထားမည်')),
+          ),
+          FilledButton(
+            key: const Key('confirm_cancel_order_button'),
+            onPressed: _busy ? null : _confirm,
+            style: FilledButton.styleFrom(
+              backgroundColor: errorColor,
+              foregroundColor: Theme.of(context).colorScheme.onError,
+              minimumSize: const Size(0, 48),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+            ),
+            child: _busy
+                ? SizedBox.square(
+                    dimension: 18,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2.2,
+                      color: Theme.of(context).colorScheme.onError,
+                    ),
+                  )
+                : Text(context.tr('Cancel order', 'အော်ဒါ ပယ်ဖျက်မည်')),
+          ),
+        ],
+      ),
+    );
   }
 }
 

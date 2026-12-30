@@ -62,6 +62,7 @@ stays readable. SnackBar action text uses `brandTint` in light mode and
 Light tokens:
 
 - `bgPage`: `#F3F6F2`, `bgSurface`: `#FFFFFF`, `leafSurfaceAlt`: `#F8FAF7`
+- `matteCardSurface`: `#E4EDE6` (calm flat surface for product and order cards)
 - `leafMist50`: `#EAF1EB`, `leafMint200`: `#C9DECF`, `brandTint`: `#DCEBE0`
 - `brandPrimary`: medium green `#2F7D5B`, `brandStrong`: `#1E5B42`
 - `onBrand`: `#FFFFFF`, `leafMid`: `#2F7D5B`
@@ -78,6 +79,7 @@ Light tokens:
 Dark tokens:
 
 - `bgPage`: calm forest ink (`#111713`), `bgSurface`: raised pine (`#171F1A`)
+- `matteCardSurface`: `#1B261F` (calm flat surface for product and order cards)
 - `leafSurfaceAlt`: `#141B16`, `leafMist50`: `#1C2720`,
   `leafMint200`: `#2A3A30`, `brandTint`: `#22362A`
 - `brandPrimary`: muted sage `#5F9C7D`, `brandStrong`: `#73A188`,
@@ -103,11 +105,14 @@ with a default 12px `BackdropFilter` blur, a restrained diagonal
 `BackdropFilter` blur 10 + transparent `Card` + gradient `Ink` + soft shadow +
 `glassGlow`), so every card is glassmorphic without nesting a
 `FarmGlassSurface` inside it. Dense scrolling lists opt into the matte variant
-with `blur: 0`: a subtle gradient wash and `glassGlow` edge around
-`bgSurface`/tint fill with no `BackdropFilter`, keeping scroll performance
-smooth. The full-bleed hero also carries a very faint radial highlight behind
-its content. Bottom sheets stay solid (`bgSurface`) for readability; all
-tappable cards keep the same 44dp+ targets and readable semantic text tokens.
+with `blur: 0`: a flat, solid `BoxDecoration` that uses the supplied `color`
+directly (no 64% alpha wash), with no gradient sheen, glow, shadow, or
+`BackdropFilter`. Product and order cards pass the semantic
+`matteCardSurface` token (light `#E4EDE6`, dark `#1B261F`) so dense lists stay
+calm and cheap to scroll. The full-bleed hero also carries a very faint radial
+highlight behind its content. Bottom sheets stay solid (`bgSurface`) for
+readability; all tappable cards keep the same 44dp+ targets and readable
+semantic text tokens.
 
 ## Floating chrome and navigation
 
@@ -141,13 +146,19 @@ tappable cards keep the same 44dp+ targets and readable semantic text tokens.
   caption, offline copy, and recenter tooltip while preserving the market
   listing map's strings and keys.
 - **Bottom navigation:** `farm_bottom_nav` is a glass dock (blur 16, radius
-  24, height 68, 44px targets) wrapping a transparent `NavigationBar` whose
-  Material indicator stays transparent in both the widget and
-  `navigationBarTheme`; `extendBody` is true. Behind it,
-  `farm_bottom_nav_indicator` is a sliding frosted-glass capsule
-  (`FarmGlassSurface`, blur 8, radius 20, no drop shadow, brand-tinted with
-  subtle glow) positioned under the active tab. Tapping a destination or quick
-  action animates the page and capsule in 280ms (`easeOutCubic`).
+  24, inner height 68, 44px targets) wrapping a transparent `NavigationBar`
+  whose Material indicator and overlay stay transparent in both the widget
+  (`overlayColor: transparent`) and `navigationBarTheme`; `extendBody` is
+  true. Behind it, `farm_bottom_nav_indicator` is a sliding frosted-glass
+  capsule (`FarmGlassSurface`, blur 8, radius 20 — a rounded rectangle, not a
+  stadium — no drop shadow, brand-tinted with subtle glow) that fills the full
+  destination slot width and the full 68dp slot height under the active tab.
+  A transparent full-slot `InkWell` layer above the `NavigationBar`
+  (`farm_bottom_nav_slot_0..3`) provides the full-slot press/hover/focus tint
+  and tap target at each slot's edges, while the underlying `NavigationBar`
+  keeps its tab semantics, labels, and Records pending badge. Tapping a
+  destination or quick action animates the page and capsule in 280ms
+  (`easeOutCubic`). The desktop `NavigationRail` is unchanged.
 - **Finger-following dock slider:** pressing and dragging horizontally on the
   dock moves the capsule 1:1 with the finger from the current pager position
   (clamped to the four slots) instead of switching only after a threshold.
@@ -232,6 +243,25 @@ tappable cards keep the same 44dp+ targets and readable semantic text tokens.
   recompute filters. Product detail, shop detail, and filter sheets are solid
   with drag handles and keys `shops_product_detail_sheet`,
   `shops_shop_detail_sheet`, and `shops_filters_sheet`.
+- **Product cards:** product list and grid cards use the semantic
+  `matteCardSurface` token as a flat, solid matte surface (`FarmCard` with
+  `blur: 0, glow: false`): no glow, blur, gradient sheen, or shadow. Both keep
+  existing keys (`product_card_<id>`, `buy_product_<id>`) and fit 360px in
+  English and Myanmar without overflow.
+  - **Phone list:** compact single-row cards, typically ~108dp tall with a
+    ~138dp ceiling for long Myanmar names; 76dp rounded thumbnail, 10dp padding,
+    radius 16. Typography: product name 17 w700 `textMain`, price 19 w700
+    `accentHarvest`, shop 13 w500, stock 12.5 w600, out-of-stock overlay label
+    12 w700.
+  - **Wide grid:** `SliverGrid` with `mainAxisExtent: 260`, a 108dp image, and
+    2 / 3 / 4 columns at 720 / 860 / 1100px. Typography: name 16 w700
+    `textMain`, price 18 w700 `accentHarvest`, shop 13 w500, stock 12.5 w600,
+    out-of-stock label 12 w700.
+  - **Buy action:** one 48×48 rounded-rectangle icon-only bag button per card
+    (`FarmIconActionButton` pattern, 14dp radius) with a tooltip and semantics
+    label (`Buy now` / `ယခုဝယ်မည်` when available; out-of-stock status label
+    when disabled). The button disables when the item is unavailable or out of
+    stock; the out-of-stock label overlays the image area.
 - **Map route:** shops with valid coordinates expose `shop_map_<id>` on the
   card and `shop_map_detail_<id>` in the solid shop detail sheet; shops without
   coordinates hide both. The route opens `MarketMapScreen` with the shop point
@@ -257,6 +287,53 @@ tappable cards keep the same 44dp+ targets and readable semantic text tokens.
   (Records → My posts) intentionally has no harvest banner.
 - Banner copy: “Sell your harvest” / “သီးနှံရောင်းမည်”, with the 1 tin = 15
   viss hint on the wide panel.
+
+## Orders
+
+- **Cards:** each order row (`order_card_<id>`) is a compact, flat matte card
+  using `matteCardSurface` (`FarmCard` with `blur: 0, glow: false`) with no
+  glow, blur, gradient sheen, or shadow. Typography hierarchy: product name
+  16.5 w700 `textMain`, total 18 w700 `accentHarvest`, shop name/date/quantity/
+  phone 13, status pills 12 w600. Existing list keys, pull-to-refresh, and
+  pagination are preserved.
+- **Header totals:** the summary total excludes cancelled orders
+  (`cancelled` / `canceled` / `rejected`, case- and whitespace-insensitive);
+  cancelled cards still show their own order total and Cancelled status pill.
+- **Readable order IDs:** the stored `order_id` format and generation stay
+  unchanged. Orders and the buy-success sheet use the shared
+  `FarmOrderIdBlock`: a dedicated labelled block (`Order ID` /
+  `အော်ဒါ နံပါတ်`) showing the full value at 13 w600 `textMain` with tabular
+  figures, wrapping onto multiple lines instead of ellipsizing, plus a 44dp
+  copy button (`copy_order_id_<rowId>`; `copy_order_id_success` in the sheet)
+  that copies the full ID and confirms with an “Order ID copied” snackbar.
+- **Cancellation eligibility:** only pending online orders (empty or `pending`
+  status) and queued offline orders can be cancelled; `confirmed`, `completed`,
+  and `cancelled`/`canceled`/`rejected` orders are not cancellable.
+- **Cancel UI:** eligible cards show a 48dp outlined danger button
+  (`cancel_order_<rowId>`, 14dp radius) with a danger foreground. Tapping it
+  opens `cancel_order_dialog` (“Cancel this order?”) with 48dp `Keep order`
+  (`keep_order_button`) and `Cancel order` (`confirm_cancel_order_button`)
+  actions. While the request is in flight both actions disable and the confirm
+  action shows a spinner; failures keep the dialog open with an inline localized
+  message (`cancel_order_error`: offline, not cancellable, not owner, not found,
+  or generic) and leave the order pending. On success the card updates to the
+  Cancelled status pill, hides the cancel button, drops out of the header total,
+  refreshes catalog stock, and shows an “Order cancelled” snackbar.
+- **Cancellation data contract:** queued offline orders are removed from the
+  local sync queue and cached as cancelled (`queued: false`) with no network
+  call, and notify local change listeners so they are no longer pending sync.
+  Online pending orders cancel in one Appwrite transaction: load the order row,
+  verify owner (`not_owner`) and pending status (`not_cancellable`), load the
+  product row and add back `quantity` to stock when present, update the order
+  status to `cancelled`, and write a best-effort `+quantity` inventory ledger
+  reversal with deterministic id
+  `deterministicRowId('inventory_tx', '<rowId>|cancel')`, reason
+  `Order cancellation`, actor `userId`, and order id `<rowId>`. Ledger 401/403
+  permission errors are ignored so the stock/status commit still succeeds; any
+  other ledger failure rolls the whole transaction back. Network/transaction
+  failures map to `offline` and roll back; a 404 maps to `not_found`; offline
+  cancellation of a server-only order fails cleanly as `offline`. After commit
+  the local order cache is updated and local changes are notified.
 
 ## Dense list scrolling
 

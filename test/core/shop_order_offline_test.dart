@@ -130,6 +130,46 @@ OrderRow _queuedOrder(
   );
 }
 
+OrderRow _seedServerOrder(
+  _OrderHarness h, {
+  String rowId = 'order-1',
+  String ownerUserId = 'farmer-1',
+  String status = 'pending',
+  int quantity = 2,
+  int totalMmk = 10000,
+  String itemId = 'product-1',
+  String shopId = 'shop-1',
+  String orderId = 'ORD-ORDER-1',
+}) {
+  h.fake.seedRow('shop_orders', rowId, {
+    'order_id': orderId,
+    'owner_user_id': ownerUserId,
+    'shop_id': shopId,
+    'item_id': itemId,
+    'quantity': quantity,
+    'total_mmk': totalMmk,
+    'status': status,
+    'created_at': '2026-12-24T10:00:00.000Z',
+    'farmer_phone': '0912345678',
+    'region_id': 'bago',
+    'town_id': 'taungoo',
+  });
+  return OrderRow(
+    id: rowId,
+    orderId: orderId,
+    ownerUserId: ownerUserId,
+    shopId: shopId,
+    itemId: itemId,
+    quantity: quantity,
+    totalMmk: totalMmk,
+    status: status,
+    createdAt: '2026-12-24T10:00:00.000Z',
+    farmerPhone: '0912345678',
+    regionId: 'bago',
+    townId: 'taungoo',
+  );
+}
+
 void main() {
   test(
     'online order commits atomically, decrements stock and caches receipt',
@@ -939,4 +979,434 @@ void main() {
     };
     expect(allIds, hasLength(16));
   });
+
+  test('OrderRow reports cancellation eligibility and copies fields', () {
+    const base = OrderRow(
+      id: 'order-1',
+      orderId: 'ORD-1',
+      ownerUserId: 'farmer-1',
+      shopId: 'shop-1',
+      itemId: 'product-1',
+      quantity: 2,
+      totalMmk: 10000,
+      status: 'pending',
+      createdAt: '2026-12-24T10:00:00.000Z',
+      farmerPhone: '0912345678',
+      regionId: 'bago',
+      townId: 'taungoo',
+      queued: true,
+    );
+    expect(base.isCancelledStatus, isFalse);
+    expect(base.canCancel, isTrue);
+    for (final status in ['cancelled', 'canceled', 'rejected', ' Cancelled ']) {
+      final row = base.copyWith(status: status);
+      expect(row.isCancelledStatus, isTrue, reason: status);
+      expect(row.canCancel, isFalse, reason: status);
+    }
+    for (final status in [
+      'confirmed',
+      'completed',
+      'delivered',
+      'fulfilled',
+      'unknown',
+    ]) {
+      final row = base.copyWith(status: status);
+      expect(row.isCancelledStatus, isFalse, reason: status);
+      expect(row.canCancel, isFalse, reason: status);
+    }
+    expect(base.copyWith(status: '').canCancel, isTrue);
+    expect(base.copyWith(status: ' Pending ').canCancel, isTrue);
+
+    final cancelled = base.copyWith(
+      status: 'cancelled',
+      queued: false,
+      quantity: 3,
+      totalMmk: 15000,
+    );
+    expect(cancelled.id, 'order-1');
+    expect(cancelled.orderId, 'ORD-1');
+    expect(cancelled.ownerUserId, 'farmer-1');
+    expect(cancelled.shopId, 'shop-1');
+    expect(cancelled.itemId, 'product-1');
+    expect(cancelled.quantity, 3);
+    expect(cancelled.totalMmk, 15000);
+    expect(cancelled.status, 'cancelled');
+    expect(cancelled.createdAt, '2026-12-24T10:00:00.000Z');
+    expect(cancelled.farmerPhone, '0912345678');
+    expect(cancelled.regionId, 'bago');
+    expect(cancelled.townId, 'taungoo');
+    expect(cancelled.queued, isFalse);
+  });
+
+  test('cancelling an online pending order restores stock, reverses the ledger and updates cache', () async {
+    final h = await _OrderHarness.create();
+    final seeded = _seedServerOrder(h);
+    await h.store.upsertCache('farmer-1', seeded);
+
+    final cancelled = await h.repo.cancelOrder(
+      userId: 'farmer-1',
+      rowId: 'order-1',
+    );
+
+    expect(cancelled.id, 'order-1');
+    expect(cancelled.orderId, 'ORD-ORDER-1');
+    expect(cancelled.ownerUserId, 'farmer-1');
+    expect(cancelled.shopId, 'shop-1');
+    expect(cancelled.itemId, 'product-1');
+    expect(cancelled.quantity, 2);
+    expect(cancelled.totalMmk, 10000);
+    expect(cancelled.status, 'cancelled');
+    expect(cancelled.queued, isFalse);
+    expect(cancelled.farmerPhone, '0912345678');
+    expect(cancelled.regionId, 'bago');
+    expect(cancelled.townId, 'taungoo');
+
+    expect(h.fake.createTransactionCalls, hasLength(1));
+    expect(h.fake.updateTransactionCalls, hasLength(1));
+    expect(h.fake.updateTransactionCalls.single.commit, isTrue);
+    expect(h.fake.updateTransactionCalls.single.rollback, isNull);
+    expect(h.fake.getRowCalls.map((call) => call.tableId), [
+      'shop_orders',
+      'products',
+    ]);
+    expect(h.fake.getRowCalls.first.transactionId, 'tx-1');
+    expect(h.fake.getRowCalls.last.rowId, 'product-1');
+    expect(h.fake.getRowCalls.last.transactionId, 'tx-1');
+
+    final productUpdate = h.fake.updateCalls.singleWhere(
+      (call) => call.tableId == 'products',
+    );
+    expect(productUpdate.rowId, 'product-1');
+    expect(productUpdate.data['stock'], 7);
+    expect(productUpdate.transactionId, 'tx-1');
+    final orderUpdate = h.fake.updateCalls.singleWhere(
+      (call) => call.tableId == 'shop_orders',
+    );
+    expect(orderUpdate.rowId, 'order-1');
+    expect(orderUpdate.data['status'], 'cancelled');
+    expect(orderUpdate.transactionId, 'tx-1');
+
+    final ledger = h.fake.createCalls
+        .where((call) => call.tableId == 'inventory_transactions')
+        .single;
+    expect(ledger.rowId, deterministicRowId('inventory_tx', 'order-1|cancel'));
+    expect(ledger.transactionId, 'tx-1');
+    expect(ledger.permissions, isNull);
+    expect(ledger.data['shopId'], 'shop-1');
+    expect(ledger.data['productId'], 'product-1');
+    expect(ledger.data['quantity'], 2);
+    expect(ledger.data['reason'], 'Order cancellation');
+    expect(ledger.data['actorId'], 'farmer-1');
+    expect(ledger.data['orderId'], 'order-1');
+
+    expect(h.fake.rowsOf('products').single['stock'], 7);
+    expect(h.fake.rowsOf('shop_orders').single['status'], 'cancelled');
+    expect(h.fake.rowsOf('inventory_transactions'), hasLength(1));
+    final cached = h.store.readCache('farmer-1').single;
+    expect(cached.id, 'order-1');
+    expect(cached.status, 'cancelled');
+    expect(cached.queued, isFalse);
+    expect(h.localChanges, 1);
+    expect(h.syncRequests, 0);
+  });
+
+  test('cancelling a queued offline order removes it from the queue without network calls', () async {
+    final h = await _OrderHarness.create();
+    final rowId = deterministicRowId('shop_order', 'farmer-1|queued-cancel');
+    final queued = _queuedOrder(rowId);
+    await h.store.enqueue('farmer-1', queued);
+    await h.store.upsertCache('farmer-1', queued);
+
+    final cancelled = await h.repo.cancelOrder(
+      userId: 'farmer-1',
+      rowId: rowId,
+    );
+
+    expect(cancelled.id, rowId);
+    expect(cancelled.orderId, queued.orderId);
+    expect(cancelled.ownerUserId, 'farmer-1');
+    expect(cancelled.shopId, 'shop-1');
+    expect(cancelled.itemId, 'product-1');
+    expect(cancelled.quantity, 2);
+    expect(cancelled.totalMmk, 10000);
+    expect(cancelled.status, 'cancelled');
+    expect(cancelled.queued, isFalse);
+    expect(cancelled.farmerPhone, '0912345678');
+    expect(h.store.readQueue('farmer-1'), isEmpty);
+    final cached = h.store.readCache('farmer-1').single;
+    expect(cached.id, rowId);
+    expect(cached.status, 'cancelled');
+    expect(cached.queued, isFalse);
+    expect(h.localChanges, 1);
+    expect(h.syncRequests, 0);
+    expect(h.fake.createTransactionCalls, isEmpty);
+    expect(h.fake.getRowCalls, isEmpty);
+    expect(h.fake.createCalls, isEmpty);
+    expect(h.fake.updateCalls, isEmpty);
+    expect(h.fake.updateTransactionCalls, isEmpty);
+    expect(h.fake.rowsOf('shop_orders'), isEmpty);
+  });
+
+  test(
+    'queued cancellation enforces ownership and pending status locally',
+    () async {
+      final h = await _OrderHarness.create();
+      final rowId = deterministicRowId('shop_order', 'farmer-1|queued-check');
+      await h.store.writeQueue('farmer-1', [
+        _queuedOrder(rowId).copyWith(ownerUserId: 'farmer-2'),
+      ]);
+
+      await expectLater(
+        h.repo.cancelOrder(userId: 'farmer-1', rowId: rowId),
+        throwsA(
+          isA<OrderException>().having((e) => e.code, 'code', 'not_owner'),
+        ),
+      );
+      expect(h.store.readQueue('farmer-1'), hasLength(1));
+      expect(h.store.readCache('farmer-1'), isEmpty);
+      expect(h.localChanges, 0);
+
+      await h.store.writeQueue('farmer-1', [
+        _queuedOrder(rowId).copyWith(status: 'confirmed'),
+      ]);
+      await expectLater(
+        h.repo.cancelOrder(userId: 'farmer-1', rowId: rowId),
+        throwsA(
+          isA<OrderException>().having(
+            (e) => e.code,
+            'code',
+            'not_cancellable',
+          ),
+        ),
+      );
+      expect(h.store.readQueue('farmer-1'), hasLength(1));
+      expect(h.store.readCache('farmer-1'), isEmpty);
+      expect(h.fake.createTransactionCalls, isEmpty);
+      expect(h.localChanges, 0);
+    },
+  );
+
+  test('cancel rejects foreign orders without touching stock', () async {
+    final h = await _OrderHarness.create();
+    _seedServerOrder(h, ownerUserId: 'farmer-2');
+
+    await expectLater(
+      h.repo.cancelOrder(userId: 'farmer-1', rowId: 'order-1'),
+      throwsA(isA<OrderException>().having((e) => e.code, 'code', 'not_owner')),
+    );
+    expect(h.fake.getRowCalls.map((call) => call.tableId), ['shop_orders']);
+    expect(h.fake.updateCalls, isEmpty);
+    expect(h.fake.createCalls, isEmpty);
+    expect(h.fake.rowsOf('products').single['stock'], 5);
+    expect(h.fake.rowsOf('shop_orders').single['status'], 'pending');
+    expect(h.fake.updateTransactionCalls.single.rollback, isTrue);
+    expect(h.fake.updateTransactionCalls.single.commit, isNull);
+    expect(h.localChanges, 0);
+  });
+
+  test('cancel rejects confirmed, completed, and cancelled orders', () async {
+    for (final status in [
+      'confirmed',
+      'completed',
+      'cancelled',
+      'canceled',
+      'rejected',
+    ]) {
+      final h = await _OrderHarness.create();
+      _seedServerOrder(h, status: status);
+
+      await expectLater(
+        h.repo.cancelOrder(userId: 'farmer-1', rowId: 'order-1'),
+        throwsA(
+          isA<OrderException>().having(
+            (e) => e.code,
+            'code',
+            'not_cancellable',
+          ),
+        ),
+        reason: status,
+      );
+      expect(h.fake.getRowCalls.map((call) => call.tableId), [
+        'shop_orders',
+      ], reason: status);
+      expect(h.fake.updateCalls, isEmpty, reason: status);
+      expect(h.fake.createCalls, isEmpty, reason: status);
+      expect(h.fake.rowsOf('products').single['stock'], 5, reason: status);
+      expect(
+        h.fake.rowsOf('shop_orders').single['status'],
+        status,
+        reason: status,
+      );
+      expect(h.fake.updateTransactionCalls.single.rollback, isTrue);
+      expect(h.fake.updateTransactionCalls.single.commit, isNull);
+      expect(h.localChanges, 0, reason: status);
+    }
+  });
+
+  test('cancel maps a missing order to not_found and rolls back', () async {
+    final h = await _OrderHarness.create();
+
+    await expectLater(
+      h.repo.cancelOrder(userId: 'farmer-1', rowId: 'missing-order'),
+      throwsA(isA<OrderException>().having((e) => e.code, 'code', 'not_found')),
+    );
+    expect(h.fake.getRowCalls.map((call) => call.tableId), ['shop_orders']);
+    expect(h.fake.updateCalls, isEmpty);
+    expect(h.fake.createCalls, isEmpty);
+    expect(h.fake.updateTransactionCalls.single.rollback, isTrue);
+    expect(h.fake.updateTransactionCalls.single.commit, isNull);
+    expect(h.fake.rowsOf('products').single['stock'], 5);
+    expect(h.localChanges, 0);
+  });
+
+  test(
+    'cancellation ledger permission failures still commit stock restoration',
+    () async {
+      for (final code in [401, 403]) {
+        final h = await _OrderHarness.create();
+        final seeded = _seedServerOrder(h);
+        await h.store.upsertCache('farmer-1', seeded);
+        h.fake.onCreateRow = (table, rowId, data) {
+          if (table == 'inventory_transactions') {
+            return AppwriteException('Forbidden', code, 'user_unauthorized');
+          }
+          return null;
+        };
+
+        final cancelled = await h.repo.cancelOrder(
+          userId: 'farmer-1',
+          rowId: 'order-1',
+        );
+
+        expect(cancelled.status, 'cancelled', reason: 'HTTP $code');
+        expect(h.fake.updateTransactionCalls.single.commit, isTrue);
+        expect(h.fake.updateTransactionCalls.single.rollback, isNull);
+        expect(h.fake.rowsOf('products').single['stock'], 7);
+        expect(h.fake.rowsOf('shop_orders').single['status'], 'cancelled');
+        expect(h.fake.rowsOf('inventory_transactions'), isEmpty);
+        final cached = h.store.readCache('farmer-1').single;
+        expect(cached.status, 'cancelled');
+        expect(cached.queued, isFalse);
+        expect(h.localChanges, 1);
+      }
+    },
+  );
+
+  test('non-permission cancellation ledger errors roll back the whole cancellation', () async {
+    final h = await _OrderHarness.create();
+    final seeded = _seedServerOrder(h);
+    await h.store.upsertCache('farmer-1', seeded);
+    h.fake.onCreateRow = (table, rowId, data) {
+      if (table == 'inventory_transactions') {
+        return AppwriteException('Bad request', 400, 'general_bad_request');
+      }
+      return null;
+    };
+
+    await expectLater(
+      h.repo.cancelOrder(userId: 'farmer-1', rowId: 'order-1'),
+      throwsA(isA<AppwriteException>()),
+    );
+    expect(h.fake.updateTransactionCalls.single.rollback, isTrue);
+    expect(h.fake.updateTransactionCalls.single.commit, isNull);
+    expect(h.fake.rowsOf('products').single['stock'], 5);
+    expect(h.fake.rowsOf('shop_orders').single['status'], 'pending');
+    expect(h.fake.rowsOf('inventory_transactions'), isEmpty);
+    expect(h.store.readCache('farmer-1').single.status, 'pending');
+    expect(h.localChanges, 0);
+  });
+
+  test(
+    'socket failures during cancellation map to offline and roll back',
+    () async {
+      final onGet = await _OrderHarness.create();
+      final seeded = _seedServerOrder(onGet);
+      await onGet.store.upsertCache('farmer-1', seeded);
+      onGet.fake.onGetRow = (table, rowId) {
+        if (table == 'shop_orders') return const SocketException('offline');
+        return null;
+      };
+
+      await expectLater(
+        onGet.repo.cancelOrder(userId: 'farmer-1', rowId: 'order-1'),
+        throwsA(isA<OrderException>().having((e) => e.code, 'code', 'offline')),
+      );
+      expect(onGet.fake.createTransactionCalls, hasLength(1));
+      expect(onGet.fake.updateTransactionCalls.single.rollback, isTrue);
+      expect(onGet.fake.updateTransactionCalls.single.commit, isNull);
+      expect(onGet.fake.updateCalls, isEmpty);
+      expect(onGet.fake.createCalls, isEmpty);
+      expect(onGet.fake.rowsOf('products').single['stock'], 5);
+      expect(onGet.fake.rowsOf('shop_orders').single['status'], 'pending');
+      expect(onGet.store.readCache('farmer-1').single.status, 'pending');
+      expect(onGet.localChanges, 0);
+
+      final onCreateTx = await _OrderHarness.create();
+      _seedServerOrder(onCreateTx);
+      onCreateTx.fake.onCreateTransaction = () =>
+          const SocketException('offline');
+
+      await expectLater(
+        onCreateTx.repo.cancelOrder(userId: 'farmer-1', rowId: 'order-1'),
+        throwsA(isA<OrderException>().having((e) => e.code, 'code', 'offline')),
+      );
+      expect(onCreateTx.fake.createTransactionCalls, hasLength(1));
+      expect(onCreateTx.fake.updateTransactionCalls, isEmpty);
+      expect(onCreateTx.fake.updateCalls, isEmpty);
+      expect(onCreateTx.fake.createCalls, isEmpty);
+      expect(onCreateTx.fake.rowsOf('products').single['stock'], 5);
+      expect(onCreateTx.fake.rowsOf('shop_orders').single['status'], 'pending');
+      expect(onCreateTx.localChanges, 0);
+    },
+  );
+
+  test('cancel still commits when the product row no longer exists', () async {
+    final h = await _OrderHarness.create(seedProduct: false);
+    _seedServerOrder(h);
+
+    final cancelled = await h.repo.cancelOrder(
+      userId: 'farmer-1',
+      rowId: 'order-1',
+    );
+
+    expect(cancelled.status, 'cancelled');
+    expect(h.fake.getRowCalls.map((call) => call.tableId), [
+      'shop_orders',
+      'products',
+    ]);
+    expect(h.fake.updateCalls, hasLength(1));
+    expect(h.fake.updateCalls.single.tableId, 'shop_orders');
+    expect(h.fake.updateCalls.single.data['status'], 'cancelled');
+    expect(h.fake.rowsOf('shop_orders').single['status'], 'cancelled');
+    final ledger = h.fake.createCalls
+        .where((call) => call.tableId == 'inventory_transactions')
+        .single;
+    expect(ledger.data['quantity'], 2);
+    expect(ledger.data['reason'], 'Order cancellation');
+    expect(h.fake.updateTransactionCalls.single.commit, isTrue);
+    expect(h.fake.updateTransactionCalls.single.rollback, isNull);
+    expect(h.localChanges, 1);
+  });
+
+  test(
+    'cancel validates user and row ids before opening a transaction',
+    () async {
+      final h = await _OrderHarness.create();
+
+      await expectLater(
+        h.repo.cancelOrder(userId: '  ', rowId: 'order-1'),
+        throwsA(
+          isA<OrderException>().having((e) => e.code, 'code', 'missing_user'),
+        ),
+      );
+      await expectLater(
+        h.repo.cancelOrder(userId: 'farmer-1', rowId: '  '),
+        throwsA(
+          isA<OrderException>().having((e) => e.code, 'code', 'not_found'),
+        ),
+      );
+      expect(h.fake.createTransactionCalls, isEmpty);
+      expect(h.localChanges, 0);
+    },
+  );
 }
