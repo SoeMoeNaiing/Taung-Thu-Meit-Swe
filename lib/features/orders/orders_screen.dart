@@ -39,6 +39,25 @@ class _OrdersBody extends ConsumerStatefulWidget {
   ConsumerState<_OrdersBody> createState() => _OrdersBodyState();
 }
 
+enum _OrderFilter { all, pending, completed, cancelled }
+
+bool _matchesOrderFilter(OrderRow order, _OrderFilter filter) {
+  final status = order.status.trim().toLowerCase();
+  switch (filter) {
+    case _OrderFilter.all:
+      return true;
+    case _OrderFilter.pending:
+      return order.canCancel;
+    case _OrderFilter.completed:
+      return status == 'confirmed' ||
+          status == 'completed' ||
+          status == 'delivered' ||
+          status == 'fulfilled';
+    case _OrderFilter.cancelled:
+      return order.isCancelledStatus;
+  }
+}
+
 class _OrdersBodyState extends ConsumerState<_OrdersBody> {
   static const int _pageSize = 20;
   final ScrollController _scrollController = ScrollController();
@@ -55,6 +74,7 @@ class _OrdersBodyState extends ConsumerState<_OrdersBody> {
   Object? _initialError;
   Object? _loadMoreError;
   int _generation = 0;
+  _OrderFilter _filter = _OrderFilter.all;
 
   @override
   void initState() {
@@ -95,6 +115,15 @@ class _OrdersBodyState extends ConsumerState<_OrdersBody> {
         _loadMore();
       }
     });
+  }
+
+  void _selectFilter(_OrderFilter filter) {
+    if (_filter == filter) return;
+    setState(() => _filter = filter);
+    if (_scrollController.hasClients) {
+      _scrollController.jumpTo(0);
+    }
+    _scheduleFillCheck();
   }
 
   Future<void> _loadInitial({bool refresh = false}) async {
@@ -233,6 +262,7 @@ class _OrdersBodyState extends ConsumerState<_OrdersBody> {
       }
     }
     if (!mounted || updated == null) return;
+    _scheduleFillCheck();
     ref.invalidate(shopCatalogProvider);
     ScaffoldMessenger.maybeOf(context)?.showSnackBar(
       SnackBar(
@@ -243,9 +273,26 @@ class _OrdersBodyState extends ConsumerState<_OrdersBody> {
 
   @override
   Widget build(BuildContext context) {
-    return RefreshIndicator(
-      onRefresh: () => _loadInitial(refresh: true),
-      child: _buildBody(context),
+    final total = _orders
+        .where((order) => !order.isCancelledStatus)
+        .fold<int>(0, (sum, order) => sum + order.totalMmk);
+    return Column(
+      children: [
+        if (_orders.isNotEmpty) ...[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
+            child: _OrdersHeader(count: _orders.length, totalMmk: total),
+          ),
+          _OrderFilterTabs(selected: _filter, onSelected: _selectFilter),
+          const SizedBox(height: 4),
+        ],
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: () => _loadInitial(refresh: true),
+            child: _buildBody(context),
+          ),
+        ),
+      ],
     );
   }
 
@@ -300,9 +347,10 @@ class _OrdersBodyState extends ConsumerState<_OrdersBody> {
       );
     }
 
-    final total = _orders
-        .where((order) => !order.isCancelledStatus)
-        .fold<int>(0, (sum, order) => sum + order.totalMmk);
+    final visible = [
+      for (final order in _orders)
+        if (_matchesOrderFilter(order, _filter)) order,
+    ];
     final showFooter = _loadingMore || _loadMoreError != null;
     return ListView.separated(
       key: const Key('orders_list'),
@@ -310,17 +358,20 @@ class _OrdersBodyState extends ConsumerState<_OrdersBody> {
       physics: const AlwaysScrollableScrollPhysics(),
       scrollCacheExtent: const ScrollCacheExtent.pixels(600),
       addAutomaticKeepAlives: false,
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
-      itemCount: _orders.length + 1 + (showFooter ? 1 : 0),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+      itemCount: visible.isEmpty
+          ? 1 + (showFooter ? 1 : 0)
+          : visible.length + (showFooter ? 1 : 0),
       separatorBuilder: (_, _) => const SizedBox(height: 10),
       itemBuilder: (context, index) {
-        if (index == 0) {
-          return _OrdersHeader(count: _orders.length, totalMmk: total);
-        }
-        if (index > _orders.length) {
+        if (visible.isEmpty) {
+          if (index == 0) return _FilterEmptyState(filter: _filter);
           return _buildFooter(context);
         }
-        final order = _orders[index - 1];
+        if (index >= visible.length) {
+          return _buildFooter(context);
+        }
+        final order = visible[index];
         final shop = _shopById[order.shopId];
         final product = _productById[order.itemId];
         final cancelling = _cancellingIds.contains(order.id);
@@ -388,21 +439,23 @@ class _OrdersHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.appColors;
     return FarmGlassSurface(
+      key: const Key('orders_summary_header'),
       radius: FarmLayout.radiusHero,
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       child: Row(
         children: [
           FarmIconBadge(
             icon: Icons.receipt_long_outlined,
-            size: 40,
-            iconSize: 20,
-            radius: 12,
+            size: 36,
+            iconSize: 18,
+            radius: 10,
             background: colors.brandTint,
             foreground: colors.brandStrong,
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: 10),
           Expanded(
             child: Column(
+              mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
@@ -410,36 +463,228 @@ class _OrdersHeader extends StatelessWidget {
                     '$count order${count == 1 ? '' : 's'}',
                     'အော်ဒါ $count ခု',
                   ),
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
                     color: colors.textMain,
-                    fontWeight: FontWeight.w600,
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w700,
+                    height: 1.2,
                   ),
                 ),
+                const SizedBox(height: 1),
                 Text(
                   context.tr('Order history', 'အော်ဒါမှတ်တမ်း'),
-                  style: Theme.of(context).textTheme.bodySmall
-                      ?.copyWith(color: colors.textMuted),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: colors.textMuted,
+                    fontSize: 11.5,
+                    height: 1.2,
+                  ),
                 ),
               ],
             ),
           ),
           const SizedBox(width: 8),
           Column(
+            mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Text(
                 context.tr('Total', 'စုစုပေါင်း'),
-                style: Theme.of(context).textTheme.labelSmall
-                    ?.copyWith(color: colors.textMuted),
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  color: colors.textMuted,
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w600,
+                  height: 1.2,
+                ),
               ),
               Text(
                 formatMmk(totalMmk),
+                maxLines: 1,
                 style: Theme.of(context).textTheme.titleSmall?.copyWith(
                   color: colors.accentHarvest,
-                  fontWeight: FontWeight.w600,
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.w700,
+                  height: 1.2,
                 ),
               ),
             ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _OrderFilterTabs extends StatelessWidget {
+  const _OrderFilterTabs({required this.selected, required this.onSelected});
+
+  final _OrderFilter selected;
+  final ValueChanged<_OrderFilter> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final tabs = <(_OrderFilter, String, Key)>[
+      (
+        _OrderFilter.all,
+        context.tr('All', 'အားလုံး'),
+        const Key('orders_filter_all'),
+      ),
+      (
+        _OrderFilter.pending,
+        context.tr('Pending', 'စောင့်ဆိုင်း'),
+        const Key('orders_filter_pending'),
+      ),
+      (
+        _OrderFilter.completed,
+        context.tr('Completed', 'ပြီးစီး'),
+        const Key('orders_filter_completed'),
+      ),
+      (
+        _OrderFilter.cancelled,
+        context.tr('Cancelled', 'ပယ်ဖျက်'),
+        const Key('orders_filter_cancelled'),
+      ),
+    ];
+    return Padding(
+      key: const Key('orders_filter_tabs'),
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: SizedBox(
+        width: double.infinity,
+        child: Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            for (final tab in tabs)
+              _OrderFilterTab(
+                key: tab.$3,
+                label: tab.$2,
+                selected: selected == tab.$1,
+                onTap: () => onSelected(tab.$1),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _OrderFilterTab extends StatelessWidget {
+  const _OrderFilterTab({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: Material(
+        color: selected ? colors.brandStrong : colors.bgSurface,
+        clipBehavior: Clip.antiAlias,
+        shape: StadiumBorder(
+          side: BorderSide(
+            color: selected ? colors.brandStrong : colors.borderSubtle,
+          ),
+        ),
+        child: InkWell(
+          onTap: onTap,
+          customBorder: const StadiumBorder(),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 44, minWidth: 44),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 13),
+              child: Center(
+                widthFactor: 1,
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  style: TextStyle(
+                    color: selected ? colors.onBrand : colors.textMain,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    height: 1.2,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _FilterEmptyState extends StatelessWidget {
+  const _FilterEmptyState({required this.filter});
+
+  final _OrderFilter filter;
+
+  String _title(BuildContext context) {
+    switch (filter) {
+      case _OrderFilter.pending:
+        return context.tr(
+          'No pending orders',
+          'စောင့်ဆိုင်းနေသော အော်ဒါ မရှိပါ',
+        );
+      case _OrderFilter.completed:
+        return context.tr('No completed orders', 'ပြီးစီးသော အော်ဒါ မရှိပါ');
+      case _OrderFilter.cancelled:
+        return context.tr('No cancelled orders', 'ပယ်ဖျက်ထားသော အော်ဒါ မရှိပါ');
+      case _OrderFilter.all:
+        return context.tr('No orders yet', 'အော်ဒါ မရှိသေးပါ');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    return FarmCard(
+      key: const Key('orders_filter_empty'),
+      color: colors.matteCardSurface,
+      borderColor: colors.borderSubtle,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+      radius: 16,
+      blur: 0,
+      glow: false,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            Icons.filter_alt_off_outlined,
+            size: 24,
+            color: colors.textMuted,
+          ),
+          const SizedBox(height: 8),
+          Text(
+            _title(context),
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.titleSmall?.copyWith(
+              color: colors.textMain,
+              fontSize: 13.5,
+              fontWeight: FontWeight.w600,
+              height: 1.25,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            context.tr(
+              'Try another tab or pull to refresh.',
+              'အခြားတက်ဘ်ကို စမ်းပါ သို့မဟုတ် အောက်သို့ဆွဲ၍ ပြန်လုပ်ပါ။',
+            ),
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodySmall
+                ?.copyWith(color: colors.textMuted, fontSize: 12, height: 1.35),
           ),
         ],
       ),

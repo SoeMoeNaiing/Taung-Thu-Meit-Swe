@@ -247,7 +247,13 @@ void main() {
       expect(find.text('1 order'), findsOneWidget);
       expect(find.text('Fungicide Plus'), findsOneWidget);
       expect(find.text('Taungoo Agro'), findsOneWidget);
-      expect(find.text('Pending'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('order_card_order-queued-1')),
+          matching: find.text('Pending'),
+        ),
+        findsOneWidget,
+      );
       expect(find.text('Pending sync'), findsOneWidget);
       expect(find.text('0912345678'), findsOneWidget);
       expect(find.text('10,000 MMK'), findsNWidgets(2));
@@ -511,6 +517,217 @@ void main() {
       },
     );
   }
+
+  for (final locale in ['en', 'my']) {
+    testWidgets(
+      'order filter tabs stay pinned and localize at 360px ($locale)',
+      (tester) async {
+        await _pumpOrders(
+          tester,
+          locale: locale,
+          orders: [
+            for (var i = 0; i < 8; i++) _order(id: 'sticky-$i', totalMmk: 1000),
+          ],
+        );
+        expect(tester.takeException(), isNull);
+
+        final labels = locale == 'my'
+            ? {
+                'orders_filter_all': 'အားလုံး',
+                'orders_filter_pending': 'စောင့်ဆိုင်း',
+                'orders_filter_completed': 'ပြီးစီး',
+                'orders_filter_cancelled': 'ပယ်ဖျက်',
+              }
+            : {
+                'orders_filter_all': 'All',
+                'orders_filter_pending': 'Pending',
+                'orders_filter_completed': 'Completed',
+                'orders_filter_cancelled': 'Cancelled',
+              };
+        for (final entry in labels.entries) {
+          final tab = find.byKey(Key(entry.key));
+          expect(tab, findsOneWidget);
+          expect(
+            find.descendant(of: tab, matching: find.text(entry.value)),
+            findsOneWidget,
+          );
+          expect(tester.getSize(tab).height, greaterThanOrEqualTo(44));
+        }
+
+        final header = find.byKey(const Key('orders_summary_header'));
+        expect(header, findsOneWidget);
+        expect(tester.getSize(header).height, lessThanOrEqualTo(64));
+
+        final tabBefore = tester
+            .getTopLeft(find.byKey(const Key('orders_filter_pending')))
+            .dy;
+        final headerBefore = tester.getTopLeft(header).dy;
+        await tester.drag(
+          find.byKey(const Key('orders_list')),
+          const Offset(0, -300),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          tester.getTopLeft(find.byKey(const Key('orders_filter_pending'))).dy,
+          tabBefore,
+        );
+        expect(tester.getTopLeft(header).dy, headerBefore);
+
+        await tester.tap(find.byKey(const Key('orders_filter_cancelled')));
+        await tester.pumpAndSettle();
+        final empty = find.byKey(const Key('orders_filter_empty'));
+        expect(empty, findsOneWidget);
+        expect(
+          find.descendant(
+            of: empty,
+            matching: find.text(
+              locale == 'my'
+                  ? 'ပယ်ဖျက်ထားသော အော်ဒါ မရှိပါ'
+                  : 'No cancelled orders',
+            ),
+          ),
+          findsOneWidget,
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
+  testWidgets(
+    'order filter tabs classify pending, completed, cancelled and other statuses',
+    (tester) async {
+      await _pumpOrders(
+        tester,
+        size: const Size(360, 3000),
+        orders: [
+          _order(id: 'pending', status: 'pending'),
+          _order(id: 'empty-status', status: ''),
+          _order(id: 'confirmed', status: 'confirmed'),
+          _order(id: 'completed', status: 'completed'),
+          _order(id: 'delivered', status: 'delivered'),
+          _order(id: 'fulfilled', status: 'fulfilled'),
+          _order(id: 'cancelled', status: 'cancelled'),
+          _order(id: 'rejected', status: 'rejected'),
+          _order(id: 'processing', status: 'processing'),
+        ],
+      );
+      expect(tester.takeException(), isNull);
+
+      const allIds = [
+        'pending',
+        'empty-status',
+        'confirmed',
+        'completed',
+        'delivered',
+        'fulfilled',
+        'cancelled',
+        'rejected',
+        'processing',
+      ];
+      void expectVisible(Set<String> visible) {
+        for (final id in allIds) {
+          expect(
+            find.byKey(Key('order_card_$id')),
+            visible.contains(id) ? findsOneWidget : findsNothing,
+            reason: '$id visibility',
+          );
+        }
+      }
+
+      expectVisible(allIds.toSet());
+
+      await tester.tap(find.byKey(const Key('orders_filter_pending')));
+      await tester.pumpAndSettle();
+      expectVisible({'pending', 'empty-status'});
+
+      await tester.tap(find.byKey(const Key('orders_filter_completed')));
+      await tester.pumpAndSettle();
+      expectVisible({'confirmed', 'completed', 'delivered', 'fulfilled'});
+
+      await tester.tap(find.byKey(const Key('orders_filter_cancelled')));
+      await tester.pumpAndSettle();
+      expectVisible({'cancelled', 'rejected'});
+
+      await tester.tap(find.byKey(const Key('orders_filter_all')));
+      await tester.pumpAndSettle();
+      expectVisible(allIds.toSet());
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('short filtered views automatically load more pages', (
+    tester,
+  ) async {
+    final orders = <OrderRow>[
+      for (var i = 0; i < 20; i++)
+        _order(
+          id: 'order-${i.toString().padLeft(2, '0')}',
+          status: 'pending',
+          totalMmk: 1000,
+        ),
+      for (var i = 20; i < 25; i++)
+        _order(
+          id: 'order-${i.toString().padLeft(2, '0')}',
+          status: 'cancelled',
+          totalMmk: 1000,
+        ),
+    ];
+    final repo = await _pumpOrders(tester, orders: orders);
+    expect(find.text('20 orders'), findsOneWidget);
+    expect(find.byKey(const Key('order_card_order-20')), findsNothing);
+
+    await tester.tap(find.byKey(const Key('orders_filter_cancelled')));
+    await tester.pumpAndSettle();
+    expect(find.text('25 orders'), findsOneWidget);
+    expect(find.byKey(const Key('order_card_order-20')), findsOneWidget);
+    expect(find.byKey(const Key('order_card_order-00')), findsNothing);
+    expect(repo.orders, hasLength(25));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('cancelling a pending order moves it to the cancelled tab', (
+    tester,
+  ) async {
+    final repo = await _pumpOrders(
+      tester,
+      orders: [
+        _order(id: 'pending-1', totalMmk: 5000),
+        _order(id: 'completed-1', status: 'completed', totalMmk: 7000),
+      ],
+    );
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(find.byKey(const Key('orders_filter_pending')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('order_card_pending-1')), findsOneWidget);
+    expect(find.byKey(const Key('order_card_completed-1')), findsNothing);
+
+    await tester.tap(find.byKey(const Key('cancel_order_pending-1')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('confirm_cancel_order_button')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('order_card_pending-1')), findsNothing);
+    expect(find.byKey(const Key('orders_filter_empty')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('orders_filter_cancelled')));
+    await tester.pumpAndSettle();
+    final card = find.byKey(const Key('order_card_pending-1'));
+    expect(card, findsOneWidget);
+    expect(
+      find.descendant(of: card, matching: find.text('Cancelled')),
+      findsOneWidget,
+    );
+    expect(find.byKey(const Key('cancel_order_pending-1')), findsNothing);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('orders_summary_header')),
+        matching: find.text('7,000 MMK'),
+      ),
+      findsOneWidget,
+    );
+    expect(repo.orders.first.status, 'cancelled');
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets(
     'header total excludes cancelled orders and only pending orders can cancel',

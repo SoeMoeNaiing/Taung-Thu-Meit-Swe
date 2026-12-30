@@ -293,35 +293,58 @@ semantic text tokens.
 
 ## Orders
 
+- **Summary header and sticky tabs:** Orders starts with a compact
+  `FarmGlassSurface` summary header (the only glass surface on the screen),
+  showing the loaded order count and the total excluding cancelled orders. The
+  pinned filter tabs sit directly below it (`All` / `Pending` / `Completed` /
+  `Cancelled`, localized EN/MY, keys `orders_filter_all`, `orders_filter_pending`,
+  `orders_filter_completed`, `orders_filter_cancelled`; 44dp minimum target
+  height, selected tab uses `brandStrong`/`onBrand`, wrapped rows prevent
+  overflow at 360px). Filtering is client-side over loaded pages: Pending matches
+  cancellable pending/empty statuses, Completed matches `confirmed` /
+  `completed` / `delivered` / `fulfilled`, Cancelled matches `cancelled` /
+  `canceled` / `rejected`, and other/unknown statuses appear only under All.
+  Switching tabs scrolls the list to the top and automatically loads more pages
+  while the filtered view is short; pull-to-refresh, `orders_list`, and
+  `orders_load_more_retry` pagination are preserved. An empty filtered view
+  shows `orders_filter_empty` with localized copy.
 - **Cards:** each order row (`order_card_<id>`) is a compact, flat matte card
-  using `matteCardSurface` (`FarmCard` with `blur: 0, glow: false`) with no
-  glow, blur, gradient sheen, or shadow. Typography hierarchy: product name
-  16.5 w700 `textMain`, total 18 w700 `accentHarvest`, shop name/date/quantity/
-  phone 13, status pills 12 w600. Existing list keys, pull-to-refresh, and
-  pagination are preserved.
-- **Header totals:** the summary total excludes cancelled orders
-  (`cancelled` / `canceled` / `rejected`, case- and whitespace-insensitive);
-  cancelled cards still show their own order total and Cancelled status pill.
+  using `matteCardSurface` with a hairline `borderSubtle` border (`FarmCard`
+  with `blur: 0, glow: false`) and no glow, blur, gradient sheen, or shadow.
+  Layout: 10dp padding, 16dp radius, 52dp rounded thumbnail, max two-line
+  product name 15 w700 `textMain` with right-aligned total 16.5 w700
+  `accentHarvest`, shop row 12.5 w500, compact status/sync pills 11 w600
+  (padding 7×2.5), and wrapping icon metadata items (quantity, date, phone) at
+  12.
+- **Header totals:** the summary count covers loaded orders while the summary
+  total excludes cancelled orders (`cancelled` / `canceled` / `rejected`,
+  case- and whitespace-insensitive); cancelled cards still show their own order
+  total and Cancelled status pill. Cancelling a pending order updates the card
+  in place and moves it between the Pending and Cancelled tabs.
 - **Readable order IDs:** the stored `order_id` format and generation stay
   unchanged. Orders and the buy-success sheet use the shared
-  `FarmOrderIdBlock`: a dedicated labelled block (`Order ID` /
-  `အော်ဒါ နံပါတ်`) showing the full value at 13 w600 `textMain` with tabular
-  figures, wrapping onto multiple lines instead of ellipsizing, plus a 44dp
-  copy button (`copy_order_id_<rowId>`; `copy_order_id_success` in the sheet)
-  that copies the full ID and confirms with an “Order ID copied” snackbar.
+  `FarmOrderIdBlock`: a compact `leafSurfaceAlt` block with hairline border
+  (radius 12, padding 9/4/2/4), label 10 w600 `textMuted`, and the full value
+  at 12.5 w600 `textMain` with tabular figures, wrapping onto multiple lines
+  instead of ellipsizing, plus a 44×44 transparent copy button
+  (`copy_order_id_<rowId>`; `copy_order_id_success` in the sheet) that copies
+  the full ID and confirms with an “Order ID copied” snackbar.
 - **Cancellation eligibility:** only pending online orders (empty or `pending`
   status) and queued offline orders can be cancelled; `confirmed`, `completed`,
-  and `cancelled`/`canceled`/`rejected` orders are not cancellable.
-- **Cancel UI:** eligible cards show a 48dp outlined danger button
-  (`cancel_order_<rowId>`, 14dp radius) with a danger foreground. Tapping it
-  opens `cancel_order_dialog` (“Cancel this order?”) with 48dp `Keep order`
+  `delivered`, `fulfilled`, and `cancelled`/`canceled`/`rejected` orders are
+  not cancellable.
+- **Cancel UI:** eligible cards show a right-aligned, compact 44dp stadium
+  outlined-danger pill (`cancel_order_<rowId>`, 12.5 w600 label, 15dp close
+  icon, subtle danger tint). Tapping it opens the compact
+  `cancel_order_dialog` (“Cancel this order?”) with 44dp `Keep order`
   (`keep_order_button`) and `Cancel order` (`confirm_cancel_order_button`)
-  actions. While the request is in flight both actions disable and the confirm
-  action shows a spinner; failures keep the dialog open with an inline localized
-  message (`cancel_order_error`: offline, not cancellable, not owner, not found,
-  or generic) and leave the order pending. On success the card updates to the
-  Cancelled status pill, hides the cancel button, drops out of the header total,
-  refreshes catalog stock, and shows an “Order cancelled” snackbar.
+  actions (radius 12). While the request is in flight both actions disable and
+  the confirm action shows a spinner; failures keep the dialog open with an
+  inline localized message (`cancel_order_error`: offline, not cancellable, not
+  owner, not found, or generic) and leave the order pending. On success the
+  card updates to the Cancelled status pill, hides the cancel button, drops out
+  of the header total, refreshes catalog stock, and shows an “Order cancelled”
+  snackbar.
 - **Cancellation data contract:** queued offline orders are removed from the
   local sync queue and cached as cancelled (`queued: false`) with no network
   call, and notify local change listeners so they are no longer pending sync.
