@@ -67,51 +67,70 @@ class MarketBanner extends StatelessWidget {
         ? t('Sell your harvest', 'သီးနှံရောင်းမည်')
         : t('Farmers’ market', 'တောင်သူဈေးကွက်');
     return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 200),
-      child: FarmGlassSurface(
-        key: const Key('market_harvest_pill'),
-        tintColor: Color.lerp(colors.glassSurface, colors.leafMist50, 0.55)!,
-        borderColor: colors.brandStrong.withValues(alpha: 0.20),
-        radius: 22,
-        blur: 10,
-        padding: const EdgeInsets.symmetric(horizontal: 10),
-        onTap: onTap,
-        child: SizedBox(
-          // FarmGlassSurface's 1px border insets the child by 1px on each
-          // side, so 42px content yields a 44dp pill (minimum tap target).
-          height: 42,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              FarmIconBadge(
-                icon: Icons.agriculture_rounded,
-                size: 24,
-                iconSize: 14,
-                radius: 8,
-                background: colors.accentHarvestTint,
-                foreground: colors.accentHarvest,
-              ),
-              const SizedBox(width: 6),
-              Flexible(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                    color: colors.textMain,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 13,
-                    height: 1.1,
+      constraints: const BoxConstraints(maxWidth: 168),
+      child: Semantics(
+        button: true,
+        child: FarmPressable(
+          pressedScale: 0.985,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: onTap,
+            // Transparent vertical padding keeps a 44dp hit target around
+            // the visually compact 34dp pill.
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 5),
+              child: FarmGlassSurface(
+                key: const Key('market_harvest_pill'),
+                tintColor: Color.lerp(
+                  colors.glassSurface,
+                  colors.leafMist50,
+                  0.55,
+                )!,
+                borderColor: colors.brandStrong.withValues(alpha: 0.20),
+                radius: 17,
+                blur: 10,
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: SizedBox(
+                  // FarmGlassSurface's 1px border insets the child by 1px on
+                  // each side, so 32px content yields a 34dp visual pill.
+                  height: 32,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      FarmIconBadge(
+                        icon: Icons.agriculture_rounded,
+                        size: 20,
+                        iconSize: 12,
+                        radius: 7,
+                        background: colors.accentHarvestTint,
+                        foreground: colors.accentHarvest,
+                      ),
+                      const SizedBox(width: 4),
+                      Flexible(
+                        child: Text(
+                          label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.labelLarge
+                              ?.copyWith(
+                                color: colors.textMain,
+                                fontWeight: FontWeight.w700,
+                                fontSize: 12,
+                                height: 1.1,
+                              ),
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      Icon(
+                        sell ? Icons.add_rounded : Icons.arrow_forward_rounded,
+                        color: colors.brandStrong,
+                        size: 14,
+                      ),
+                    ],
                   ),
                 ),
               ),
-              const SizedBox(width: 6),
-              Icon(
-                sell ? Icons.add_rounded : Icons.arrow_forward_rounded,
-                color: colors.brandStrong,
-                size: 17,
-              ),
-            ],
+            ),
           ),
         ),
       ),
@@ -379,7 +398,7 @@ class _MarketFeedViewState extends ConsumerState<_MarketFeedView> {
   }
 
   static const double _wideBreakpoint = 720;
-  static const double _widePillReserve = 200;
+  static const double _widePillReserve = 168;
 
   EdgeInsets _listPadding({required bool wide}) {
     return EdgeInsets.fromLTRB(

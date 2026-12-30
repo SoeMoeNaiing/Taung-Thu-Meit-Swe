@@ -192,7 +192,8 @@ semantic text tokens.
 - **Home alignment:** top-bar controls share one vertical centerline; the
   Today card header and body use matching 16px inner side gutters; the three
   quick-action cards sit in an `IntrinsicHeight` row with stretched equal
-  heights so every card aligns top and bottom in EN and MY.
+  heights and top-aligned icon slots so every card aligns top and bottom and
+  all icons share one baseline in EN and MY, even when labels wrap differently.
 - **Labels:** Home / Shops / Market / Records in English; ပင်မ / ဆိုင်များ /
   ဈေးကွက် / မှတ်တမ်း in Myanmar.
 
@@ -283,12 +284,13 @@ semantic text tokens.
 - **Harvest banner:** `MarketBanner` (`market_harvest_pill`) is the single
   harvest call-to-action in the Market feed, rendered by `_MarketFeedView` as
   a `Stack` overlay outside the scrolling list so exactly one instance stays
-  visible while scrolling. It is always a compact 44dp stadium pill (radius
-  22, `maxWidth: 200`, small 24px icon badge, single-line label, small
-  trailing arrow) on both phone and wide layouts — never a tall panel.
+  visible while scrolling. It is always a tiny stadium pill (34dp visual
+  height, radius 17, `maxWidth: 168`, 20px icon badge, 12px single-line label,
+  14px trailing arrow) wrapped in a transparent 44dp touch target on both
+  phone and wide layouts — never a tall panel.
 - **Wide (≥720px):** the same pill is pinned top-right, offset `right: 16`
   and `top: topInset + 16`. Feed list padding reserves
-  `16 + 200 + 16 = 232px` on the right so cards never sit under the pill.
+  `16 + 168 + 16 = 200px` on the right so cards never sit under the pill.
 - **Phone (<720px):** the same pill floats bottom-right, offset `right: 16`,
   `bottom: bottomInset + 8` (plus any safe-area bottom when
   `bottomInset == 0`) so it sits above the bottom navigation dock. Feed list

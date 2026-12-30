@@ -290,6 +290,31 @@ void main() {
         }
         expect(buy.left, closeTo(innerLeft, 0.6));
         expect(records.right, closeTo(innerRight, 0.6));
+
+        // Quick action icons share one top baseline and stay centered in
+        // their cards even when labels wrap to a different number of lines.
+        final cards = [
+          find.byKey(const Key('quick_buy_inputs_button')),
+          find.byKey(const Key('quick_sell_produce_button')),
+          find.byKey(const Key('quick_records_button')),
+        ];
+        final iconRects = [
+          for (final card in cards)
+            tester.getRect(
+              find.descendant(of: card, matching: find.byType(FarmIconBadge)),
+            ),
+        ];
+        for (var i = 0; i < cards.length; i++) {
+          expect(iconRects[i].top, closeTo(iconRects.first.top, 0.6));
+          expect(
+            iconRects[i].center.dy,
+            closeTo(iconRects.first.center.dy, 0.6),
+          );
+          expect(
+            iconRects[i].center.dx,
+            closeTo(tester.getRect(cards[i]).center.dx, 0.6),
+          );
+        }
       },
     );
   }

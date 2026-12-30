@@ -141,8 +141,14 @@ void main() {
       // bottomInset(96) + 8 keeps the pill clear of a 96px bottom nav.
       expect(rect.bottom, closeTo(800 - 96 - 8, 0.1));
       expect(rect.left, greaterThanOrEqualTo(0));
-      expect(rect.width, lessThanOrEqualTo(200));
+      expect(rect.width, lessThanOrEqualTo(168));
+      // The widget keeps a 44dp touch target around the compact visual pill.
       expect(rect.height, closeTo(44, 0.1));
+      final pill = tester.getRect(find.byKey(const Key('market_harvest_pill')));
+      expect(pill.width, lessThanOrEqualTo(168));
+      expect(pill.height, closeTo(34, 0.1));
+      expect(pill.right, closeTo(rect.right, 0.1));
+      expect(pill.bottom, closeTo(rect.bottom - 5, 0.1));
 
       // The overlay stays fixed while the feed underneath scrolls.
       await tester.drag(find.byType(ListView), const Offset(0, -700));
@@ -208,8 +214,11 @@ void main() {
     final rect = tester.getRect(find.byType(MarketBanner));
     expect(rect.left, greaterThanOrEqualTo(0));
     expect(rect.right, closeTo(360 - 16, 0.1));
-    expect(rect.width, lessThanOrEqualTo(200));
+    expect(rect.width, lessThanOrEqualTo(168));
     expect(rect.height, closeTo(44, 0.1));
+    final pill = tester.getRect(find.byKey(const Key('market_harvest_pill')));
+    expect(pill.width, lessThanOrEqualTo(168));
+    expect(pill.height, closeTo(34, 0.1));
     expect(tester.takeException(), isNull);
   });
 
@@ -229,16 +238,19 @@ void main() {
       expect(find.text('Sell your harvest'), findsOneWidget);
 
       final rect = tester.getRect(bannerFinder);
-      expect(rect.width, lessThanOrEqualTo(200));
+      expect(rect.width, lessThanOrEqualTo(168));
       expect(rect.height, closeTo(44, 0.1));
       expect(rect.right, closeTo(1024 - 16, 0.1));
       expect(rect.top, closeTo(68 + 16, 0.1));
+      final pill = tester.getRect(find.byKey(const Key('market_harvest_pill')));
+      expect(pill.width, lessThanOrEqualTo(168));
+      expect(pill.height, closeTo(34, 0.1));
 
       final list = tester.widget<ListView>(find.byType(ListView));
       final padding = list.padding! as EdgeInsets;
       expect(padding.left, 16);
       expect(padding.top, 16 + 68);
-      expect(padding.right, 16 + 200 + 16);
+      expect(padding.right, 16 + 168 + 16);
       expect(padding.bottom, 32 + 96);
 
       // Visible listing content ends before the overlay panel starts.
