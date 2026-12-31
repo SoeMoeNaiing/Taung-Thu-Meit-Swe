@@ -119,6 +119,7 @@ flutter:
 
   assets:
     - assets/farmer.png
+    - assets/image.png
     - assets/voice/models.json
     - assets/voice/frontend.json
     - assets/voice/LICENSE

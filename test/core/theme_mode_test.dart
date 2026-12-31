@@ -76,12 +76,20 @@ void main() {
     expect(dark.heroEnd.computeLuminance(), lessThan(0.1));
     expect(light.heroStart, isNot(dark.heroStart));
 
-    // Glass is more opaque with a much subtler highlight in both themes,
-    // especially dark mode where reflections should stay quiet.
-    expect(dark.glassSurface.a, greaterThanOrEqualTo(0.9));
-    expect(dark.glassHighlight.a, lessThan(0.1));
-    expect(light.glassSurface.a, greaterThanOrEqualTo(0.9));
-    expect(light.glassHighlight.a, lessThan(0.2));
+    // Glass is deliberately translucent so the paddy backdrop shows through,
+    // while dark mode keeps a quieter highlight than light mode.
+    expect(light.glassSurface.a, greaterThan(0.65));
+    expect(light.glassSurface.a, lessThan(0.85));
+    expect(dark.glassSurface.a, greaterThan(0.65));
+    expect(dark.glassSurface.a, lessThan(0.85));
+    expect(light.glassHighlight.a, greaterThan(0.25));
+    expect(light.glassHighlight.a, lessThan(0.5));
+    expect(dark.glassHighlight.a, greaterThan(0.1));
+    expect(dark.glassHighlight.a, lessThan(0.25));
+    expect(light.backgroundScrim.a, greaterThan(0.55));
+    expect(light.backgroundScrim.a, lessThan(0.75));
+    expect(dark.backgroundScrim.a, greaterThan(0.6));
+    expect(dark.backgroundScrim.a, lessThan(0.8));
     // Subtle glow stays low-alpha in both themes.
     expect(light.glassGlow.a, greaterThan(0));
     expect(light.glassGlow.a, lessThan(0.25));

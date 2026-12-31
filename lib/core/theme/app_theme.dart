@@ -23,12 +23,13 @@ class AppColors extends ThemeExtension<AppColors> {
     required this.accentInfo,
     required this.accentInfoTint,
     this.matteCardSurface = const Color(0xFFFBFCFA),
-    this.glassSurface = const Color(0xF0FFFFFF),
-    this.glassBorder = const Color(0xFFD5E1D7),
-    this.glassHighlight = const Color(0x24FFFFFF),
-    this.glassGlow = const Color(0x242F7D5B),
-    this.ambientGlowPrimary = const Color(0x242F7D5B),
-    this.ambientGlowSecondary = const Color(0x16176F96),
+    this.glassSurface = const Color(0xB8FFFFFF),
+    this.glassBorder = const Color(0xFFD6E6DA),
+    this.glassHighlight = const Color(0x66FFFFFF),
+    this.glassGlow = const Color(0x332F7D5B),
+    this.ambientGlowPrimary = const Color(0x262F7D5B),
+    this.ambientGlowSecondary = const Color(0x1A176F96),
+    this.backgroundScrim = const Color(0xA6F3F6F2),
     this.heroStart = const Color(0xFF2F7D5B),
     this.heroEnd = const Color(0xFF33805D),
     this.onHero = const Color(0xFFFFFFFF),
@@ -63,11 +64,15 @@ class AppColors extends ThemeExtension<AppColors> {
   /// light mode and deep forest in dark mode; no gradient sheen or glow.
   final Color matteCardSurface;
 
-  /// Restrained glass tint, border, subtle top wash and colored glow.
+  /// Frosted glass tint, bright edge, sheen and colored glow.
   final Color glassSurface;
   final Color glassBorder;
   final Color glassHighlight;
   final Color glassGlow;
+
+  /// Theme-aware wash over the paddy background photo so content stays
+  /// readable while the image remains visibly part of the canvas.
+  final Color backgroundScrim;
 
   /// Low-alpha radial halo tokens painted by [FarmAmbientBackground].
   final Color ambientGlowPrimary;
@@ -98,12 +103,13 @@ class AppColors extends ThemeExtension<AppColors> {
     accentInfo: Color(0xFF176F96),
     accentInfoTint: Color(0xFFE1F1F7),
     matteCardSurface: Color(0xFFFBFCFA),
-    glassSurface: Color(0xF0FFFFFF),
-    glassBorder: Color(0xFFD5E1D7),
-    glassHighlight: Color(0x24FFFFFF),
-    glassGlow: Color(0x242F7D5B),
-    ambientGlowPrimary: Color(0x242F7D5B),
-    ambientGlowSecondary: Color(0x16176F96),
+    glassSurface: Color(0xB8FFFFFF),
+    glassBorder: Color(0xFFD6E6DA),
+    glassHighlight: Color(0x66FFFFFF),
+    glassGlow: Color(0x332F7D5B),
+    ambientGlowPrimary: Color(0x262F7D5B),
+    ambientGlowSecondary: Color(0x1A176F96),
+    backgroundScrim: Color(0xA6F3F6F2),
     heroStart: Color(0xFF2F7D5B),
     heroEnd: Color(0xFF33805D),
     onHero: Color(0xFFFFFFFF),
@@ -129,12 +135,13 @@ class AppColors extends ThemeExtension<AppColors> {
     accentInfo: Color(0xFF7CAEBF),
     accentInfoTint: Color(0xFF1B2C33),
     matteCardSurface: Color(0xFF1A241E),
-    glassSurface: Color(0xF01A221D),
-    glassBorder: Color(0xFF33433A),
-    glassHighlight: Color(0x14FFFFFF),
-    glassGlow: Color(0x335F9C7D),
-    ambientGlowPrimary: Color(0x2B5F9C7D),
-    ambientGlowSecondary: Color(0x1F7CAEBF),
+    glassSurface: Color(0xB81A221D),
+    glassBorder: Color(0xFF41574A),
+    glassHighlight: Color(0x33FFFFFF),
+    glassGlow: Color(0x405F9C7D),
+    ambientGlowPrimary: Color(0x335F9C7D),
+    ambientGlowSecondary: Color(0x267CAEBF),
+    backgroundScrim: Color(0xB3111713),
     heroStart: Color(0xFF274B39),
     heroEnd: Color(0xFF1F3B2E),
     onHero: Color(0xFFE7EFE9),
@@ -165,6 +172,7 @@ class AppColors extends ThemeExtension<AppColors> {
     Color? glassBorder,
     Color? glassHighlight,
     Color? glassGlow,
+    Color? backgroundScrim,
     Color? ambientGlowPrimary,
     Color? ambientGlowSecondary,
     Color? heroStart,
@@ -195,6 +203,7 @@ class AppColors extends ThemeExtension<AppColors> {
       glassBorder: glassBorder ?? this.glassBorder,
       glassHighlight: glassHighlight ?? this.glassHighlight,
       glassGlow: glassGlow ?? this.glassGlow,
+      backgroundScrim: backgroundScrim ?? this.backgroundScrim,
       ambientGlowPrimary: ambientGlowPrimary ?? this.ambientGlowPrimary,
       ambientGlowSecondary: ambientGlowSecondary ?? this.ambientGlowSecondary,
       heroStart: heroStart ?? this.heroStart,
@@ -238,6 +247,7 @@ class AppColors extends ThemeExtension<AppColors> {
       glassBorder: Color.lerp(glassBorder, other.glassBorder, t)!,
       glassHighlight: Color.lerp(glassHighlight, other.glassHighlight, t)!,
       glassGlow: Color.lerp(glassGlow, other.glassGlow, t)!,
+      backgroundScrim: Color.lerp(backgroundScrim, other.backgroundScrim, t)!,
       ambientGlowPrimary: Color.lerp(
         ambientGlowPrimary,
         other.ambientGlowPrimary,

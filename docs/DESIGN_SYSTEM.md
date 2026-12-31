@@ -13,11 +13,13 @@ navigation/back-button rules.
   generic purple gradients.
 - **Hierarchy:** full-bleed hero on Home → clear section headers → one primary
   action per card → supporting metadata in muted text.
-- **Surfaces:** sage canvas with two soft radial halos, frosted glass cards
-  with a quiet sheen and brand-tinted edge glow, tinted sections, medium-green
-  primary actions with white ink in light mode. Dark mode uses muted sage/green
-  accents and higher-opacity neutral glass with a quieter highlight and glow
-  so surfaces do not glare. Amber only for price/attention; sky blue only for
+- **Surfaces:** the bundled paddy-field photo (`assets/image.png`) fills the
+  app canvas under a theme-aware readability scrim and two soft radial halos;
+  frosted glass cards sit over it with a brighter diagonal sheen, strong
+  highlight edge and brand-tinted glow. Tinted sections and medium-green
+  primary actions keep white ink in light mode. Dark mode uses muted sage/green
+  accents and smoky translucent glass with a quieter highlight so surfaces do
+  not glare. Amber only for price/attention; sky blue only for
   weather/disease information.
 
 ## 8-point grid
@@ -71,10 +73,11 @@ Light tokens:
 - Accents: harvest `#9A5A08` on `#FBEFD9`; info `#176F96` on `#E1F1F7`
 - Heroes are matte medium green: `heroStart` `#2F7D5B`, `heroEnd` `#33805D`,
   `onHero` `#FFFFFF`
-- Glass: `glassSurface` `#F0FFFFFF`, `glassBorder` `#FFD5E1D7`,
-  `glassHighlight` `#24FFFFFF`, `glassGlow` `#242F7D5B`
-- Ambient halos: `ambientGlowPrimary` `#242F7D5B`,
-  `ambientGlowSecondary` `#16176F96`
+- Glass: `glassSurface` `#B8FFFFFF` (72% opaque), `glassBorder` `#FFD6E6DA`,
+  `glassHighlight` `#66FFFFFF`, `glassGlow` `#332F7D5B`
+- Background scrim: `backgroundScrim` `#A6F3F6F2`
+- Ambient halos: `ambientGlowPrimary` `#262F7D5B`,
+  `ambientGlowSecondary` `#1A176F96`
 
 Dark tokens:
 
@@ -89,21 +92,23 @@ Dark tokens:
 - Accents: harvest `#C6924D` on `#33291A`; info `#7CAEBF` on `#1B2C33`
 - Heroes stay deep and muted: `heroStart` `#274B39`, `heroEnd` `#1F3B2E`,
   `onHero` `#E7EFE9`
-- Glass: `glassSurface` `#F01A221D` (94% opaque neutral), `glassBorder`
-  `#FF33433A`, `glassHighlight` `#14FFFFFF`, `glassGlow` `#335F9C7D`
-- Ambient halos: `ambientGlowPrimary` `#2B5F9C7D`,
-  `ambientGlowSecondary` `#1F7CAEBF`
+- Glass: `glassSurface` `#B81A221D` (72% opaque smoke), `glassBorder`
+  `#FF41574A`, `glassHighlight` `#33FFFFFF`, `glassGlow` `#405F9C7D`
+- Background scrim: `backgroundScrim` `#B3111713`
+- Ambient halos: `ambientGlowPrimary` `#335F9C7D`,
+  `ambientGlowSecondary` `#267CAEBF`
 
 `FarmAmbientBackground` stays as the screen wrapper API and paints a
-`ColoredBox(bgPage)` plus two low-alpha radial halo layers
-(`farm_ambient_glow_primary` top-left, `farm_ambient_glow_secondary`
-bottom-right) with no `BackdropFilter`. Glass surfaces use `FarmGlassSurface`
-with a default 12px `BackdropFilter` blur, a restrained diagonal
-`glassHighlight` wash, a 1px border, a quiet top highlight line in both themes
-(dimmer in dark mode), and a soft shadow plus a low-alpha `glassGlow` halo.
-`FarmCard` renders its own glass layer internally (`ClipRRect` +
-`BackdropFilter` blur 10 + transparent `Card` + gradient `Ink` + soft shadow +
-`glassGlow`), so every card is glassmorphic without nesting a
+`ColoredBox(bgPage)` base, the full-bleed paddy photo
+(`assets/image.png`, `BoxFit.cover`) under `farm_ambient_scrim`, and two
+low-alpha radial halo layers (`farm_ambient_glow_primary` top-left,
+`farm_ambient_glow_secondary` bottom-right) with no `BackdropFilter`. Glass
+surfaces use `FarmGlassSurface` with a default 18px `BackdropFilter` blur, a
+brighter diagonal `glassHighlight` wash, a 1px border, a brighter top
+highlight line (dimmer in dark mode), and a soft shadow plus a low-alpha
+`glassGlow` halo. `FarmCard` renders its own glass layer internally
+(`ClipRRect` + `BackdropFilter` blur 14 + transparent `Card` + gradient `Ink` +
+soft shadow + `glassGlow`), so every card is glassmorphic without nesting a
 `FarmGlassSurface` inside it. Dense scrolling lists opt into the matte variant
 with `blur: 0`: a flat, solid `BoxDecoration` that uses the supplied `color`
 directly (no 64% alpha wash), with no gradient sheen, glow, shadow, or

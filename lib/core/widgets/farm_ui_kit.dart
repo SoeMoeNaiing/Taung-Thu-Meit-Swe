@@ -247,7 +247,7 @@ class FarmCard extends StatelessWidget {
     this.borderColor,
     this.radius = 16,
     this.onTap,
-    this.blur = 10,
+    this.blur = 14,
     this.glow = true,
   });
 
@@ -315,12 +315,12 @@ class FarmCard extends StatelessWidget {
               Color.lerp(
                 baseTint,
                 colors.glassHighlight,
-                isDark ? 0.12 : 0.20,
+                isDark ? 0.22 : 0.30,
               )!,
               baseTint,
-              Color.lerp(baseTint, colors.brandTint, isDark ? 0.08 : 0.12)!,
+              Color.lerp(baseTint, colors.brandTint, isDark ? 0.10 : 0.14)!,
             ],
-      stops: const [0, 0.42, 1],
+      stops: const [0, 0.45, 1],
     );
 
     Widget content = Ink(
@@ -366,8 +366,8 @@ class FarmCard extends StatelessWidget {
           boxShadow: [
             BoxShadow(
               color: colors.shadowSoft,
-              blurRadius: 14,
-              offset: const Offset(0, 4),
+              blurRadius: 18,
+              offset: const Offset(0, 5),
             ),
             if (glow)
               BoxShadow(
@@ -388,9 +388,9 @@ class FarmCard extends StatelessWidget {
   }
 }
 
-/// Page canvas behind app content. A flat sage base carries two very low-alpha
-/// radial halos so glass surfaces have something gentle to sit over without
-/// turning the app into a neon gradient. Uses no [BackdropFilter].
+/// Page canvas behind app content. The paddy-field photo is painted full-bleed
+/// under a theme-aware scrim and two very low-alpha radial halos so glass
+/// surfaces always have depth to sit over. Uses no [BackdropFilter].
 class FarmAmbientBackground extends StatelessWidget {
   const FarmAmbientBackground({super.key, required this.child});
 
@@ -400,10 +400,36 @@ class FarmAmbientBackground extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.appColors;
     return ColoredBox(
+      key: const Key('farm_ambient_base'),
       color: colors.bgPage,
       child: Stack(
         fit: StackFit.expand,
         children: [
+          Positioned.fill(
+            child: RepaintBoundary(
+              child: IgnorePointer(
+                child: Image.asset(
+                  'assets/image.png',
+                  key: const Key('farm_ambient_background_image'),
+                  fit: BoxFit.cover,
+                  alignment: const Alignment(0, -0.1),
+                  width: double.infinity,
+                  height: double.infinity,
+                  errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                ),
+              ),
+            ),
+          ),
+          Positioned.fill(
+            child: RepaintBoundary(
+              child: IgnorePointer(
+                child: ColoredBox(
+                  key: const Key('farm_ambient_scrim'),
+                  color: colors.backgroundScrim,
+                ),
+              ),
+            ),
+          ),
           Positioned.fill(
             child: RepaintBoundary(
               child: IgnorePointer(
@@ -461,7 +487,7 @@ class FarmGlassSurface extends StatelessWidget {
     this.padding = const EdgeInsets.all(16),
     this.margin = EdgeInsets.zero,
     this.radius = FarmLayout.radiusHero,
-    this.blur = 12,
+    this.blur = 18,
     this.tintColor,
     this.borderColor,
     this.onTap,
@@ -493,16 +519,17 @@ class FarmGlassSurface extends StatelessWidget {
       side: BorderSide(color: edge, width: 1),
     );
 
-    // A restrained top-left wash keeps a glass edge without a bright sheen.
+    // A brighter top-left reflection plus a soft bottom-right tint makes the
+    // frosted pane read as glass over the paddy background in both themes.
     final glassGradient = LinearGradient(
       begin: Alignment.topLeft,
       end: Alignment.bottomRight,
       colors: [
-        Color.lerp(baseTint, colors.glassHighlight, isDark ? 0.12 : 0.20)!,
+        Color.lerp(baseTint, colors.glassHighlight, isDark ? 0.22 : 0.34)!,
         baseTint,
-        Color.lerp(baseTint, colors.brandTint, isDark ? 0.06 : 0.10)!,
+        Color.lerp(baseTint, colors.brandTint, isDark ? 0.10 : 0.14)!,
       ],
-      stops: const [0, 0.42, 1],
+      stops: const [0, 0.44, 1],
     );
 
     Widget surface = Material(
@@ -519,18 +546,18 @@ class FarmGlassSurface extends StatelessWidget {
           children: [
             Positioned(
               top: 0,
-              left: 18,
-              right: 18,
+              left: 16,
+              right: 16,
               child: IgnorePointer(
                 child: Container(
-                  height: 1,
+                  height: 1.4,
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(1),
+                    borderRadius: BorderRadius.circular(1.4),
                     gradient: LinearGradient(
                       colors: [
                         colors.glassHighlight.withValues(alpha: 0),
                         colors.glassHighlight.withValues(
-                          alpha: isDark ? 0.6 : 1,
+                          alpha: isDark ? 0.85 : 1,
                         ),
                         colors.glassHighlight.withValues(alpha: 0),
                       ],
@@ -571,13 +598,13 @@ class FarmGlassSurface extends StatelessWidget {
             if (shadow)
               BoxShadow(
                 color: colors.shadowSoft,
-                blurRadius: isDark ? 18 : 22,
+                blurRadius: isDark ? 20 : 24,
                 offset: Offset(0, isDark ? 6 : 8),
               ),
             if (glow)
               BoxShadow(
                 color: colors.glassGlow,
-                blurRadius: isDark ? 20 : 18,
+                blurRadius: isDark ? 22 : 20,
                 spreadRadius: 0.5,
                 offset: const Offset(0, 2),
               ),

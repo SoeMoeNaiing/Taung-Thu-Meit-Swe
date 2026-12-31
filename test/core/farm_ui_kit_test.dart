@@ -20,12 +20,13 @@ void main() {
       expect(colors.brandStrong, const Color(0xFF1E5B42));
       expect(colors.onBrand, const Color(0xFFFFFFFF));
       expect(colors.brandTint, const Color(0xFFDCEBE0));
-      expect(colors.glassSurface, const Color(0xF0FFFFFF));
-      expect(colors.glassBorder, const Color(0xFFD5E1D7));
-      expect(colors.glassHighlight, const Color(0x24FFFFFF));
-      expect(colors.glassGlow, const Color(0x242F7D5B));
-      expect(colors.ambientGlowPrimary, const Color(0x242F7D5B));
-      expect(colors.ambientGlowSecondary, const Color(0x16176F96));
+      expect(colors.glassSurface, const Color(0xB8FFFFFF));
+      expect(colors.glassBorder, const Color(0xFFD6E6DA));
+      expect(colors.glassHighlight, const Color(0x66FFFFFF));
+      expect(colors.glassGlow, const Color(0x332F7D5B));
+      expect(colors.backgroundScrim, const Color(0xA6F3F6F2));
+      expect(colors.ambientGlowPrimary, const Color(0x262F7D5B));
+      expect(colors.ambientGlowSecondary, const Color(0x1A176F96));
       expect(colors.heroStart, const Color(0xFF2F7D5B));
       expect(colors.heroEnd, const Color(0xFF33805D));
       expect(colors.onHero, const Color(0xFFFFFFFF));
@@ -59,18 +60,19 @@ void main() {
       );
       expect(colors.lerp(AppColors.dark, 0.5).onBrand, isNotNull);
 
-      // Dark mode uses muted sage tokens and more opaque neutral glass.
+      // Dark mode uses muted sage tokens and smoky translucent glass.
       expect(dark.bgPage, const Color(0xFF111713));
       expect(dark.bgSurface, const Color(0xFF171F1A));
       expect(dark.brandPrimary, const Color(0xFF5F9C7D));
       expect(dark.brandStrong, const Color(0xFF73A188));
       expect(dark.onBrand, const Color(0xFF08150E));
-      expect(dark.glassSurface, const Color(0xF01A221D));
-      expect(dark.glassBorder, const Color(0xFF33433A));
-      expect(dark.glassHighlight, const Color(0x14FFFFFF));
-      expect(dark.glassGlow, const Color(0x335F9C7D));
-      expect(dark.ambientGlowPrimary, const Color(0x2B5F9C7D));
-      expect(dark.ambientGlowSecondary, const Color(0x1F7CAEBF));
+      expect(dark.glassSurface, const Color(0xB81A221D));
+      expect(dark.glassBorder, const Color(0xFF41574A));
+      expect(dark.glassHighlight, const Color(0x33FFFFFF));
+      expect(dark.glassGlow, const Color(0x405F9C7D));
+      expect(dark.backgroundScrim, const Color(0xB3111713));
+      expect(dark.ambientGlowPrimary, const Color(0x335F9C7D));
+      expect(dark.ambientGlowSecondary, const Color(0x267CAEBF));
       expect(dark.accentInfo, const Color(0xFF7CAEBF));
       expect(dark.accentInfoTint, const Color(0xFF1B2C33));
       expect(dark.matteCardSurface, const Color(0xFF1A241E));
@@ -80,7 +82,7 @@ void main() {
     },
   );
 
-  testWidgets('FarmAmbientBackground paints subtle glow without blur', (
+  testWidgets('FarmAmbientBackground paints paddy photo, scrim and glow', (
     tester,
   ) async {
     for (final (theme, colors) in [
@@ -100,12 +102,35 @@ void main() {
       final farm = find.byType(FarmAmbientBackground);
       expect(farm, findsOneWidget);
       expect(find.byKey(const Key('ambient_canvas_child')), findsOneWidget);
-      final colored = find.descendant(
-        of: farm,
-        matching: find.byType(ColoredBox),
+      expect(
+        tester
+            .widget<ColoredBox>(find.byKey(const Key('farm_ambient_base')))
+            .color,
+        colors.bgPage,
       );
-      expect(colored, findsOneWidget);
-      expect(tester.widget<ColoredBox>(colored).color, colors.bgPage);
+
+      final background = tester.widget<Image>(
+        find.byKey(const Key('farm_ambient_background_image')),
+      );
+      expect(background.image, isA<AssetImage>());
+      expect((background.image as AssetImage).assetName, 'assets/image.png');
+      expect(background.fit, BoxFit.cover);
+      expect(
+        tester
+            .widget<ColoredBox>(find.byKey(const Key('farm_ambient_scrim')))
+            .color,
+        colors.backgroundScrim,
+      );
+      expect(background.semanticLabel, isNull);
+      expect(
+        find.ancestor(
+          of: find.byKey(const Key('farm_ambient_background_image')),
+          matching: find.byWidgetPredicate(
+            (widget) => widget is IgnorePointer && widget.ignoring,
+          ),
+        ),
+        findsWidgets,
+      );
 
       final primary = find.byKey(const Key('farm_ambient_glow_primary'));
       final secondary = find.byKey(const Key('farm_ambient_glow_secondary'));
@@ -161,7 +186,7 @@ void main() {
       await tester.pumpAndSettle();
 
       final glassFinder = find.byKey(const Key('glass_surface'));
-      expect(tester.widget<FarmGlassSurface>(glassFinder).blur, 12);
+      expect(tester.widget<FarmGlassSurface>(glassFinder).blur, 18);
       final sheen = find.descendant(
         of: glassFinder,
         matching: find.byType(Positioned),
