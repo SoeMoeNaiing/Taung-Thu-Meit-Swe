@@ -5,7 +5,7 @@ local admin config. No secrets are recorded here.
 
 ## Live tables
 
-32 tables are provisioned. The following are relevant to farmer-facing
+33 tables are provisioned. The following are relevant to farmer-facing
 features:
 
 | Area | Tables | Live rows | Notes |
@@ -17,6 +17,7 @@ features:
 | Market | `produce_listings` | 1 | Cursor-paginated client feed. |
 | Farmer data | `farmer_profiles`, `farmer_observations` | 1 / 6 | Local-first sync. |
 | Department | `announcements`, `crop_reports`, `service_requests`, `agro_shops`, `shop_medications` | 1 / 0 / 0 / 0 / 0 | Mostly empty; announcements has 1 expired test row. |
+| News | `news_updates` | 0 | Public read, admin-role writes; client reads directly with offline cache. |
 | Controls | `rate_limits` | 378 | Server-side fixed windows used by `agrilink-api`. |
 
 ## Existing `agrilink-api` Function
@@ -201,6 +202,28 @@ fallbacks. This was fixed in the Phase 4 deployment.
   search returns clean non-empty results for known Burmese queries including
   `မှိုသတ်ဆေး` and `စပါးဂုတ်ကျိုးရောဂါ`. Full details are in
   `docs/KNOWLEDGE_REMEDIATION.md`.
+
+## News & announcements feed backend (2026-12-31)
+
+- Created `agrilink.news_updates` in the live `agrilink` database with
+  `tool/setup_news_tables.sh` (idempotent; rerun verified all columns/indexes
+  skipped and still available). No seed rows were inserted.
+- Schema: `title` (string 255, required), `body` (mediumtext, required),
+  `category` (string 120), `townships` (string 120 array), `sourceName`
+  (string 255), `sourceUrl` (string 2048), `publishAt` (datetime),
+  `expiresAt` (datetime), `authorId` (string 36). Index
+  `by_publish_at` on `publishAt` (key, available).
+- Access: `rowSecurity: false` with `read("any")` for public client reads;
+  create/update/delete are restricted to `superadmin` and `departmentadmin`
+  labels. Verified an anonymous REST read (no API key) returns HTTP 200 and
+  `rows: []`.
+- Existing `agrilink.announcements` was verified only (9 columns, 2 indexes,
+  admin-only permissions) and left unchanged; official notices continue to
+  load through `GET /public/announcements` and the existing offline cache.
+- Client: `NewsUpdatesRepository` reads `news_updates` through Appwrite
+  `TablesDB` ordered by `publishAt` descending with cursor pagination, filters
+  the shared `[publishAt, expiresAt)` active window, and caches the last
+  successful payload under `public_news_cache_v1`.
 
 ## What this means for the plan
 

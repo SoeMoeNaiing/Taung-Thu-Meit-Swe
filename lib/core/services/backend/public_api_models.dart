@@ -64,7 +64,64 @@ List<String> _asStringList(dynamic value) {
   return const [];
 }
 
-class Announcement {
+/// Shared behavior for official notices and news updates that can be scoped
+/// by a publish window and optional township list.
+abstract interface class LocationScopedUpdate {
+  String get id;
+  String get title;
+  String get body;
+  String? get category;
+  List<String> get townships;
+  DateTime? get publishAt;
+  DateTime? get expiresAt;
+
+  bool isActiveAt(DateTime now);
+  bool matchesLocation(Iterable<String> candidates);
+}
+
+/// Whether [now] falls inside the half-open publish window
+/// `[publishAt, expiresAt)`. Missing boundaries are always open.
+bool isWithinPublishWindow({
+  required DateTime now,
+  DateTime? publishAt,
+  DateTime? expiresAt,
+}) {
+  final utc = now.toUtc();
+  final publish = publishAt?.toUtc();
+  final expires = expiresAt?.toUtc();
+  if (publish != null && publish.isAfter(utc)) return false;
+  if (expires != null && !expires.isAfter(utc)) return false;
+  return true;
+}
+
+/// Whether a township-scoped update applies to any of [candidates].
+///
+/// An empty scope, `all` or `everywhere` matches every location. Matching is
+/// trimmed, case-insensitive and tolerant of longer place strings containing a
+/// scoped township name (for example "Taungoo" matching "Near Taungoo").
+bool matchesTownshipScope(List<String> townships, Iterable<String> candidates) {
+  if (townships.isEmpty) return true;
+  final wanted = townships.map(_normalize).where((e) => e.isNotEmpty).toSet();
+  if (wanted.isEmpty ||
+      wanted.contains('all') ||
+      wanted.contains('everywhere')) {
+    return true;
+  }
+  for (final candidate in candidates) {
+    final normalized = _normalize(candidate);
+    if (normalized.isEmpty) continue;
+    if (wanted.contains(normalized)) return true;
+    for (final scope in wanted) {
+      if (scope.length < 2) continue;
+      if (normalized.contains(scope) || scope.contains(normalized)) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+class Announcement implements LocationScopedUpdate {
   const Announcement({
     required this.id,
     required this.title,
@@ -76,48 +133,38 @@ class Announcement {
     this.authorId,
   });
 
+  @override
   final String id;
+  @override
   final String title;
+  @override
   final String body;
+  @override
   final String? category;
 
   /// Empty means the announcement applies to every township.
+  @override
   final List<String> townships;
+  @override
   final DateTime? publishAt;
+  @override
   final DateTime? expiresAt;
   final String? authorId;
 
+  @override
   bool isActiveAt(DateTime now) {
-    final utc = now.toUtc();
-    final publish = publishAt?.toUtc();
-    final expires = expiresAt?.toUtc();
-    if (publish != null && publish.isAfter(utc)) return false;
-    if (expires != null && !expires.isAfter(utc)) return false;
-    return true;
+    return isWithinPublishWindow(
+      now: now,
+      publishAt: publishAt,
+      expiresAt: expiresAt,
+    );
   }
 
   /// Whether this announcement is relevant for the given farm place names
   /// and ids (town id, names, region names). Unscoped announcements match.
+  @override
   bool matchesLocation(Iterable<String> candidates) {
-    if (townships.isEmpty) return true;
-    final wanted = townships.map(_normalize).where((e) => e.isNotEmpty).toSet();
-    if (wanted.isEmpty ||
-        wanted.contains('all') ||
-        wanted.contains('everywhere')) {
-      return true;
-    }
-    for (final candidate in candidates) {
-      final normalized = _normalize(candidate);
-      if (normalized.isEmpty) continue;
-      if (wanted.contains(normalized)) return true;
-      for (final scope in wanted) {
-        if (scope.length < 2) continue;
-        if (normalized.contains(scope) || scope.contains(normalized)) {
-          return true;
-        }
-      }
-    }
-    return false;
+    return matchesTownshipScope(townships, candidates);
   }
 
   factory Announcement.fromRow(Map<String, dynamic> row) {
@@ -152,6 +199,99 @@ class Announcement {
     'body': body,
     'category': category,
     'townships': townships,
+    'publishAt': publishAt?.toUtc().toIso8601String(),
+    'expiresAt': expiresAt?.toUtc().toIso8601String(),
+    'authorId': authorId,
+  };
+}
+
+/// A farm news update managed in the `news_updates` Appwrite table.
+class NewsUpdate implements LocationScopedUpdate {
+  const NewsUpdate({
+    required this.id,
+    required this.title,
+    required this.body,
+    this.category,
+    this.townships = const [],
+    this.sourceName,
+    this.sourceUrl,
+    this.publishAt,
+    this.expiresAt,
+    this.authorId,
+  });
+
+  @override
+  final String id;
+  @override
+  final String title;
+  @override
+  final String body;
+  @override
+  final String? category;
+
+  /// Empty means the update applies to every township.
+  @override
+  final List<String> townships;
+  final String? sourceName;
+  final String? sourceUrl;
+  @override
+  final DateTime? publishAt;
+  @override
+  final DateTime? expiresAt;
+  final String? authorId;
+
+  @override
+  bool isActiveAt(DateTime now) {
+    return isWithinPublishWindow(
+      now: now,
+      publishAt: publishAt,
+      expiresAt: expiresAt,
+    );
+  }
+
+  @override
+  bool matchesLocation(Iterable<String> candidates) {
+    return matchesTownshipScope(townships, candidates);
+  }
+
+  factory NewsUpdate.fromRow(Map<String, dynamic> row) {
+    return NewsUpdate(
+      id: _asString(row[r'$id'] ?? row['id']),
+      title: _asString(row['title']),
+      body: _asString(row['body']),
+      category: _asStringOrNull(row['category']),
+      townships: _asStringList(row['townships']),
+      sourceName: _asStringOrNull(row['sourceName']),
+      sourceUrl: _asStringOrNull(row['sourceUrl']),
+      publishAt: _asDateTimeOrNull(row['publishAt']),
+      expiresAt: _asDateTimeOrNull(row['expiresAt']),
+      authorId: _asStringOrNull(row['authorId']),
+    );
+  }
+
+  factory NewsUpdate.fromJson(Map<String, dynamic> json) {
+    return NewsUpdate(
+      id: _asString(json['id'] ?? json[r'$id']),
+      title: _asString(json['title']),
+      body: _asString(json['body']),
+      category: _asStringOrNull(json['category']),
+      townships: _asStringList(json['townships']),
+      sourceName: _asStringOrNull(json['sourceName']),
+      sourceUrl: _asStringOrNull(json['sourceUrl']),
+      publishAt: _asDateTimeOrNull(json['publishAt']),
+      expiresAt: _asDateTimeOrNull(json['expiresAt']),
+      authorId: _asStringOrNull(json['authorId']),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'title': title,
+    'body': body,
+    'category': category,
+    'townships': townships,
+    'sourceName': sourceName,
+    'sourceUrl': sourceUrl,
     'publishAt': publishAt?.toUtc().toIso8601String(),
     'expiresAt': expiresAt?.toUtc().toIso8601String(),
     'authorId': authorId,
