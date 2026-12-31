@@ -33,6 +33,7 @@ void main() {
       greaterThan(4.5),
     );
     expect(_contrast(light.accentInfo, light.accentInfoTint), greaterThan(4.5));
+    expect(_contrast(light.notificationRed, Colors.white), greaterThan(4.5));
 
     // Light heroes use the same matte medium green with white ink.
     expect(light.heroStart.computeLuminance(), greaterThan(0.1));
@@ -70,6 +71,7 @@ void main() {
       greaterThan(4.5),
     );
     expect(_contrast(dark.accentInfo, dark.accentInfoTint), greaterThan(4.5));
+    expect(_contrast(dark.notificationRed, Colors.white), greaterThan(4.5));
     expect(_contrast(dark.heroStart, dark.onHero), greaterThan(4.5));
     expect(_contrast(dark.heroEnd, dark.onHero), greaterThan(4.5));
     expect(dark.heroStart.computeLuminance(), lessThan(0.1));

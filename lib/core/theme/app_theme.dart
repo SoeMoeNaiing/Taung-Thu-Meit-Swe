@@ -33,6 +33,7 @@ class AppColors extends ThemeExtension<AppColors> {
     this.heroStart = const Color(0xFF2F7D5B),
     this.heroEnd = const Color(0xFF33805D),
     this.onHero = const Color(0xFFFFFFFF),
+    this.notificationRed = const Color(0xFFB3261E),
   });
 
   final Color bgPage;
@@ -83,6 +84,9 @@ class AppColors extends ThemeExtension<AppColors> {
   final Color heroEnd;
   final Color onHero;
 
+  /// Deep red fill for numeric notification badges; pair with white ink.
+  final Color notificationRed;
+
   static const AppColors light = AppColors(
     bgPage: Color(0xFFF3F6F2),
     bgSurface: Color(0xFFFFFFFF),
@@ -113,6 +117,7 @@ class AppColors extends ThemeExtension<AppColors> {
     heroStart: Color(0xFF2F7D5B),
     heroEnd: Color(0xFF33805D),
     onHero: Color(0xFFFFFFFF),
+    notificationRed: Color(0xFFB3261E),
   );
 
   static const AppColors dark = AppColors(
@@ -145,6 +150,7 @@ class AppColors extends ThemeExtension<AppColors> {
     heroStart: Color(0xFF274B39),
     heroEnd: Color(0xFF1F3B2E),
     onHero: Color(0xFFE7EFE9),
+    notificationRed: Color(0xFFCC3333),
   );
 
   @override
@@ -178,6 +184,7 @@ class AppColors extends ThemeExtension<AppColors> {
     Color? heroStart,
     Color? heroEnd,
     Color? onHero,
+    Color? notificationRed,
   }) {
     return AppColors(
       bgPage: bgPage ?? this.bgPage,
@@ -209,6 +216,7 @@ class AppColors extends ThemeExtension<AppColors> {
       heroStart: heroStart ?? this.heroStart,
       heroEnd: heroEnd ?? this.heroEnd,
       onHero: onHero ?? this.onHero,
+      notificationRed: notificationRed ?? this.notificationRed,
     );
   }
 
@@ -261,6 +269,7 @@ class AppColors extends ThemeExtension<AppColors> {
       heroStart: Color.lerp(heroStart, other.heroStart, t)!,
       heroEnd: Color.lerp(heroEnd, other.heroEnd, t)!,
       onHero: Color.lerp(onHero, other.onHero, t)!,
+      notificationRed: Color.lerp(notificationRed, other.notificationRed, t)!,
     );
   }
 }

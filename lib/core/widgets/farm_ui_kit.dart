@@ -620,8 +620,11 @@ class FarmGlassSurface extends StatelessWidget {
   }
 }
 
-/// Full-bleed matte hero with one primary action. The caller supplies the
-/// action button so contrast colors stay clear.
+/// Full-bleed, compact paddy-backed hero with one primary action.
+///
+/// Blurs and tints the paddy canvas underneath with a translucent brand wash
+/// so the photo remains visible while the supplied foreground stays readable.
+/// The caller supplies the action button so contrast colors stay clear.
 class FarmFullBleedHero extends StatelessWidget {
   const FarmFullBleedHero({
     super.key,
@@ -649,107 +652,122 @@ class FarmFullBleedHero extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.appColors;
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final start = isDark
+        ? colors.heroStart
+        : Color.lerp(colors.heroStart, colors.brandStrong, 0.35)!;
+    final end = isDark
+        ? colors.heroEnd
+        : Color.lerp(colors.heroEnd, colors.brandStrong, 0.45)!;
     return ClipRRect(
       borderRadius: const BorderRadius.vertical(bottom: Radius.circular(28)),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [colors.heroStart, colors.heroEnd],
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                start.withValues(alpha: isDark ? 0.94 : 0.92),
+                end.withValues(alpha: isDark ? 0.90 : 0.90),
+              ],
+            ),
           ),
-        ),
-        child: Stack(
-          children: [
-            Positioned.fill(
-              child: IgnorePointer(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: RadialGradient(
-                      center: const Alignment(0.85, -0.85),
-                      radius: 0.95,
-                      colors: [
-                        colors.onHero.withValues(alpha: isDark ? 0.07 : 0.13),
-                        colors.onHero.withValues(alpha: 0),
-                      ],
-                      stops: const [0, 1],
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: RadialGradient(
+                        center: const Alignment(0.85, -0.85),
+                        radius: 0.95,
+                        colors: [
+                          colors.onHero.withValues(alpha: isDark ? 0.07 : 0.12),
+                          colors.onHero.withValues(alpha: 0),
+                        ],
+                        stops: const [0, 1],
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
-            if (assetImage != null)
-              Positioned(
-                right: 4,
-                bottom: 4,
-                child: IgnorePointer(
-                  child: Opacity(
-                    opacity: isDark ? 0.10 : 0.12,
-                    child: Image.asset(assetImage!, width: 132, height: 132),
+              if (assetImage != null)
+                Positioned(
+                  right: 4,
+                  bottom: 4,
+                  child: IgnorePointer(
+                    child: Opacity(
+                      opacity: isDark ? 0.10 : 0.12,
+                      child: Image.asset(assetImage!, width: 112, height: 112),
+                    ),
                   ),
                 ),
-              ),
-            Padding(
-              padding: EdgeInsets.fromLTRB(20, topPadding, 20, 28),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Container(
-                        width: 52,
-                        height: 52,
-                        decoration: BoxDecoration(
-                          color: colors.onHero.withValues(alpha: 0.16),
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(
-                            color: colors.onHero.withValues(alpha: 0.24),
+              Padding(
+                padding: EdgeInsets.fromLTRB(18, topPadding, 18, 20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Container(
+                          width: 44,
+                          height: 44,
+                          decoration: BoxDecoration(
+                            color: colors.onHero.withValues(alpha: 0.16),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: colors.onHero.withValues(alpha: 0.24),
+                            ),
+                          ),
+                          child: Icon(icon, color: colors.onHero, size: 24),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              if (badge != null) ...[
+                                badge!,
+                                const SizedBox(height: 4),
+                              ],
+                              Text(
+                                title,
+                                style: Theme.of(context).textTheme.headlineSmall
+                                    ?.copyWith(
+                                      color: colors.onHero,
+                                      fontSize: 21,
+                                      fontWeight: FontWeight.w700,
+                                      height: 1.22,
+                                    ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                subtitle,
+                                style: Theme.of(context).textTheme.bodySmall
+                                    ?.copyWith(
+                                      color: colors.onHero.withValues(
+                                        alpha: 0.97,
+                                      ),
+                                      fontSize: 13,
+                                      height: 1.36,
+                                    ),
+                              ),
+                            ],
                           ),
                         ),
-                        child: Icon(icon, color: colors.onHero, size: 28),
-                      ),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            if (badge != null) ...[
-                              badge!,
-                              const SizedBox(height: 6),
-                            ],
-                            Text(
-                              title,
-                              style: Theme.of(context).textTheme.headlineSmall
-                                  ?.copyWith(
-                                    color: colors.onHero,
-                                    fontSize: 24,
-                                    fontWeight: FontWeight.w700,
-                                    height: 1.25,
-                                  ),
-                            ),
-                            const SizedBox(height: 6),
-                            Text(
-                              subtitle,
-                              style: Theme.of(context).textTheme.bodySmall
-                                  ?.copyWith(
-                                    color: colors.onHero.withValues(
-                                      alpha: 0.97,
-                                    ),
-                                    fontSize: 13.5,
-                                    height: 1.42,
-                                  ),
-                            ),
-                          ],
-                        ),
-                      ),
+                      ],
+                    ),
+                    if (action != null) ...[
+                      const SizedBox(height: 14),
+                      action!,
                     ],
-                  ),
-                  if (action != null) ...[const SizedBox(height: 20), action!],
-                ],
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

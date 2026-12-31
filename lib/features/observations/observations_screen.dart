@@ -11,6 +11,7 @@ import '../../core/services/location/location_provider.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/farm_ui_kit.dart';
 import '../disease/disease_screen.dart';
+import '../news/news_feed_screen.dart';
 import 'observations_controller.dart';
 
 enum _RecordFilter { all, scans, notes }
@@ -138,6 +139,8 @@ class _ObservationsScreenState extends ConsumerState<ObservationsScreen> {
                     pendingCount: pendingNotes + pendingScans,
                   ),
                   const SizedBox(height: 12),
+                  const _RecordsNewsTeaser(),
+                  const SizedBox(height: 12),
                   Row(
                     children: [
                       Expanded(
@@ -225,13 +228,15 @@ class _ObservationsScreenState extends ConsumerState<ObservationsScreen> {
                           color: colors.textMuted,
                         ),
                         const SizedBox(width: 6),
-                        Text(
-                          context.tr(
-                            'Loading farm records…',
-                            'လယ်ယာမှတ်တမ်းများ ရယူနေသည်…',
+                        Expanded(
+                          child: Text(
+                            context.tr(
+                              'Loading farm records…',
+                              'လယ်ယာမှတ်တမ်းများ ရယူနေသည်…',
+                            ),
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(color: colors.textMuted),
                           ),
-                          style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(color: colors.textMuted),
                         ),
                       ],
                     ),
@@ -458,6 +463,161 @@ class _RecordsSummary extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Compact matte entry point to the shared News & announcements hub.
+///
+/// Sits above the farm-records timeline without replacing it. Uses a matte
+/// [FarmCard] so Records keeps its single glass summary surface while the
+/// three 48dp targets stay easy to scan and tap at 360px in EN and MY.
+class _RecordsNewsTeaser extends StatelessWidget {
+  const _RecordsNewsTeaser();
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    return FarmCard(
+      key: const Key('records_news_teaser'),
+      blur: 0,
+      glow: false,
+      color: colors.matteCardSurface,
+      padding: const EdgeInsets.all(12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              FarmIconBadge(
+                icon: Icons.newspaper_rounded,
+                size: 28,
+                iconSize: 15,
+                radius: 9,
+                background: colors.brandTint,
+                foreground: colors.brandStrong,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  context.tr(
+                    'News & announcements',
+                    'သတင်းနှင့် ကြေညာချက်များ',
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                    color: colors.textMain,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: _RecordsNewsAction(
+                  actionKey: const Key('records_latest_news_button'),
+                  icon: Icons.dynamic_feed_rounded,
+                  label: context.tr('Latest News', 'နောက်ဆုံးသတင်း'),
+                  onTap: () =>
+                      openNewsFeed<void>(context, tab: NewsFeedTab.latest),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _RecordsNewsAction(
+                  actionKey: const Key('records_news_button'),
+                  icon: Icons.article_outlined,
+                  label: context.tr('News', 'သတင်း'),
+                  onTap: () =>
+                      openNewsFeed<void>(context, tab: NewsFeedTab.news),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _RecordsNewsAction(
+                  actionKey: const Key('records_announcements_button'),
+                  icon: Icons.campaign_outlined,
+                  label: context.tr('Announcements', 'ကြေညာချက်များ'),
+                  onTap: () => openNewsFeed<void>(
+                    context,
+                    tab: NewsFeedTab.announcements,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _RecordsNewsAction extends StatelessWidget {
+  const _RecordsNewsAction({
+    required this.actionKey,
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  final Key actionKey;
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    return Semantics(
+      button: true,
+      label: label,
+      child: Material(
+        key: actionKey,
+        color: colors.leafMist50,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: BorderSide(color: colors.borderSubtle),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(icon, size: 17, color: colors.brandStrong),
+                  const SizedBox(height: 3),
+                  SizedBox(
+                    height: 16,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          color: colors.textMain,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 11.5,
+                          height: 1.15,
+                          letterSpacing: 0,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

@@ -34,6 +34,7 @@ void main() {
       expect(colors.accentHarvestTint, const Color(0xFFFBEFD9));
       expect(colors.accentInfo, const Color(0xFF176F96));
       expect(colors.accentInfoTint, const Color(0xFFE1F1F7));
+      expect(colors.notificationRed, const Color(0xFFB3261E));
       expect(colors.matteCardSurface, const Color(0xFFFBFCFA));
       expect(
         colors.copyWith(brandPrimary: Colors.black).brandPrimary,
@@ -48,8 +49,13 @@ void main() {
         colors.copyWith(matteCardSurface: Colors.black).matteCardSurface,
         Colors.black,
       );
+      expect(
+        colors.copyWith(notificationRed: Colors.black).notificationRed,
+        Colors.black,
+      );
       expect(colors.lerp(colors, 0.5).bgPage, colors.bgPage);
       expect(colors.lerp(colors, 0.5).glassGlow, colors.glassGlow);
+      expect(colors.lerp(colors, 0.5).notificationRed, colors.notificationRed);
       expect(
         colors.lerp(colors, 0.5).matteCardSurface,
         colors.matteCardSurface,
@@ -75,12 +81,81 @@ void main() {
       expect(dark.ambientGlowSecondary, const Color(0x267CAEBF));
       expect(dark.accentInfo, const Color(0xFF7CAEBF));
       expect(dark.accentInfoTint, const Color(0xFF1B2C33));
+      expect(dark.notificationRed, const Color(0xFFCC3333));
       expect(dark.matteCardSurface, const Color(0xFF1A241E));
       expect(dark.heroStart, const Color(0xFF274B39));
       expect(dark.heroEnd, const Color(0xFF1F3B2E));
       expect(dark.onHero, const Color(0xFFE7EFE9));
     },
   );
+
+  testWidgets('FarmFullBleedHero is compact translucent glass over paddy', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(360, 640));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: Scaffold(
+          body: FarmAmbientBackground(
+            child: SingleChildScrollView(
+              child: FarmFullBleedHero(
+                key: const Key('kit_hero'),
+                icon: Icons.biotech_outlined,
+                title: 'Scan a crop leaf',
+                subtitle: 'Take a photo of a sick leaf. See what to do next.',
+                topPadding: 84,
+                action: FarmActionButton(
+                  buttonKey: const Key('kit_hero_action'),
+                  label: 'Scan a leaf',
+                  icon: Icons.camera_alt_outlined,
+                  height: 50,
+                  onPressed: () {},
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final hero = find.byKey(const Key('kit_hero'));
+    expect(hero, findsOneWidget);
+    expect(tester.getSize(hero).width, 360);
+    expect(tester.getSize(hero).height, lessThan(300));
+    expect(tester.takeException(), isNull);
+
+    final blur = tester.widget<BackdropFilter>(
+      find.descendant(of: hero, matching: find.byType(BackdropFilter)),
+    );
+    expect(blur.filter.toString(), contains('blur'));
+    final watermark = tester
+        .widgetList<Image>(
+          find.descendant(of: hero, matching: find.byType(Image)),
+        )
+        .map((image) => image.image)
+        .whereType<AssetImage>()
+        .map((image) => image.assetName);
+    expect(watermark, contains('assets/farmer.png'));
+    final heroGradient = tester
+        .widgetList<DecoratedBox>(
+          find.descendant(of: hero, matching: find.byType(DecoratedBox)),
+        )
+        .map((box) => box.decoration)
+        .whereType<BoxDecoration>()
+        .map((decoration) => decoration.gradient)
+        .whereType<LinearGradient>()
+        .single;
+    expect(heroGradient.colors, hasLength(2));
+    for (final color in heroGradient.colors) {
+      expect(color.a, lessThan(1));
+      expect(color.a, greaterThan(0.85));
+    }
+    final action = find.byKey(const Key('kit_hero_action'));
+    expect(tester.getSize(action).height, greaterThanOrEqualTo(50));
+  });
 
   testWidgets('FarmAmbientBackground paints paddy photo, scrim and glow', (
     tester,

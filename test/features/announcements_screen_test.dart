@@ -14,32 +14,65 @@ import 'package:taung_thu_meit_swe/core/theme/app_theme.dart';
 import 'package:taung_thu_meit_swe/core/widgets/farm_ui_kit.dart';
 import 'package:taung_thu_meit_swe/features/announcements/announcements_screen.dart';
 import 'package:taung_thu_meit_swe/features/home/home_screen.dart';
+import 'package:taung_thu_meit_swe/features/news/news_feed_screen.dart';
 import 'package:taung_thu_meit_swe/features/observations/observations_controller.dart';
 import 'package:taung_thu_meit_swe/l10n/app_localizations.dart';
 
-final _taungooAlert = Announcement(
+final _now = DateTime.now().toUtc();
+
+Announcement _notice({
+  required String id,
+  required String title,
+  required List<String> townships,
+  Duration publishedAgo = const Duration(days: 1),
+  Duration? expiresIn,
+}) {
+  final publishAt = _now.subtract(publishedAgo);
+  return Announcement(
+    id: id,
+    title: title,
+    body: 'Official guidance for local farms.',
+    category: 'Alert',
+    townships: townships,
+    publishAt: publishAt,
+    expiresAt: expiresIn == null ? null : publishAt.add(expiresIn),
+  );
+}
+
+final _taungooAlert = _notice(
   id: 'a1',
   title: 'Paddy pest alert',
-  body: 'Inspect leaf tips across Taungoo fields this week.',
-  category: 'Alert',
   townships: const ['Taungoo', 'တောင်ငူ'],
-  publishAt: DateTime.utc(2026, 12, 26, 8),
+  publishedAgo: const Duration(days: 2),
 );
 
-final _taungooIrrigation = Announcement(
+final _taungooIrrigation = _notice(
   id: 'a2',
   title: 'Irrigation canal maintenance',
-  body: 'Water supply pauses on Friday morning for repairs.',
   townships: const ['Taungoo'],
-  publishAt: DateTime.utc(2026, 12, 27, 8),
+  publishedAgo: const Duration(days: 1),
 );
 
-final _yangonNotice = Announcement(
+final _yangonNotice = _notice(
   id: 'a3',
   title: 'Yangon market notice',
-  body: 'Only for Yangon region.',
   townships: const ['Yangon'],
-  publishAt: DateTime.utc(2026, 12, 27, 9),
+  publishedAgo: const Duration(hours: 12),
+);
+
+final _futureTaungooNotice = _notice(
+  id: 'a4',
+  title: 'Future Taungoo notice',
+  townships: const ['Taungoo'],
+  publishedAgo: const Duration(days: -2),
+);
+
+final _expiredTaungooNotice = _notice(
+  id: 'a5',
+  title: 'Expired Taungoo notice',
+  townships: const ['Taungoo'],
+  publishedAgo: const Duration(days: 3),
+  expiresIn: const Duration(days: 1),
 );
 
 Future<void> _pumpHome(
@@ -98,85 +131,138 @@ Future<void> _pumpHome(
 
 Finder _homeScrollable() => find.byType(Scrollable).first;
 
-Future<void> _scrollTo(WidgetTester tester, Finder finder) async {
-  await tester.scrollUntilVisible(finder, 200, scrollable: _homeScrollable());
-  await tester.pumpAndSettle();
-}
-
 void main() {
-  testWidgets('Home previews matching announcements and opens the list', (
+  testWidgets(
+    'Home shows an active local announcements badge and opens the hub on Announcements',
+    (tester) async {
+      await _pumpHome(
+        tester,
+        announcements: [
+          _futureTaungooNotice,
+          _expiredTaungooNotice,
+          _taungooIrrigation,
+          _taungooAlert,
+          _yangonNotice,
+        ],
+      );
+      expect(tester.takeException(), isNull);
+
+      final card = find.byKey(const Key('home_announcements_card'));
+      expect(card, findsOneWidget);
+      expect(tester.widget(card), isA<FarmGlassSurface>());
+      expect(find.text('Announcements'), findsOneWidget);
+
+      final badge = find.byKey(const Key('home_announcements_badge'));
+      expect(badge, findsOneWidget);
+      expect(
+        find.descendant(of: badge, matching: find.text('2')),
+        findsOneWidget,
+      );
+
+      final badgeBox = tester.widget<Container>(badge);
+      final decoration = badgeBox.decoration! as BoxDecoration;
+      expect(decoration.color, AppColors.light.notificationRed);
+      final badgeText = tester.widget<Text>(
+        find.descendant(of: badge, matching: find.byType(Text)),
+      );
+      expect(badgeText.style?.color, Colors.white);
+
+      await tester.ensureVisible(card);
+      await tester.pumpAndSettle();
+      await tester.tap(card);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      expect(find.byType(NewsFeedScreen), findsOneWidget);
+      expect(find.byKey(const Key('news_feed_screen')), findsOneWidget);
+      expect(find.byKey(const Key('announcements_screen')), findsNothing);
+      final tabBar = tester.widget<TabBar>(find.byType(TabBar));
+      expect(tabBar.controller!.index, NewsFeedTab.announcements.index);
+      expect(
+        find.byKey(const Key('news_feed_announcements_list')),
+        findsOneWidget,
+      );
+      expect(find.byKey(const Key('announcement_card_a1')), findsOneWidget);
+      expect(find.byKey(const Key('announcement_card_a2')), findsOneWidget);
+      expect(find.byKey(const Key('announcement_card_a3')), findsOneWidget);
+      expect(find.byKey(const Key('announcement_card_a4')), findsNothing);
+      expect(find.byKey(const Key('announcement_card_a5')), findsNothing);
+
+      final announcementCard = tester.widget<FarmCard>(
+        find.byKey(const Key('announcement_card_a1')),
+      );
+      expect(announcementCard.blur, 0);
+      expect(announcementCard.glow, isFalse);
+      final list = tester.widget<ListView>(
+        find.byKey(const Key('news_feed_announcements_list')),
+      );
+      expect(list.scrollCacheExtent, const ScrollCacheExtent.pixels(600));
+      expect(
+        (list.childrenDelegate as SliverChildBuilderDelegate)
+            .addAutomaticKeepAlives,
+        isFalse,
+      );
+
+      await tester.tap(find.byType(FarmBackButton));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(const Key('news_feed_screen')), findsNothing);
+      expect(find.byKey(const Key('announcements_screen')), findsNothing);
+      expect(find.byKey(const Key('home_announcements_card')), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Home shortcut stays visible with badge hidden when no active local announcement matches',
+    (tester) async {
+      await _pumpHome(
+        tester,
+        announcements: [
+          _yangonNotice,
+          _futureTaungooNotice,
+          _expiredTaungooNotice,
+        ],
+      );
+      expect(tester.takeException(), isNull);
+
+      expect(find.byKey(const Key('home_announcements_card')), findsOneWidget);
+      expect(find.byKey(const Key('home_announcements_badge')), findsNothing);
+
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('voice_talker_button')),
+        240,
+        scrollable: _homeScrollable(),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('voice_talker_button')), findsOneWidget);
+    },
+  );
+
+  testWidgets('Home badge shows 99+ above 99 active announcements', (
     tester,
   ) async {
-    await _pumpHome(
-      tester,
-      announcements: [_taungooIrrigation, _taungooAlert, _yangonNotice],
-    );
+    final many = [
+      for (var i = 0; i < 100; i++)
+        Announcement(
+          id: 'bulk-$i',
+          title: 'Bulk notice $i',
+          body: 'Body $i',
+          townships: const ['Taungoo'],
+          publishAt: _now.subtract(Duration(minutes: i + 1)),
+        ),
+    ];
+    await _pumpHome(tester, announcements: many);
     expect(tester.takeException(), isNull);
 
-    await _scrollTo(tester, find.byKey(const Key('home_announcements_card')));
-    final card = find.byKey(const Key('home_announcements_card'));
-    expect(card, findsOneWidget);
+    final badge = find.byKey(const Key('home_announcements_badge'));
+    expect(badge, findsOneWidget);
     expect(
-      find.descendant(
-        of: card,
-        matching: find.text('Irrigation canal maintenance'),
-      ),
+      find.descendant(of: badge, matching: find.text('99+')),
       findsOneWidget,
     );
-    expect(
-      find.descendant(of: card, matching: find.text('2 notices')),
-      findsOneWidget,
-    );
-    expect(find.text('Yangon market notice'), findsNothing);
-
-    await tester.ensureVisible(card);
-    await tester.pumpAndSettle();
-    await tester.tap(card);
-    await tester.pumpAndSettle();
-    expect(tester.takeException(), isNull);
-
-    expect(find.byKey(const Key('announcements_screen')), findsOneWidget);
-    expect(find.text('Announcements'), findsOneWidget);
-    expect(find.byKey(const Key('announcement_card_a1')), findsOneWidget);
-    expect(find.byKey(const Key('announcement_card_a2')), findsOneWidget);
-
-    final announcementCard = tester.widget<FarmCard>(
-      find.byKey(const Key('announcement_card_a1')),
-    );
-    expect(announcementCard.blur, 0);
-    expect(announcementCard.glow, isFalse);
-    final list = tester.widget<ListView>(
-      find.descendant(
-        of: find.byKey(const Key('announcements_screen')),
-        matching: find.byType(ListView),
-      ),
-    );
-    expect(list.scrollCacheExtent, const ScrollCacheExtent.pixels(600));
-    expect(
-      (list.childrenDelegate as SliverChildBuilderDelegate)
-          .addAutomaticKeepAlives,
-      isFalse,
-    );
-
-    await tester.tap(find.byType(FarmBackButton));
-    await tester.pumpAndSettle();
-    expect(tester.takeException(), isNull);
-    expect(find.byKey(const Key('announcements_screen')), findsNothing);
-    expect(find.byKey(const Key('home_announcements_card')), findsOneWidget);
   });
 
-  testWidgets('Home hides the announcements card when none match the farm', (
-    tester,
-  ) async {
-    await _pumpHome(tester, announcements: [_yangonNotice]);
-    expect(tester.takeException(), isNull);
-
-    await _scrollTo(tester, find.byKey(const Key('voice_talker_button')));
-    expect(find.byKey(const Key('home_announcements_card')), findsNothing);
-    expect(find.byKey(const Key('voice_talker_button')), findsOneWidget);
-  });
-
-  testWidgets('Burmese announcement preview fits 360px without overflow', (
+  testWidgets('Burmese Home shortcut and hub fit 360px without overflow', (
     tester,
   ) async {
     final burmese = Announcement(
@@ -185,7 +271,7 @@ void main() {
       body: 'ယခုအပတ်အတွင်း စပါးခင်းများကို စစ်ဆေးပြီး ရောဂါလက္ခဏာများ တွေ့ရှိပါက နီးစပ်ရာလယ်ယာဆိုင်များတွင် အကြံဉာဏ်ရယူပါ။',
       category: 'အသိပေးချက်',
       townships: const ['တောင်ငူ'],
-      publishAt: DateTime.utc(2026, 12, 27, 8),
+      publishAt: _now.subtract(const Duration(days: 1)),
     );
     await _pumpHome(
       tester,
@@ -194,9 +280,25 @@ void main() {
     );
     expect(tester.takeException(), isNull);
 
-    await _scrollTo(tester, find.byKey(const Key('home_announcements_card')));
+    final card = find.byKey(const Key('home_announcements_card'));
+    expect(card, findsOneWidget);
+    expect(find.text('ကြေညာချက်များ'), findsOneWidget);
+    final badge = find.byKey(const Key('home_announcements_badge'));
+    expect(badge, findsOneWidget);
+    expect(
+      find.descendant(of: badge, matching: find.text('2')),
+      findsOneWidget,
+    );
+
+    await tester.ensureVisible(card);
+    await tester.pumpAndSettle();
+    await tester.tap(card);
+    await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
-    expect(find.byKey(const Key('home_announcements_card')), findsOneWidget);
+    expect(
+      find.byKey(const Key('news_feed_announcements_list')),
+      findsOneWidget,
+    );
     expect(find.textContaining('တောင်ငူဒေသ စပါးခင်းများတွင်'), findsOneWidget);
   });
 
@@ -221,8 +323,11 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
+    expect(find.byKey(const Key('announcements_screen')), findsOneWidget);
     expect(find.text('Announcements'), findsOneWidget);
     expect(find.text('No announcements right now'), findsOneWidget);
+    final tabBar = tester.widget<TabBar>(find.byType(TabBar));
+    expect(tabBar.controller!.index, NewsFeedTab.announcements.index);
   });
 
   testWidgets('AnnouncementsScreen shows an error state with retry', (

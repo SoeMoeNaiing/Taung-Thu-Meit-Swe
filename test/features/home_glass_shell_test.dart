@@ -290,8 +290,8 @@ void main() {
         );
         expect(tipsHeading.left, closeTo(innerLeft, 0.6));
 
-        // Quick action cards share one row height, top, and width, and sit
-        // flush with the Today gutter on both sides.
+        // Quick actions moved out of the Today card into their own row while
+        // keeping the same outer 16px page gutter as the Today card.
         final buy = tester.getRect(
           find.byKey(const Key('quick_buy_inputs_button')),
         );
@@ -308,8 +308,8 @@ void main() {
           expect(rect.height, greaterThanOrEqualTo(44));
           expect(tester.takeException(), isNull);
         }
-        expect(buy.left, closeTo(innerLeft, 0.6));
-        expect(records.right, closeTo(innerRight, 0.6));
+        expect(buy.left, closeTo(today.left, 0.6));
+        expect(records.right, closeTo(today.right, 0.6));
 
         // Quick action icons share one top baseline and stay centered in
         // their cards even when labels wrap to a different number of lines.
@@ -353,6 +353,56 @@ void main() {
       },
     );
   }
+
+  testWidgets(
+    'Home orders hero, announcement shortcut, Today, quick actions and voice',
+    (tester) async {
+      await _pumpShell(tester, size: const Size(360, 1600));
+      expect(tester.takeException(), isNull);
+
+      final hero = find.byKey(const Key('home_disease_hero'));
+      final shortcut = find.byKey(const Key('home_announcements_card'));
+      final today = find.byKey(const Key('home_today_card'));
+      final quick = find.byKey(const Key('quick_buy_inputs_button'));
+      final voice = find.byKey(const Key('voice_talker_button'));
+      expect(hero, findsOneWidget);
+      expect(shortcut, findsOneWidget);
+      expect(today, findsOneWidget);
+      expect(quick, findsOneWidget);
+      expect(voice, findsOneWidget);
+      expect(tester.widget(shortcut), isA<FarmGlassSurface>());
+      expect(tester.widget(today), isA<FarmGlassSurface>());
+      expect(tester.widget(quick), isA<FarmGlassSurface>());
+      expect(find.byKey(const Key('home_announcements_badge')), findsNothing);
+
+      expect(
+        tester.getTopLeft(hero).dy,
+        lessThan(tester.getTopLeft(shortcut).dy),
+      );
+      expect(
+        tester.getTopLeft(shortcut).dy,
+        lessThan(tester.getTopLeft(today).dy),
+      );
+      expect(
+        tester.getTopLeft(today).dy,
+        lessThan(tester.getTopLeft(quick).dy),
+      );
+      expect(
+        tester.getTopLeft(quick).dy,
+        lessThan(tester.getTopLeft(voice).dy),
+      );
+      // The compact hero is paddy-backed with its own glass blur layer.
+      expect(
+        find.descendant(of: hero, matching: find.byType(BackdropFilter)),
+        findsOneWidget,
+      );
+      expect(
+        tester.getSize(hero).height,
+        lessThan(300),
+        reason: 'Home scan hero stays compact above the shortcut',
+      );
+    },
+  );
 
   testWidgets(
     'Home top bar hides on scroll down and returns on scroll up/tab',

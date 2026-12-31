@@ -71,6 +71,8 @@ Light tokens:
 - `textMain`: `#18261D`, `textMuted`: `#56665B`, `borderSubtle`: `#D3DFD5`,
   `shadowSoft`: `#140E261B`
 - Accents: harvest `#9A5A08` on `#FBEFD9`; info `#176F96` on `#E1F1F7`
+- Notification badge: `notificationRed` `#B3261E` with white numerals/copy
+  (4.5:1+ contrast)
 - Heroes are matte medium green: `heroStart` `#2F7D5B`, `heroEnd` `#33805D`,
   `onHero` `#FFFFFF`
 - Glass: `glassSurface` `#B8FFFFFF` (72% opaque), `glassBorder` `#FFD6E6DA`,
@@ -90,6 +92,8 @@ Dark tokens:
 - `textMain`: `#DCE5DE`, `textMuted`: `#A2B0A6`, `borderSubtle`: `#2F3D34`,
   `shadowSoft`: `#80000000`
 - Accents: harvest `#C6924D` on `#33291A`; info `#7CAEBF` on `#1B2C33`
+- Notification badge: `notificationRed` `#CC3333` with white numerals/copy
+  (4.5:1+ contrast)
 - Heroes stay deep and muted: `heroStart` `#274B39`, `heroEnd` `#1F3B2E`,
   `onHero` `#E7EFE9`
 - Glass: `glassSurface` `#B81A221D` (72% opaque smoke), `glassBorder`
@@ -134,15 +138,30 @@ semantic text tokens.
   scroll (once past 12px), returns on upward scroll, at the top, or when
   returning to Home. Hidden state uses `AnimatedSlide` + `IgnorePointer` +
   `ExcludeSemantics`.
-- **Home hero:** `home_disease_hero` is full-bleed from the very top edge
-  (y = 0, behind the status bar and the floating top bar), with a rounded
-  bottom edge and content cleared via `FarmFullBleedHero.topPadding =
-  topBarInset + 24`. Hiding the top bar therefore reveals the hero/canvas,
-  never a blank strip. The hero uses the matte medium-green gradient with
-  white ink, no radial highlight, and a low-opacity `assets/farmer.png`
-  watermark (12% light / 10% dark). Status icons switch to light while the
-  hero sits behind the status bar and back to dark once it scrolls past; dark
-  mode always uses light status icons.
+- **Home hero:** `home_disease_hero` is a compact, paddy-backed glass hero
+  full-bleed from the very top edge (y = 0, behind the status bar and the
+  floating top bar), with a rounded bottom edge and content cleared via
+  `FarmFullBleedHero.topPadding = topBarInset + 16`. It blurs the paddy canvas
+  underneath (`BackdropFilter` blur 10) and layers a darker translucent
+  brand wash (~92%/90% light, ~94%/90% dark) plus a faint radial highlight so
+  the photo shows through while white ink and the 50dp scan action stay
+  readable. The hero has a compact 44px icon tile, 21px title, tighter
+  padding, and a low-opacity `assets/farmer.png` watermark (12% light / 10%
+  dark). Hiding the top bar reveals the hero/canvas, never a blank strip.
+  Status icons switch to light while the hero sits behind the status bar and
+  back to dark once it scrolls past; dark mode always uses light status
+  icons.
+- **Home layout order:** floating top bar → compact paddy-backed scan hero →
+  always-visible Announcements shortcut (`home_announcements_card`) → Today
+  glass card (`home_today_card`) → quick actions row → voice card. The
+  Announcements shortcut is a glass surface (blur 16) with a harvest icon
+  badge and chevron that opens the shared News & announcements hub directly
+  on the Announcements tab (`news_feed_screen`). It is always visible even
+  with zero notices; a red pill (`home_announcements_badge`,
+  `notificationRed` with white numerals) appears only when active notices
+  match the farm location, shows the count (capped at `99+` above 99), and
+  has localized semantics. Quick actions now live in their own row outside
+  the Today card while sharing the same outer 16px page gutter.
 - **Pushed screens:** routes that need back/title navigation keep a flat
   `AppBar` styled with `backgroundColor: bgPage`, zero elevation and no bottom
   border, and a theme-matched `systemOverlayStyle`. Tab content has no
@@ -196,9 +215,10 @@ semantic text tokens.
   receive `bottomInset = 96` (24 on rail) so content clears the bottom chrome.
 - **Home alignment:** top-bar controls share one vertical centerline; the
   Today card header and body use matching 16px inner side gutters; the three
-  quick-action cards sit in an `IntrinsicHeight` row with stretched equal
-  heights, full-width centered content, and top-aligned icon slots so every
-  card aligns top and bottom and all icons share one baseline in EN and MY.
+  quick-action cards sit in their own `IntrinsicHeight` row outside the Today
+  card, aligned to its outer 16px page gutter, with stretched equal heights,
+  full-width centered content, and top-aligned icon slots so every card
+  aligns top and bottom and all icons share one baseline in EN and MY.
   Quick-action labels clear inherited tracking so the bundled EN and MY labels
   stay on one line at 360dp and keep balanced vertical padding; wrapping still
   works at larger text scales via `maxLines: 2`.
@@ -378,17 +398,55 @@ semantic text tokens.
   cancellation of a server-only order fails cleanly as `offline`. After commit
   the local order cache is updated and local changes are notified.
 
+## News & announcements hub
+
+- **Shared screen:** `NewsFeedScreen` (`news_feed_screen`, opened through
+  `openNewsFeed(context, tab: ...)`) hosts three tabs in one glass tab bar
+  (`news_feed_tab_bar`, `FarmGlassSurface` blur 12, 44dp tabs
+  `news_feed_tab_latest` / `news_feed_tab_news` /
+  `news_feed_tab_announcements`):
+  - **Latest News** (`news_feed_latest_list`): active news updates from
+    `agrilink.news_updates` merged with active official announcements from
+    `agrilink.announcements`, newest-first by publish date. On identical
+    timestamps announcements sort before news, then by id, and undated
+    entries sort last.
+  - **News** (`news_feed_news_list`): active `news_updates` only, with
+    category, source name (or source URL host), township and date metadata.
+  - **Announcements** (`news_feed_announcements_list`): active official
+    notices only, sourced from the public announcements flow.
+- **Cards and states:** list cards are matte `FarmCard(blur: 0, glow: false)`
+  with `announcement_card_<id>` / `news_card_<id>` keys, scroll cache 600 and
+  `addAutomaticKeepAlives: false`. Each tab owns its loading, empty, and
+  error/retry state and supports pull-to-refresh (`RefreshIndicator` over an
+  always-scrollable list). Data comes from cached providers, so the tab
+  still renders the last successful payload offline.
+- **Compatibility:** `AnnouncementsScreen` remains the `/announcements` route
+  entry point with `Key('announcements_screen')` and opens the shared hub on
+  the Announcements tab. The Home shortcut and Records actions open the hub
+  directly on their target tab.
+
+## Records tab
+
+- **Timeline preserved:** Records keeps its scan/note history, filters,
+  search, add-note action, and summary surface. A compact matte
+  `records_news_teaser` (`FarmCard(blur: 0, glow: false)`) sits above the
+  search row without replacing the timeline. It exposes three 48dp actions
+  (`records_latest_news_button`, `records_news_button`,
+  `records_announcements_button`) that push the shared hub on the matching
+  tab. The loading row wraps its label in `Expanded`, and the teaser uses
+  `FittedBox` labels, so both fit 360px in English and Myanmar.
+
 ## Dense list scrolling
 
 - **Matte cards:** repeated cards in dense feeds use
   `FarmCard(blur: 0, glow: false)` instead of per-card glass blur: Shops
-  catalog, Market feed and My listings, Orders, Announcements, and Records
-  scan/note cards. Single summary headers, empty/error states, detail pages,
-  sheets and Home's one-off surfaces keep the glass treatment.
+  catalog, Market feed and My listings, Orders, the News & announcements hub,
+  and Records scan/note cards. Single summary headers, empty/error states,
+  detail pages, sheets and Home's one-off surfaces keep the glass treatment.
 - **Cache window and keep-alives:** dense lists (Shops, Market, Orders,
-  Announcements, Records) use `ScrollCacheExtent.pixels(600)` and disable
-  automatic keep-alives (`addAutomaticKeepAlives: false`) so offscreen rows
-  are disposed while a small prefetch window stays ready.
+  News & announcements hub tabs, Records) use `ScrollCacheExtent.pixels(600)`
+  and disable automatic keep-alives (`addAutomaticKeepAlives: false`) so
+  offscreen rows are disposed while a small prefetch window stays ready.
 - **Slot-sized images:** thumbnail and card media decode at the physical pixel
   size of its slot (`logical size × devicePixelRatio`, or the measured width
   for full-width photos) via `cacheWidth`/`cacheHeight` on
