@@ -3,8 +3,14 @@ import '../../core/services/backend/public_api_models.dart';
 /// Source of an entry shown in the shared Latest News feed.
 enum NewsFeedKind { announcement, news }
 
-/// Presentation model shared by the merged Latest News, News and
-/// Announcements lists.
+/// Maximum age for an entry to remain in Latest News.
+const Duration latestNewsMaxAge = Duration(days: 7);
+
+/// Maximum number of entries shown in Latest News.
+const int latestNewsMaxItems = 10;
+
+/// Presentation model shared by the merged Latest News and Announcements
+/// lists.
 ///
 /// It keeps the original announcement/news identity so widgets can preserve
 /// the existing `announcement_card_<id>` and `news_card_<id>` keys.
@@ -75,24 +81,36 @@ class NewsFeedEntry {
       isAnnouncement ? 'announcement_card_$id' : 'news_card_$id';
 }
 
-/// Merges active news updates and announcements into one newest-first feed.
+/// Merges recent news updates and announcements into one newest-first feed.
 ///
-/// Pass [now] to defensively filter out entries outside their
-/// `[publishAt, expiresAt)` window; repositories already filter active rows,
-/// so the shared feed screen can omit it when rendering provider data.
+/// An entry is included only when it is active at [now] and was published
+/// within [maxAge] (7 days by default). Entries without [publishAt] are not
+/// verifiably recent and stay out of Latest News. The sorted result is capped
+/// at [maxItems] (10 by default).
 List<NewsFeedEntry> buildLatestNewsFeed({
   required Iterable<NewsUpdate> news,
   required Iterable<Announcement> announcements,
   DateTime? now,
+  Duration maxAge = latestNewsMaxAge,
+  int maxItems = latestNewsMaxItems,
 }) {
-  final cutoff = now?.toUtc();
+  final current = (now ?? DateTime.now()).toUtc();
+  final earliest = current.subtract(maxAge);
+  bool isRecent(LocationScopedUpdate update) {
+    if (!update.isActiveAt(current)) return false;
+    final published = update.publishAt?.toUtc();
+    if (published == null) return false;
+    if (published.isBefore(earliest) || published.isAfter(current)) {
+      return false;
+    }
+    return true;
+  }
+
   final entries = <NewsFeedEntry>[
     for (final update in news)
-      if (cutoff == null || update.isActiveAt(cutoff))
-        NewsFeedEntry.news(update),
+      if (isRecent(update)) NewsFeedEntry.news(update),
     for (final announcement in announcements)
-      if (cutoff == null || announcement.isActiveAt(cutoff))
-        NewsFeedEntry.announcement(announcement),
+      if (isRecent(announcement)) NewsFeedEntry.announcement(announcement),
   ];
   entries.sort((a, b) {
     final byDate = b.sortDate.compareTo(a.sortDate);
@@ -101,5 +119,8 @@ List<NewsFeedEntry> buildLatestNewsFeed({
     if (byKind != 0) return byKind;
     return a.id.compareTo(b.id);
   });
+  if (maxItems > 0 && entries.length > maxItems) {
+    return List.unmodifiable(entries.take(maxItems));
+  }
   return entries;
 }

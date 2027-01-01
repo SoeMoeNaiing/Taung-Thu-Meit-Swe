@@ -530,16 +530,6 @@ class _RecordsNewsTeaser extends StatelessWidget {
               const SizedBox(width: 8),
               Expanded(
                 child: _RecordsNewsAction(
-                  actionKey: const Key('records_news_button'),
-                  icon: Icons.article_outlined,
-                  label: context.tr('News', 'သတင်း'),
-                  onTap: () =>
-                      openNewsFeed<void>(context, tab: NewsFeedTab.news),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: _RecordsNewsAction(
                   actionKey: const Key('records_announcements_button'),
                   icon: Icons.campaign_outlined,
                   label: context.tr('Announcements', 'ကြေညာချက်များ'),

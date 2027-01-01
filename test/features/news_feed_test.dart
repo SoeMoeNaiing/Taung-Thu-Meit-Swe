@@ -172,8 +172,8 @@ Future<void> _pumpRecords(
 }
 
 void main() {
-  test('Latest News merges active news and announcements newest-first', () {
-    final now = DateTime.utc(2026, 1, 10);
+  test('Latest News keeps only recent active entries newest-first', () {
+    final now = DateTime.utc(2026, 1, 10, 12);
     final tied = DateTime.utc(2026, 1, 8);
     final news = [
       NewsUpdate(
@@ -194,8 +194,14 @@ void main() {
         id: 'n-expired',
         title: 'Expired',
         body: 'Body',
-        publishAt: DateTime.utc(2026, 1, 1),
+        publishAt: DateTime.utc(2026, 1, 4),
         expiresAt: DateTime.utc(2026, 1, 5),
+      ),
+      NewsUpdate(
+        id: 'n-old',
+        title: 'Old but not expired',
+        body: 'Body',
+        publishAt: DateTime.utc(2026, 1, 2),
       ),
       const NewsUpdate(id: 'n-undated', title: 'Undated', body: 'Body'),
     ];
@@ -218,6 +224,12 @@ void main() {
         body: 'Body',
         publishAt: DateTime.utc(2026, 1, 11),
       ),
+      Announcement(
+        id: 'a-old',
+        title: 'Old official notice',
+        body: 'Body',
+        publishAt: DateTime.utc(2026, 1, 1),
+      ),
     ];
 
     final entries = buildLatestNewsFeed(
@@ -232,27 +244,38 @@ void main() {
       'announcement_card_a-tie',
       'news_card_n-tie-a',
       'news_card_n-tie-b',
-      'news_card_n-undated',
     ]);
     expect(entries.first.kind, NewsFeedKind.announcement);
     expect(entries.first.isAnnouncement, isTrue);
     expect(entries[1].kind, NewsFeedKind.news);
     expect(entries[1].isAnnouncement, isFalse);
+  });
 
-    final allEntries = buildLatestNewsFeed(
-      news: news,
+  test('Latest News caps the feed at 10 entries', () {
+    final now = DateTime.utc(2026, 1, 10, 12);
+    final announcements = [
+      for (var i = 0; i < 12; i++)
+        Announcement(
+          id: 'a-$i',
+          title: 'Notice $i',
+          body: 'Body',
+          publishAt: now.subtract(Duration(hours: i + 1)),
+        ),
+    ];
+
+    final entries = buildLatestNewsFeed(
+      news: const [],
       announcements: announcements,
+      now: now,
     );
-    expect(allEntries, hasLength(news.length + announcements.length));
-    expect(
-      allEntries.map((entry) => entry.cardKey),
-      containsAll(['news_card_n-future', 'announcement_card_a-future']),
-    );
-    expect(allEntries.last.cardKey, 'news_card_n-undated');
+
+    expect(entries, hasLength(latestNewsMaxItems));
+    expect(entries.first.cardKey, 'announcement_card_a-0');
+    expect(entries.last.cardKey, 'announcement_card_a-9');
   });
 
   testWidgets(
-    'Hub shows merged Latest, News-only and Announcements-only lists',
+    'Hub shows merged Latest and Announcements-only lists without a News tab',
     (tester) async {
       await _pumpHub(
         tester,
@@ -266,9 +289,9 @@ void main() {
         find.byKey(const Key('news_feed_tab_bar')),
       );
       expect(tabBarSurface.blur, 12);
+      expect(find.byKey(const Key('news_feed_tab_news')), findsNothing);
       for (final key in const [
         'news_feed_tab_latest',
-        'news_feed_tab_news',
         'news_feed_tab_announcements',
       ]) {
         final tabFinder = find.byKey(Key(key));
@@ -312,21 +335,11 @@ void main() {
       );
       expect(latestCard.blur, 0);
       expect(latestCard.glow, isFalse);
-
-      // News tab contains news only, with source/category/township metadata.
-      await tester.tap(find.byKey(const Key('news_feed_tab_news')));
-      await tester.pumpAndSettle();
-      expect(tester.takeException(), isNull);
-      expect(find.byKey(const Key('news_feed_news_list')), findsOneWidget);
-      expect(find.byKey(const Key('news_card_news-1')), findsOneWidget);
-      expect(find.byKey(const Key('news_card_news-2')), findsOneWidget);
-      expect(find.byKey(const Key('announcement_card_ann-1')), findsNothing);
-      expect(find.byKey(const Key('news_card_news-expired')), findsNothing);
       expect(find.text('Policy'), findsOneWidget);
       expect(find.text('Agri Dept'), findsOneWidget);
       expect(find.text('Market'), findsOneWidget);
       expect(find.text('example.com'), findsOneWidget);
-      expect(find.text('Taungoo'), findsOneWidget);
+      expect(find.text('Taungoo'), findsWidgets);
       final newsCard = tester.widget<FarmCard>(
         find.byKey(const Key('news_card_news-1')),
       );
@@ -388,18 +401,40 @@ void main() {
   ) async {
     await _pumpHub(tester);
     expect(tester.takeException(), isNull);
-    expect(find.text('No updates right now'), findsOneWidget);
-
-    await tester.tap(find.byKey(const Key('news_feed_tab_news')));
-    await tester.pumpAndSettle();
-    expect(tester.takeException(), isNull);
-    expect(find.text('No news right now'), findsOneWidget);
+    expect(find.text('No recent updates'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('news_feed_tab_announcements')));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     expect(find.text('No announcements right now'), findsOneWidget);
   });
+
+  testWidgets(
+    'Latest hides stale active notices while Announcements keeps them',
+    (tester) async {
+      final stale = _announcement(
+        id: 'ann-stale',
+        title: 'Older active notice',
+        publishedAgo: const Duration(days: 8),
+        expiresIn: const Duration(days: 30),
+      );
+      await _pumpHub(tester, announcements: [stale]);
+      expect(tester.takeException(), isNull);
+      expect(find.text('No recent updates'), findsOneWidget);
+      expect(
+        find.byKey(const Key('announcement_card_ann-stale')),
+        findsNothing,
+      );
+
+      await tester.tap(find.byKey(const Key('news_feed_tab_announcements')));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(
+        find.byKey(const Key('announcement_card_ann-stale')),
+        findsOneWidget,
+      );
+    },
+  );
 
   testWidgets('Hub shows per-tab errors with retry', (tester) async {
     var newsLoads = 0;
@@ -422,11 +457,6 @@ void main() {
     expect(newsLoads, greaterThanOrEqualTo(2));
     expect(announcementLoads, greaterThanOrEqualTo(2));
     expect(find.text('Could not load updates.'), findsOneWidget);
-
-    await tester.tap(find.byKey(const Key('news_feed_tab_news')));
-    await tester.pumpAndSettle();
-    expect(tester.takeException(), isNull);
-    expect(find.text('Could not load news.'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('news_feed_tab_announcements')));
     await tester.pumpAndSettle();
@@ -467,11 +497,6 @@ void main() {
     expect(find.byKey(const Key('announcement_card_my-ann')), findsOneWidget);
     expect(find.textContaining('တောင်ငူဒေသ စပါးခင်းများတွင်'), findsOneWidget);
 
-    await tester.tap(find.byKey(const Key('news_feed_tab_news')));
-    await tester.pumpAndSettle();
-    expect(tester.takeException(), isNull);
-    expect(find.byKey(const Key('news_card_my-news')), findsOneWidget);
-
     await tester.tap(find.byKey(const Key('news_feed_tab_announcements')));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
@@ -497,9 +522,9 @@ void main() {
           .matteCardSurface,
     );
 
+    expect(find.byKey(const Key('records_news_button')), findsNothing);
     final actions = <(String, NewsFeedTab)>[
       ('records_latest_news_button', NewsFeedTab.latest),
-      ('records_news_button', NewsFeedTab.news),
       ('records_announcements_button', NewsFeedTab.announcements),
     ];
     for (final (key, _) in actions) {
@@ -521,7 +546,6 @@ void main() {
         find.byKey(
           Key(switch (tab) {
             NewsFeedTab.latest => 'news_feed_latest_list',
-            NewsFeedTab.news => 'news_feed_news_list',
             NewsFeedTab.announcements => 'news_feed_announcements_list',
           }),
         ),
@@ -542,9 +566,9 @@ void main() {
     expect(tester.takeException(), isNull);
 
     expect(find.byKey(const Key('records_news_teaser')), findsOneWidget);
+    expect(find.byKey(const Key('records_news_button')), findsNothing);
     for (final key in const [
       'records_latest_news_button',
-      'records_news_button',
       'records_announcements_button',
     ]) {
       final action = find.byKey(Key(key));
@@ -578,8 +602,10 @@ void main() {
               body: Center(
                 child: ElevatedButton(
                   key: const Key('open_news_hub'),
-                  onPressed: () =>
-                      openNewsFeed<void>(context, tab: NewsFeedTab.news),
+                  onPressed: () => openNewsFeed<void>(
+                    context,
+                    tab: NewsFeedTab.announcements,
+                  ),
                   child: const Text('Open'),
                 ),
               ),
@@ -592,7 +618,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     expect(find.byKey(const Key('news_feed_screen')), findsOneWidget);
-    expect(find.byKey(const Key('news_feed_news_list')), findsOneWidget);
-    expect(find.byKey(const Key('news_card_news-1')), findsOneWidget);
+    expect(
+      find.byKey(const Key('news_feed_announcements_list')),
+      findsOneWidget,
+    );
+    expect(find.byKey(const Key('announcement_card_ann-1')), findsOneWidget);
   });
 }

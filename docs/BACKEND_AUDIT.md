@@ -224,6 +224,12 @@ fallbacks. This was fixed in the Phase 4 deployment.
   `TablesDB` ordered by `publishAt` descending with cursor pagination, filters
   the shared `[publishAt, expiresAt)` active window, and caches the last
   successful payload under `public_news_cache_v1`.
+- **Live verification (2027-01-01):** `news_updates` still has 0 rows, while
+  `announcements` has 10 active published notices and `GET
+  /public/announcements` returns them with HTTP 200. The empty dedicated News
+  tab was removed rather than filled with fake content; real future
+  `news_updates` rows can still surface in Latest News within the 7-day
+  freshness window.
 
 ## What this means for the plan
 

@@ -158,10 +158,13 @@ semantic text tokens.
   badge and chevron that opens the shared News & announcements hub directly
   on the Announcements tab (`news_feed_screen`). It is always visible even
   with zero notices; a red pill (`home_announcements_badge`,
-  `notificationRed` with white numerals) appears only when active notices
-  match the farm location, shows the count (capped at `99+` above 99), and
-  has localized semantics. Quick actions now live in their own row outside
-  the Today card while sharing the same outer 16px page gutter.
+  `notificationRed` with white numerals) appears only when active, unread
+  notices match the farm location, shows the count (capped at `99+` above
+  99), and has localized semantics. Opening the Announcements tab marks the
+  active notices shown there as read per user in `SharedPreferences`, so the
+  badge clears immediately and stays clear across restarts. Quick actions now
+  live in their own row outside the Today card while sharing the same outer
+  16px page gutter.
 - **Pushed screens:** routes that need back/title navigation keep a flat
   `AppBar` styled with `backgroundColor: bgPage`, zero elevation and no bottom
   border, and a theme-matched `systemOverlayStyle`. Tab content has no
@@ -401,19 +404,22 @@ semantic text tokens.
 ## News & announcements hub
 
 - **Shared screen:** `NewsFeedScreen` (`news_feed_screen`, opened through
-  `openNewsFeed(context, tab: ...)`) hosts three tabs in one glass tab bar
+  `openNewsFeed(context, tab: ...)`) hosts two tabs in one glass tab bar
   (`news_feed_tab_bar`, `FarmGlassSurface` blur 12, 44dp tabs
-  `news_feed_tab_latest` / `news_feed_tab_news` /
-  `news_feed_tab_announcements`):
+  `news_feed_tab_latest` / `news_feed_tab_announcements`):
   - **Latest News** (`news_feed_latest_list`): active news updates from
     `agrilink.news_updates` merged with active official announcements from
-    `agrilink.announcements`, newest-first by publish date. On identical
-    timestamps announcements sort before news, then by id, and undated
-    entries sort last.
-  - **News** (`news_feed_news_list`): active `news_updates` only, with
-    category, source name (or source URL host), township and date metadata.
+    `agrilink.announcements`, newest-first by publish date. Entries must be
+    published within the last 7 days; missing, future, expired, and older
+    entries are excluded, and the list is capped at 10. On identical
+    timestamps announcements sort before news, then by id.
   - **Announcements** (`news_feed_announcements_list`): active official
-    notices only, sourced from the public announcements flow.
+    notices only, sourced from the public announcements flow, shown until
+    their `expiresAt`. Viewing this tab marks the active notices read for the
+    Home badge.
+  - The dedicated News tab was removed because the live `news_updates` table
+    has no real rows. The public data source remains in place for real updates
+    added later, so they can still appear in Latest News when recent.
 - **Cards and states:** list cards are matte `FarmCard(blur: 0, glow: false)`
   with `announcement_card_<id>` / `news_card_<id>` keys, scroll cache 600 and
   `addAutomaticKeepAlives: false`. Each tab owns its loading, empty, and
@@ -430,11 +436,11 @@ semantic text tokens.
 - **Timeline preserved:** Records keeps its scan/note history, filters,
   search, add-note action, and summary surface. A compact matte
   `records_news_teaser` (`FarmCard(blur: 0, glow: false)`) sits above the
-  search row without replacing the timeline. It exposes three 48dp actions
-  (`records_latest_news_button`, `records_news_button`,
-  `records_announcements_button`) that push the shared hub on the matching
-  tab. The loading row wraps its label in `Expanded`, and the teaser uses
-  `FittedBox` labels, so both fit 360px in English and Myanmar.
+  search row without replacing the timeline. It exposes two 48dp actions
+  (`records_latest_news_button`, `records_announcements_button`) that push
+  the shared hub on the matching tab. The loading row wraps its label in
+  `Expanded`, and the teaser uses `FittedBox` labels, so both fit 360px in
+  English and Myanmar.
 
 ## Dense list scrolling
 

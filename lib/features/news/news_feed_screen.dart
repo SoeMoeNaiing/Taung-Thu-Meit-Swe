@@ -12,7 +12,7 @@ import '../../core/widgets/farm_ui_kit.dart';
 import 'news_feed_model.dart';
 
 /// Tabs shared by the News & announcements hub.
-enum NewsFeedTab { latest, news, announcements }
+enum NewsFeedTab { latest, announcements }
 
 /// Opens the shared News & announcements hub on [tab].
 Future<T?> openNewsFeed<T>(
@@ -24,9 +24,9 @@ Future<T?> openNewsFeed<T>(
   );
 }
 
-/// Shared hub for Latest News (news + official notices), News and
-/// Announcements. Uses matte list cards for smooth scrolling over the paddy
-/// canvas and keeps per-tab loading, error and empty states.
+/// Shared hub for Latest News and Announcements. Uses matte list cards for
+/// smooth scrolling over the paddy canvas and keeps per-tab loading, error and
+/// empty states.
 class NewsFeedScreen extends StatefulWidget {
   const NewsFeedScreen({super.key, this.initialTab = NewsFeedTab.latest});
 
@@ -124,10 +124,6 @@ class _NewsFeedScreenState extends State<NewsFeedScreen>
                       label: context.tr('Latest News', 'နောက်ဆုံးသတင်း'),
                     ),
                     _feedTab(
-                      key: const Key('news_feed_tab_news'),
-                      label: context.tr('News', 'သတင်း'),
-                    ),
-                    _feedTab(
                       key: const Key('news_feed_tab_announcements'),
                       label: context.tr('Announcements', 'ကြေညာချက်များ'),
                     ),
@@ -141,7 +137,6 @@ class _NewsFeedScreenState extends State<NewsFeedScreen>
                 controller: _tabController,
                 children: [
                   const _LatestNewsTab(),
-                  const _NewsTab(),
                   _AnnouncementsTab(
                     isActive:
                         _activeTabIndex == NewsFeedTab.announcements.index,
@@ -166,18 +161,6 @@ class _NewsFeedScreenState extends State<NewsFeedScreen>
 
 DateTime _publishSortDate(DateTime? publishAt) =>
     (publishAt ?? DateTime.fromMillisecondsSinceEpoch(0, isUtc: true)).toUtc();
-
-List<NewsUpdate> _activeUpdates(List<NewsUpdate> items) {
-  final now = DateTime.now().toUtc();
-  final active = items
-      .where((update) => update.isActiveAt(now))
-      .toList(growable: false);
-  active.sort(
-    (a, b) =>
-        _publishSortDate(b.publishAt).compareTo(_publishSortDate(a.publishAt)),
-  );
-  return active;
-}
 
 List<Announcement> _activeAnnouncements(List<Announcement> items) {
   final now = DateTime.now().toUtc();
@@ -253,57 +236,12 @@ class _LatestNewsTab extends ConsumerWidget {
     }
     return _FeedStateView(
       icon: Icons.newspaper_rounded,
-      title: context.tr('No updates right now', 'လက်ရှိ အပ်ဒိတ်မရှိသေးပါ'),
+      title: context.tr('No recent updates', 'လတ်တလော အပ်ဒိတ်မရှိသေးပါ'),
       subtitle: context.tr(
-        'News and official announcements will appear here.',
-        'သတင်းနှင့် တရားဝင် ကြေညာချက်များကို ဤနေရာတွင် တွေ့နိုင်ပါသည်။',
+        'News and official notices from the last 7 days will appear here.',
+        'နောက်ဆုံး ၇ ရက်အတွင်း သတင်းနှင့် တရားဝင် အသိပေးချက်များကို ဤနေရာတွင် တွေ့နိုင်ပါသည်။',
       ),
       onRefresh: refresh,
-    );
-  }
-}
-
-class _NewsTab extends ConsumerWidget {
-  const _NewsTab();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final async = ref.watch(newsUpdatesProvider);
-    Future<void> refresh() =>
-        _refreshFeed(ref, news: true, announcements: false);
-
-    return async.when(
-      loading: () => const Center(child: CircularProgressIndicator()),
-      error: (_, _) => _FeedStateView(
-        icon: Icons.cloud_off_outlined,
-        title: context.tr('Could not load news.', 'သတင်းများကို မရယူနိုင်ပါ။'),
-        subtitle: context.tr(
-          'Check your connection and try again.',
-          'အင်တာနက် စစ်ဆေးပြီး ထပ်ကြိုးစားပါ။',
-        ),
-        actionLabel: context.tr('Try again', 'ထပ်စမ်းပါ'),
-        onAction: refresh,
-        onRefresh: refresh,
-      ),
-      data: (items) {
-        final active = _activeUpdates(items);
-        if (active.isEmpty) {
-          return _FeedStateView(
-            icon: Icons.newspaper_outlined,
-            title: context.tr('No news right now', 'လက်ရှိ သတင်းမရှိသေးပါ'),
-            subtitle: context.tr(
-              'Farm and market news will appear here.',
-              'လယ်ယာနှင့် ဈေးကွက် သတင်းများကို ဤနေရာတွင် တွေ့နိုင်ပါသည်။',
-            ),
-            onRefresh: refresh,
-          );
-        }
-        return _FeedList(
-          listKey: const Key('news_feed_news_list'),
-          entries: [for (final update in active) NewsFeedEntry.news(update)],
-          onRefresh: refresh,
-        );
-      },
     );
   }
 }
