@@ -252,6 +252,24 @@ fallbacks. This was fixed in the Phase 4 deployment.
   requests a scans sync after updating local details, so the existing cloud
   row is updated through the 409 path; offline devices retry later.
 
+## Catalog media access (2027-01-01)
+
+- **Problem:** release APKs strip `APPWRITE_API_KEY`, but the
+  `agricultural-documents` bucket has `fileSecurity: true` and all imported
+  catalog images only granted read access to admin labels. Product photos and
+  shop logos returned `404` without the admin key, so the Shops tab showed
+  placeholders even though product rows loaded from the public tables.
+- **Fix:** `tool/setup_catalog_media_access.py` (idempotent, supports
+  `--dry-run` and `--verify-only`) additively appends `read("any")` to the
+  permissions of files referenced by catalog rows only: 131 product images
+  (`products.imageIds`) and 5 shop logos (`shops.logoId`), 136 files total.
+  Existing admin label grants are preserved.
+- **Verification:** anonymous and empty-key `/view` requests return
+  `200 image/jpeg` for product and shop media, while a protected PDF still
+  returns `404`. The bucket remains `fileSecurity: true` with no `read("any")`
+  bucket grant, so verification files, PDFs and other uploads stay private.
+  Re-run the script after importing new catalog products or shops.
+
 ## What this means for the plan
 
 1. Keep `knowledge_*` and `rate_limits` admin-only; do not open table

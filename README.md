@@ -28,16 +28,26 @@ See [model selection and response-quality limitations](DECISIONS/ADR-013-offline
 
 ## Android release build
 
-Release APKs are built directly with Flutter (not the internal `tool/build_team_apk.py`
-helper) and include the runtime configuration from `config/dart_defines.json`:
+`config/dart_defines.json` is gitignored and contains the local Appwrite admin
+API key. **Never ship that key in a release APK.** Release builds read the
+runtime configuration from the file and then explicitly blank the key so only
+the configured endpoint, project and table/bucket IDs are compiled in:
 
 ```bash
 flutter build apk --release \
   --dart-define-from-file=config/dart_defines.json \
+  --dart-define=APPWRITE_API_KEY= \
   --obfuscate \
   --split-debug-info=build/symbols/taung-thu-mate-swe \
   --extra-gen-snapshot-options=--strip
 ```
+
+Catalog product photos and shop logos are therefore served from the Appwrite
+`agricultural-documents` bucket with public `read("any")` file grants (see
+`tool/setup_catalog_media_access.py`); the admin key is only needed for local
+development and backend provisioning scripts. `tool/build_team_apk.py` applies
+the same key-stripping flags and verifies the built APK does not contain the
+admin key.
 
 Release signing reads `android/key.properties` and the referenced keystore
 (both gitignored; keep backups safe for future updates). The APK display name is
