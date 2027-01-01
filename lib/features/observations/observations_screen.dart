@@ -876,12 +876,14 @@ class _ScanDetailPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final result = scan.result;
+    final details = scan.details;
     final my = context.isMyanmar;
     final date = result.createdAt.toLocal();
     final material = MaterialLocalizations.of(context);
     final stamp =
         '${material.formatMediumDate(date)} · ${material.formatTimeOfDay(TimeOfDay.fromDateTime(date))}';
     final photo = scan.photo;
+    final suggestions = details?.suggestions;
     return Scaffold(
       appBar: AppBar(
         leading: Navigator.of(context).canPop() ? const FarmBackButton() : null,
@@ -920,6 +922,26 @@ class _ScanDetailPage extends StatelessWidget {
               ),
             ),
             DiseaseResultCard(result: result),
+            if (!result.isHealthy && details != null) ...[
+              if (details.hasKnowledge) ...[
+                const SizedBox(height: 12),
+                KnowledgeEvidenceCard(
+                  loading: false,
+                  result: details.knowledge,
+                  guidance: details.guidance,
+                ),
+              ],
+              if (suggestions != null) ...[
+                const SizedBox(height: 22),
+                SuggestionsSection(
+                  loading: false,
+                  error: null,
+                  items: suggestions,
+                  matched: suggestions.isNotEmpty && suggestions.first.matched,
+                  readOnly: true,
+                ),
+              ],
+            ],
           ],
         ),
       ),

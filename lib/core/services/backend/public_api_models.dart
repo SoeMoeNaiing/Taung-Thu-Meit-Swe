@@ -638,7 +638,7 @@ class KnowledgeSearchResult {
     String fallbackQuery = '',
     bool fromCache = false,
   }) {
-    final rawRows = json['rows'];
+    final rawRows = json['hits'] ?? json['rows'];
     final hits = rawRows is List
         ? rawRows
               .whereType<Map>()
@@ -652,9 +652,16 @@ class KnowledgeSearchResult {
       query: _asStringOrNull(json['query']) ?? fallbackQuery,
       hits: hits,
       version: _asInt(json['version']),
-      fromCache: fromCache,
+      fromCache: fromCache || json['fromCache'] == true,
     );
   }
+
+  Map<String, dynamic> toJson() => {
+    'query': query,
+    'hits': [for (final hit in hits) hit.toJson()],
+    'version': version,
+    'fromCache': fromCache,
+  };
 
   KnowledgeSearchResult asCached() => KnowledgeSearchResult(
     query: query,

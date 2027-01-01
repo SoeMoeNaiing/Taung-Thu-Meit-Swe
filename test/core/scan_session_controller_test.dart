@@ -12,6 +12,7 @@ import 'package:taung_thu_meit_swe/core/services/disease/ai_logs_repository.dart
 import 'package:taung_thu_meit_swe/core/services/disease/disease_data_service.dart';
 import 'package:taung_thu_meit_swe/core/services/disease/knowledge_repository.dart';
 import 'package:taung_thu_meit_swe/core/services/disease/scan_history.dart';
+import 'package:taung_thu_meit_swe/core/services/disease/scan_record_details.dart';
 import 'package:taung_thu_meit_swe/core/services/disease/scan_session_controller.dart';
 import 'package:taung_thu_meit_swe/core/services/sync/sync_hooks.dart';
 
@@ -166,8 +167,9 @@ class _ThrowingScanHistory extends ScanHistory {
   Future<ScanSyncMetadata> save(
     String userId,
     DiseaseDetection result,
-    File source,
-  ) async {
+    File source, [
+    ScanRecordDetails? details,
+  ]) async {
     throw const FileSystemException('disk full');
   }
 }
@@ -270,6 +272,7 @@ Future<_Harness> _createHarness({
 DiseaseDetection _diseasedDetection({
   String plant = 'Rice',
   String disease = 'Rice blast',
+  String rawResponse = '',
 }) {
   return DiseaseDetection(
     plant: plant,
@@ -287,7 +290,7 @@ DiseaseDetection _diseasedDetection({
       ),
     ],
     model: 'test-model',
-    rawResponse: '',
+    rawResponse: rawResponse,
     createdAt: DateTime.utc(2026, 12, 28, 1),
   );
 }
@@ -411,7 +414,8 @@ void main() {
         ),
       );
       late _Harness h;
-      final detection = _diseasedDetection();
+      const rawAiResponse = '{"plant":"Rice","disease":"Rice blast"}';
+      final detection = _diseasedDetection(rawResponse: rawAiResponse);
       h = await _createHarness(
         knowledge: knowledge,
         dataService: dataService,
@@ -435,7 +439,7 @@ void main() {
         (s) => s.status == ScanSessionStatus.knowledge,
       );
       expect(knowledgeState.result, same(detection));
-      expect(knowledgeState.savedToRecords, isTrue);
+      expect(knowledgeState.savedToRecords, isFalse);
       expect(knowledgeState.suggestionsBusy, isTrue);
       expect(knowledgeState.knowledge, isNull);
 
@@ -479,12 +483,26 @@ void main() {
       expect(dataService.calls, 1);
       expect(dataService.receivedHits.single, [hit]);
 
-      // Result and copied photo land in the local scan history.
+      // Result, raw AI response, knowledge, guidance and product snapshot land
+      // in the local scan history once the pipeline settles.
       final saved = await h.history.read('farmer-1');
       expect(saved, hasLength(1));
       expect(saved.single.result.disease, 'Rice blast');
+      expect(saved.single.result.rawResponse, rawAiResponse);
       expect(saved.single.photo, isNotNull);
       expect(await saved.single.photo!.readAsBytes(), [1, 2, 3, 4]);
+      final savedDetails = saved.single.details;
+      expect(savedDetails, isNotNull);
+      expect(savedDetails!.knowledge?.query, 'Rice blast');
+      expect(savedDetails.knowledge?.hits.single.chunk.id, 'c1');
+      expect(savedDetails.knowledge?.fromCache, isFalse);
+      expect(savedDetails.guidance.single.ingredient, 'မန်ကိုဇက်');
+      expect(savedDetails.suggestions, hasLength(1));
+      final savedSuggestion = savedDetails.suggestions!.single;
+      expect(savedSuggestion.product.name, 'Fungicide Plus');
+      expect(savedSuggestion.product.price, 12000);
+      expect(savedSuggestion.shop?.name, 'Taungoo Agro');
+      expect(savedSuggestion.matched, isTrue);
 
       // AI diagnostics log and scan sync request fire after a saved result.
       expect(h.logs.entries, hasLength(1));
@@ -904,7 +922,15 @@ void main() {
       expect(state.suggestions, isNull);
       expect(state.suggestionsBusy, isFalse);
       expect(state.suggestionsFailed, isTrue);
+      expect(state.savedToRecords, isTrue);
+      expect(state.saveFailed, isFalse);
       expect(dataService.calls, 1);
+
+      // The scan is still saved with the knowledge and guidance it has.
+      var saved = (await h.history.read('farmer-1')).single;
+      expect(saved.details?.knowledge?.hits, hasLength(1));
+      expect(saved.details?.guidance, isNotEmpty);
+      expect(saved.details?.suggestions, isNull);
 
       dataService.fail = false;
       dataService.result = [suggestion];
@@ -917,6 +943,55 @@ void main() {
       expect(state.suggestionsFailed, isFalse);
       expect(dataService.calls, 2);
       expect(dataService.receivedHits.last, hasLength(1));
+
+      // Retry success updates the previously saved snapshot.
+      saved = (await h.history.read('farmer-1')).single;
+      expect(saved.details?.knowledge?.hits, hasLength(1));
+      expect(saved.details?.guidance, isNotEmpty);
+      expect(saved.details?.suggestions, hasLength(1));
+      expect(saved.details?.suggestions?.single.product.name, 'Fungicide Plus');
+      expect(saved.details?.suggestions?.single.shop?.name, 'Taungoo Agro');
+    },
+  );
+
+  test(
+    'knowledge lookup and cache failure still completes and saves the scan',
+    () async {
+      final suggestion = _suggestion();
+      final dataService = _FakeDiseaseDataService()..result = [suggestion];
+      final knowledge = _FakeKnowledgeRepository(
+        searchHandler: (query, cropType, limit) async =>
+            throw StateError('network down'),
+        cachedHandler: (query, cropType, limit) =>
+            throw StateError('cache corrupt'),
+      );
+      final h = await _createHarness(
+        knowledge: knowledge,
+        dataService: dataService,
+        detect: (_) async =>
+            DetectionOutcome.success(detection: _diseasedDetection()),
+      );
+
+      await h.controller.start(
+        imagePath: h.sourceImage.path,
+        imageName: 'picked.jpg',
+      );
+
+      final state = h.state;
+      expect(state.status, ScanSessionStatus.completed);
+      expect(state.knowledge?.hits, isEmpty);
+      expect(state.knowledge?.fromCache, isTrue);
+      expect(state.guidance, isEmpty);
+      expect(state.suggestions, [suggestion]);
+      expect(state.savedToRecords, isTrue);
+      expect(state.saveFailed, isFalse);
+
+      final saved = (await h.history.read('farmer-1')).single;
+      expect(saved.result.disease, 'Rice blast');
+      expect(saved.details?.knowledge?.hits, isEmpty);
+      expect(saved.details?.guidance, isEmpty);
+      expect(saved.details?.suggestions, hasLength(1));
+      expect(saved.photo, isNotNull);
     },
   );
 

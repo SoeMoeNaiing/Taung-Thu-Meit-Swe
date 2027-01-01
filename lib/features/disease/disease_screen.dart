@@ -302,7 +302,7 @@ class _DiseaseScreenState extends ConsumerState<DiseaseScreen> {
                   ),
                 ],
                 const SizedBox(height: 22),
-                _SuggestionsSection(
+                SuggestionsSection(
                   loading: session.suggestionsBusy,
                   error: suggestionsFailedMessage,
                   items: session.suggestions,
@@ -458,15 +458,13 @@ class KnowledgeEvidenceCard extends StatelessWidget {
               'Knowledge base guidance',
               'အသိပညာစာကြည့်တိုက် အကြံပြုချက်',
             ),
-            trailing: fromCache
-                ? _KnowledgeBadge(
-                    label: context.tr(
-                      'Offline library',
-                      'အော့ဖ်လိုင်း စာကြည့်တိုက်',
-                    ),
-                  )
-                : null,
           ),
+          if (fromCache) ...[
+            const SizedBox(height: 8),
+            _KnowledgeBadge(
+              label: context.tr('Offline library', 'အော့ဖ်လိုင်း စာကြည့်တိုက်'),
+            ),
+          ],
           if (loading) ...[
             const SizedBox(height: 12),
             Row(
@@ -559,11 +557,15 @@ class _KnowledgeBadge extends StatelessWidget {
         children: [
           Icon(Icons.offline_pin_outlined, size: 13, color: colors.brandStrong),
           const SizedBox(width: 4),
-          Text(
-            label,
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              color: colors.brandStrong,
-              fontWeight: FontWeight.w600,
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                color: colors.brandStrong,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
         ],
@@ -708,22 +710,25 @@ class _KnowledgeSourceTile extends StatelessWidget {
   }
 }
 
-class _SuggestionsSection extends StatelessWidget {
-  const _SuggestionsSection({
+class SuggestionsSection extends StatelessWidget {
+  const SuggestionsSection({
+    super.key,
     required this.loading,
     required this.error,
     required this.items,
     required this.matched,
-    required this.onRetry,
-    required this.onBuy,
+    this.onRetry,
+    this.onBuy,
+    this.readOnly = false,
   });
 
   final bool loading;
   final String? error;
   final List<SuggestedProduct>? items;
   final bool matched;
-  final VoidCallback onRetry;
-  final ValueChanged<SuggestedProduct> onBuy;
+  final VoidCallback? onRetry;
+  final ValueChanged<SuggestedProduct>? onBuy;
+  final bool readOnly;
 
   @override
   Widget build(BuildContext context) {
@@ -785,14 +790,16 @@ class _SuggestionsSection extends StatelessWidget {
                   style: Theme.of(context).textTheme.bodyMedium
                       ?.copyWith(color: colors.textMuted),
                 ),
-                const SizedBox(height: 10),
-                FarmActionButton(
-                  label: context.tr('Retry', 'ထပ်စမ်းပါ'),
-                  icon: Icons.refresh,
-                  variant: FarmButtonVariant.outline,
-                  height: 48,
-                  onPressed: onRetry,
-                ),
+                if (onRetry != null) ...[
+                  const SizedBox(height: 10),
+                  FarmActionButton(
+                    label: context.tr('Retry', 'ထပ်စမ်းပါ'),
+                    icon: Icons.refresh,
+                    variant: FarmButtonVariant.outline,
+                    height: 48,
+                    onPressed: onRetry!,
+                  ),
+                ],
               ],
             ),
           )
@@ -812,7 +819,10 @@ class _SuggestionsSection extends StatelessWidget {
           for (final item in list) ...[
             _SuggestedProductCard(
               suggestion: item,
-              onBuy: item.shop == null ? null : () => onBuy(item),
+              onBuy: readOnly || item.shop == null || onBuy == null
+                  ? null
+                  : () => onBuy!(item),
+              readOnly: readOnly,
             ),
             const SizedBox(height: 10),
           ],
@@ -822,9 +832,14 @@ class _SuggestionsSection extends StatelessWidget {
 }
 
 class _SuggestedProductCard extends StatelessWidget {
-  const _SuggestedProductCard({required this.suggestion, required this.onBuy});
+  const _SuggestedProductCard({
+    required this.suggestion,
+    required this.onBuy,
+    this.readOnly = false,
+  });
   final SuggestedProduct suggestion;
   final VoidCallback? onBuy;
+  final bool readOnly;
 
   @override
   Widget build(BuildContext context) {
@@ -923,16 +938,18 @@ class _SuggestedProductCard extends StatelessWidget {
                         ],
                       ),
                     ),
-                    const SizedBox(width: 6),
-                    FarmActionButton(
-                      label: context.tr('Buy', 'ဝယ်မည်'),
-                      icon: Icons.shopping_cart_checkout,
-                      expand: false,
-                      height: 44,
-                      padding: const EdgeInsets.symmetric(horizontal: 10),
-                      labelStyle: const TextStyle(fontSize: 13.5),
-                      onPressed: orderable ? onBuy : null,
-                    ),
+                    if (!readOnly) ...[
+                      const SizedBox(width: 6),
+                      FarmActionButton(
+                        label: context.tr('Buy', 'ဝယ်မည်'),
+                        icon: Icons.shopping_cart_checkout,
+                        expand: false,
+                        height: 44,
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        labelStyle: const TextStyle(fontSize: 13.5),
+                        onPressed: orderable ? onBuy : null,
+                      ),
+                    ],
                   ],
                 ),
               ],

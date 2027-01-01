@@ -10,6 +10,7 @@ import 'package:path_provider/path_provider.dart';
 import '../ai/disease_detector.dart';
 import '../auth/session_provider.dart';
 import 'disease_detections_repository.dart';
+import 'scan_record_details.dart';
 
 class ScanSyncMetadata {
   const ScanSyncMetadata({
@@ -45,10 +46,11 @@ class ScanSyncMetadata {
 }
 
 class ScanRecord {
-  const ScanRecord(this.result, [this.photo, this.metadata]);
+  const ScanRecord(this.result, [this.photo, this.metadata, this.details]);
   final DiseaseDetection result;
   final File? photo;
   final ScanSyncMetadata? metadata;
+  final ScanRecordDetails? details;
 
   bool get isPending => metadata?.isPending ?? false;
 }
@@ -71,8 +73,9 @@ class ScanHistory {
   Future<ScanSyncMetadata> save(
     String userId,
     DiseaseDetection result,
-    File source,
-  ) async {
+    File source, [
+    ScanRecordDetails? details,
+  ]) async {
     final dir = await _folder(userId);
     await dir.create(recursive: true);
     final id = result.createdAt.microsecondsSinceEpoch;
@@ -81,19 +84,50 @@ class ScanHistory {
     final imageName = p.basename(source.path);
     // Picker files can be evicted. Commit the metadata only after copying the photo.
     await source.copy('$stem.photo');
-    final metadata = ScanSyncMetadata(
-      localKey: localKey,
-      imageName: imageName,
-    );
-    final data =
-        result.toAppwriteRow(userId: userId, imageName: imageName)
-          ..remove('rawResponse')
-          ..['symptoms'] = result.symptoms
-          ..['_sync'] = metadata.toJson();
+    final metadata = ScanSyncMetadata(localKey: localKey, imageName: imageName);
+    final data = result.toAppwriteRow(userId: userId, imageName: imageName)
+      ..['symptoms'] = result.symptoms
+      ..['_sync'] = metadata.toJson();
+    if (details != null) {
+      data['recordDetails'] = details.toJson();
+    }
     final temp = await File('$stem.tmp')
         .writeAsString(jsonEncode(data), flush: true);
     await temp.rename('$stem.json');
     return metadata;
+  }
+
+  /// Rewrites the saved full-result payload for an existing local scan, for
+  /// example after suggested products are retried or refreshed.
+  Future<bool> updateDetails(
+    String userId,
+    DateTime createdAt,
+    ScanRecordDetails? details,
+  ) async {
+    final dir = await _folder(userId);
+    final localKey = '${createdAt.microsecondsSinceEpoch}';
+    final file = File(p.join(dir.path, '$localKey.json'));
+    if (!await file.exists()) return false;
+    try {
+      final data =
+          jsonDecode(await file.readAsString()) as Map<String, dynamic>;
+      if (data['userId'] != userId) return false;
+      if (details == null) {
+        data.remove('recordDetails');
+      } else {
+        data['recordDetails'] = details.toJson();
+      }
+      final temp = await File(p.join(dir.path, '$localKey.tmp'))
+          .writeAsString(jsonEncode(data), flush: true);
+      await temp.rename(file.path);
+      return true;
+    } on FormatException {
+      return false;
+    } on FileSystemException {
+      return false;
+    } on TypeError {
+      return false;
+    }
   }
 
   Future<List<ScanRecord>> read(String userId) async {
@@ -112,8 +146,35 @@ class ScanHistory {
         final metadata = rawSync is Map
             ? ScanSyncMetadata.fromJson(Map<String, dynamic>.from(rawSync))
             : null;
+        ScanRecordDetails? details;
+        final rawDetails = data['recordDetails'];
+        if (rawDetails is Map) {
+          try {
+            details = ScanRecordDetails.fromJson(
+              Map<String, dynamic>.from(rawDetails),
+            );
+          } catch (_) {
+            details = null;
+          }
+        } else if (rawDetails is String && rawDetails.trim().isNotEmpty) {
+          try {
+            final decoded = jsonDecode(rawDetails);
+            if (decoded is Map) {
+              details = ScanRecordDetails.fromJson(
+                Map<String, dynamic>.from(decoded),
+              );
+            }
+          } catch (_) {
+            details = null;
+          }
+        }
         scans.add(
-          ScanRecord(result, await photo.exists() ? photo : null, metadata),
+          ScanRecord(
+            result,
+            await photo.exists() ? photo : null,
+            metadata,
+            details,
+          ),
         );
       } on FormatException {
         continue;
@@ -157,9 +218,8 @@ class ScanHistory {
         imageName: current.imageName,
       );
       data['_sync'] = updated.toJson();
-      final temp = await File(
-        p.join(dir.path, '$localKey.tmp'),
-      ).writeAsString(jsonEncode(data), flush: true);
+      final temp = await File(p.join(dir.path, '$localKey.tmp'))
+          .writeAsString(jsonEncode(data), flush: true);
       await temp.rename(file.path);
     } on FormatException {
       return;

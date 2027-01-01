@@ -441,6 +441,13 @@ semantic text tokens.
   the shared hub on the matching tab. The loading row wraps its label in
   `Expanded`, and the teaser uses `FittedBox` labels, so both fit 360px in
   English and Myanmar.
+- **Full scan detail:** tapping a scan opens its detail page with the
+  detection card. Diseased scans saved with `recordDetails` also show the
+  stored `KnowledgeEvidenceCard` (citations, offline badge, medication
+  guidance) and a read-only `SuggestionsSection` with the saved product/shop
+  snapshots and no Buy action. Legacy local scans and cloud-only rows without
+  details fall back to detection-only. The offline badge wraps below the
+  section title so the detail page fits 360px in English and Myanmar.
 
 ## Dense list scrolling
 
@@ -482,6 +489,15 @@ semantic text tokens.
   backgrounded and replayed on resume, and are skipped when the farmer is
   already on `/disease`. Route detection uses `router.state.matchedLocation`
   so imperative pushes are recognized.
+- **Full result persistence:** healthy scans save to local history
+  immediately. Diseased scans save after knowledge/guidance and product
+  suggestions settle so the local scan file carries the full
+  `recordDetails` snapshot (knowledge hits, guidance, suggested product/shop
+  snapshots) plus the raw AI response. Knowledge or product lookup failures
+  still complete and save what was retrieved; failed suggestions are stored
+  as `null` while a successful empty lookup is `[]`. Retrying suggestions
+  rewrites the saved snapshot, and older scan files without `recordDetails`
+  remain readable with the detection-only fallback.
 
 ## Offline AI downloads
 

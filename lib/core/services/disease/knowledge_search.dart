@@ -567,6 +567,35 @@ class RagMedicationGuidance {
   final String documentId;
   final String chunkId;
   final double score;
+
+  factory RagMedicationGuidance.fromJson(Map<String, dynamic> json) {
+    final rawIngredient = json['ingredient'];
+    final ingredient = rawIngredient?.toString().trim() ?? '';
+    final rawSource = json['source'];
+    final source = rawSource?.toString().trim() ?? '';
+    final rawScore = json['score'];
+    return RagMedicationGuidance(
+      ingredient: ingredient.isEmpty ? null : ingredient,
+      detail: json['detail']?.toString() ?? '',
+      sourceTitle: json['sourceTitle']?.toString() ?? '',
+      source: source.isEmpty ? null : source,
+      documentId: json['documentId']?.toString() ?? '',
+      chunkId: json['chunkId']?.toString() ?? '',
+      score: rawScore is num
+          ? rawScore.toDouble()
+          : double.tryParse(rawScore?.toString() ?? '') ?? 0,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'ingredient': ingredient,
+    'detail': detail,
+    'sourceTitle': sourceTitle,
+    'source': source,
+    'documentId': documentId,
+    'chunkId': chunkId,
+    'score': score,
+  };
 }
 
 final RegExp _treatmentKeyword = RegExp(

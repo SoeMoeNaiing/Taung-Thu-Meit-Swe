@@ -148,6 +148,44 @@ class Product {
       approvalStatus: _sOrNull(d, ['approvalStatus']),
     );
   }
+
+  factory Product.fromSnapshotJson(Map<String, dynamic> d) {
+    return Product(
+      id: _s(d, ['id', r'$id']),
+      name: _s(d, ['name']),
+      description: _sOrNull(d, ['description']),
+      category: _sOrNull(d, ['category']),
+      categoryId: _sOrNull(d, ['categoryId']),
+      price: _dOrNull(d, ['price']),
+      stock: _iOrNull(d, ['stock']),
+      unit: _sOrNull(d, ['unit']),
+      shopId: _sOrNull(d, ['shopId']),
+      available: d['available'] == true,
+      searchText: _sOrNull(d, ['searchText']),
+      photoUrl: _sOrNull(d, ['photoUrl']),
+      imageFileId: _sOrNull(d, ['imageFileId']),
+      status: _sOrNull(d, ['status']),
+      approvalStatus: _sOrNull(d, ['approvalStatus']),
+    );
+  }
+
+  Map<String, dynamic> toSnapshotJson() => {
+    'id': id,
+    'name': name,
+    'description': description,
+    'category': category,
+    'categoryId': categoryId,
+    'price': price,
+    'stock': stock,
+    'unit': unit,
+    'shopId': shopId,
+    'available': available,
+    'searchText': searchText,
+    'photoUrl': photoUrl,
+    'imageFileId': imageFileId,
+    'status': status,
+    'approvalStatus': approvalStatus,
+  };
 }
 
 class Shop {
@@ -198,6 +236,40 @@ class Shop {
       status: _sOrNull(d, ['status']),
     );
   }
+
+  factory Shop.fromSnapshotJson(Map<String, dynamic> d) {
+    return Shop(
+      id: _s(d, ['id', r'$id']),
+      name: _s(d, ['name']),
+      ownerName: _sOrNull(d, ['ownerName']),
+      address: _sOrNull(d, ['address']),
+      phone: _sOrNull(d, ['phone']),
+      lat: _dOrNull(d, ['lat']),
+      lng: _dOrNull(d, ['lng']),
+      city: _sOrNull(d, ['city']),
+      township: _sOrNull(d, ['township']),
+      village: _sOrNull(d, ['village']),
+      photoUrl: _sOrNull(d, ['photoUrl']),
+      logoFileId: _sOrNull(d, ['logoFileId']),
+      status: _sOrNull(d, ['status']),
+    );
+  }
+
+  Map<String, dynamic> toSnapshotJson() => {
+    'id': id,
+    'name': name,
+    'ownerName': ownerName,
+    'address': address,
+    'phone': phone,
+    'lat': lat,
+    'lng': lng,
+    'city': city,
+    'township': township,
+    'village': village,
+    'photoUrl': photoUrl,
+    'logoFileId': logoFileId,
+    'status': status,
+  };
 
   String get displayAddress {
     final parts = [
@@ -802,6 +874,28 @@ class SuggestedProduct {
   final Product product;
   final Shop? shop;
   final bool matched;
+
+  factory SuggestedProduct.fromSnapshotJson(Map<String, dynamic> json) {
+    final rawProduct = json['product'];
+    final product = rawProduct is Map
+        ? Product.fromSnapshotJson(Map<String, dynamic>.from(rawProduct))
+        : Product(id: '', name: '');
+    final rawShop = json['shop'];
+    final shop = rawShop is Map
+        ? Shop.fromSnapshotJson(Map<String, dynamic>.from(rawShop))
+        : null;
+    return SuggestedProduct(
+      product: product,
+      shop: shop,
+      matched: json['matched'] == true,
+    );
+  }
+
+  Map<String, dynamic> toSnapshotJson() => {
+    'product': product.toSnapshotJson(),
+    'shop': shop?.toSnapshotJson(),
+    'matched': matched,
+  };
 }
 
 final diseaseDataServiceProvider = Provider<DiseaseDataService>((ref) {

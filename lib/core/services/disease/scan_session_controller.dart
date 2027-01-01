@@ -17,6 +17,7 @@ import 'disease_data_service.dart';
 import 'knowledge_repository.dart';
 import 'knowledge_search.dart';
 import 'scan_history.dart';
+import 'scan_record_details.dart';
 
 enum ScanSessionStatus {
   idle,
@@ -265,7 +266,6 @@ class ScanSessionController extends Notifier<ScanSessionState> {
     if (!ref.mounted || token != _token) return;
 
     final userId = ref.read(currentUserIdProvider);
-    final history = ref.read(scanHistoryProvider);
     final logs = ref.read(aiLogsRepositoryProvider);
     final sw = Stopwatch()..start();
     DetectionOutcome outcome;
@@ -312,28 +312,17 @@ class ScanSessionController extends Notifier<ScanSessionState> {
       return;
     }
 
-    var saved = false;
-    var saveFailed = false;
-    try {
-      await history.save(userId, result, File(workingPath));
-      saved = true;
-      if (ref.mounted) {
-        ref.invalidate(localScansProvider);
-        try {
-          ref.read(syncHooksProvider).request(const SyncRequest(scans: true));
-        } catch (_) {}
-      }
-    } catch (_) {
-      saveFailed = true;
-    }
-    if (!ref.mounted || token != _token) return;
-
     if (result.isHealthy) {
+      final saved = await _saveScanRecord(
+        result: result,
+        photoPath: workingPath,
+      );
+      if (!ref.mounted || token != _token) return;
       state = state.copyWith(
         status: ScanSessionStatus.completed,
         result: result,
-        savedToRecords: saved,
-        saveFailed: saveFailed,
+        savedToRecords: saved.saved,
+        saveFailed: saved.failed,
         suggestionsBusy: false,
         clearFailure: true,
         clearKnowledge: true,
@@ -344,19 +333,46 @@ class ScanSessionController extends Notifier<ScanSessionState> {
     state = state.copyWith(
       status: ScanSessionStatus.knowledge,
       result: result,
-      savedToRecords: saved,
-      saveFailed: saveFailed,
       suggestionsBusy: true,
       suggestionsFailed: false,
       clearFailure: true,
       clearKnowledge: true,
     );
-    await _loadKnowledgeAndSuggestions(token, result);
+    await _loadKnowledgeAndSuggestions(token, result, workingPath);
+  }
+
+  Future<({bool saved, bool failed})> _saveScanRecord({
+    required DiseaseDetection result,
+    String? photoPath,
+    ScanRecordDetails? details,
+  }) async {
+    var saved = false;
+    var failed = false;
+    try {
+      final path = photoPath ?? state.imagePath;
+      if (path == null || path.isEmpty) {
+        throw const FileSystemException('Missing scan photo');
+      }
+      await ref
+          .read(scanHistoryProvider)
+          .save(ref.read(currentUserIdProvider), result, File(path), details);
+      saved = true;
+      if (ref.mounted) {
+        ref.invalidate(localScansProvider);
+        try {
+          ref.read(syncHooksProvider).request(const SyncRequest(scans: true));
+        } catch (_) {}
+      }
+    } catch (_) {
+      failed = true;
+    }
+    return (saved: saved, failed: failed);
   }
 
   Future<void> _loadKnowledgeAndSuggestions(
     int token,
     DiseaseDetection detection,
+    String photoPath,
   ) async {
     final knowledgeToken = ++_knowledgeToken;
     final repository = ref.read(knowledgeRepositoryProvider);
@@ -377,7 +393,8 @@ class ScanSessionController extends Notifier<ScanSessionState> {
             : await repository.search(query: disease, limit: 4);
       }
     } catch (_) {
-      result = repository.cachedSearch(
+      result = _cachedKnowledgeOrEmpty(
+        repository,
         query: disease,
         cropType: crop.isEmpty ? null : crop,
         limit: 4,
@@ -392,37 +409,108 @@ class ScanSessionController extends Notifier<ScanSessionState> {
       knowledge: result,
       guidance: guidance,
     );
-    await _loadSuggestions(token, detection, result.hits);
+    await _loadSuggestions(
+      token,
+      detection,
+      result.hits,
+      knowledge: result,
+      guidance: guidance,
+      photoPath: photoPath,
+      persistScan: true,
+    );
+  }
+
+  KnowledgeSearchResult _cachedKnowledgeOrEmpty(
+    KnowledgeRepository repository, {
+    required String query,
+    String? cropType,
+    required int limit,
+  }) {
+    try {
+      return repository.cachedSearch(
+        query: query,
+        cropType: cropType,
+        limit: limit,
+      );
+    } catch (_) {
+      return KnowledgeSearchResult(
+        query: query,
+        hits: const <KnowledgeSearchHit>[],
+        fromCache: true,
+      );
+    }
   }
 
   Future<void> _loadSuggestions(
     int token,
     DiseaseDetection detection,
-    List<KnowledgeSearchHit> hits,
-  ) async {
+    List<KnowledgeSearchHit> hits, {
+    KnowledgeSearchResult? knowledge,
+    List<RagMedicationGuidance> guidance = const <RagMedicationGuidance>[],
+    String? photoPath,
+    bool persistScan = false,
+  }) async {
     final suggestToken = ++_suggestToken;
+    List<SuggestedProduct>? items;
+    var failed = false;
     try {
-      final items = await ref
+      items = await ref
           .read(diseaseDataServiceProvider)
           .suggestProductsForDetection(detection, knowledgeHits: hits);
-      if (!ref.mounted || token != _token || suggestToken != _suggestToken) {
-        return;
-      }
-      state = state.copyWith(
-        status: ScanSessionStatus.completed,
-        suggestions: items,
-        suggestionsBusy: false,
-        suggestionsFailed: false,
-      );
     } catch (_) {
+      failed = true;
+    }
+    if (!ref.mounted || token != _token || suggestToken != _suggestToken) {
+      return;
+    }
+    if (persistScan) {
+      final saved = await _saveScanRecord(
+        result: detection,
+        photoPath: photoPath,
+        details: ScanRecordDetails(
+          knowledge: knowledge,
+          guidance: guidance,
+          suggestions: failed ? null : items,
+        ),
+      );
       if (!ref.mounted || token != _token || suggestToken != _suggestToken) {
         return;
       }
       state = state.copyWith(
         status: ScanSessionStatus.completed,
+        suggestions: failed ? null : items,
         suggestionsBusy: false,
-        suggestionsFailed: true,
+        suggestionsFailed: failed,
+        savedToRecords: saved.saved,
+        saveFailed: saved.failed,
       );
+      return;
+    }
+    state = state.copyWith(
+      status: ScanSessionStatus.completed,
+      suggestions: failed ? null : items,
+      suggestionsBusy: false,
+      suggestionsFailed: failed,
+    );
+    if (!failed && state.savedToRecords) {
+      try {
+        final updated = await ref
+            .read(scanHistoryProvider)
+            .updateDetails(
+              ref.read(currentUserIdProvider),
+              detection.createdAt,
+              ScanRecordDetails(
+                knowledge: knowledge,
+                guidance: guidance,
+                suggestions: items,
+              ),
+            );
+        if (updated && ref.mounted) {
+          ref.invalidate(localScansProvider);
+        }
+      } catch (_) {
+        // The scan result stays visible even if refreshing its saved copy fails.
+      }
     }
   }
 
@@ -439,6 +527,8 @@ class ScanSessionController extends Notifier<ScanSessionState> {
       token,
       detection,
       current.knowledge?.hits ?? const [],
+      knowledge: current.knowledge,
+      guidance: current.guidance,
     );
   }
 
