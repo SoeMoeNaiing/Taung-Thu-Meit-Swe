@@ -13,9 +13,6 @@ import '../../core/services/disease/disease_data_service.dart';
 import '../../core/services/disease/knowledge_repository.dart';
 import '../../core/services/disease/knowledge_search.dart';
 import '../../core/services/disease/scan_session_controller.dart';
-import '../../core/services/location/device_location_service.dart';
-import '../../core/services/location/location_provider.dart';
-import '../../core/services/location/location_resolver.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/appwrite_file_image.dart';
 import '../../core/widgets/farm_ui_kit.dart';
@@ -35,7 +32,6 @@ class _DiseaseScreenState extends ConsumerState<DiseaseScreen> {
   final ImagePicker _picker = ImagePicker();
   String? _pickedPath;
   String? _pickedName;
-  bool _locBusy = false;
   bool _checkingModels = false;
   OfflineModelReadiness? _gateIssue;
 
@@ -124,27 +120,8 @@ class _DiseaseScreenState extends ConsumerState<DiseaseScreen> {
     );
   }
 
-  Future<void> _updateLocation() async {
-    setState(() => _locBusy = true);
-    try {
-      final coords = await ref
-          .read(deviceLocationServiceProvider)
-          .resolveCurrentPosition();
-      if (coords != null) {
-        final place = await ref
-            .read(locationResolverProvider)
-            .resolve(coords.lat, coords.lng);
-        await ref
-            .read(farmLocationControllerProvider.notifier)
-            .useGpsCoordinates(lat: coords.lat, lng: coords.lng, place: place);
-      }
-    } catch (_) {}
-    if (mounted) setState(() => _locBusy = false);
-  }
-
   @override
   Widget build(BuildContext context) {
-    final loc = ref.watch(farmLocationControllerProvider).location;
     final colors = context.appColors;
     final session = ref.watch(scanSessionControllerProvider);
     final voiceState = ref.watch(voiceAssistantControllerProvider);
@@ -209,24 +186,6 @@ class _DiseaseScreenState extends ConsumerState<DiseaseScreen> {
       appBar: AppBar(
         leading: Navigator.of(context).canPop() ? const FarmBackButton() : null,
         title: Text(context.tr('Disease scan', 'ရောဂါစစ်ဆေးခြင်း')),
-        actions: [
-          IconButton(
-            icon: _locBusy
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : Icon(
-                    Icons.my_location,
-                    color: loc.isGps ? colors.brandStrong : null,
-                  ),
-            onPressed: _locBusy ? null : _updateLocation,
-            tooltip: loc.isGps
-                ? '${loc.lat.toStringAsFixed(3)}, ${loc.lng.toStringAsFixed(3)}'
-                : context.tr('Set GPS', 'GPS သတ်မှတ်ရန်'),
-          ),
-        ],
       ),
       body: FarmAmbientBackground(
         child: ListView(

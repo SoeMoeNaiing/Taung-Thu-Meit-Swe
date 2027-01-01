@@ -288,6 +288,18 @@ File _tempPhoto() {
 }
 
 void main() {
+  testWidgets('Disease screen has no GPS refresh action in the AppBar', (
+    tester,
+  ) async {
+    final controller = _TestScanController(_stateFor(ScanSessionStatus.idle));
+    await _pumpDisease(tester, locale: 'en', controller: controller);
+    expect(tester.takeException(), isNull);
+
+    expect(find.byIcon(Icons.my_location), findsNothing);
+    final appBar = tester.widget<AppBar>(find.byType(AppBar));
+    expect(appBar.actions ?? const [], isEmpty);
+  });
+
   test('stage copy and progress values are deterministic in EN and MY', () {
     expect(scanStageTitle(ScanSessionStatus.idle, my: false), 'Crop check');
     expect(scanStageSubtitle(ScanSessionStatus.idle, my: false), '');
