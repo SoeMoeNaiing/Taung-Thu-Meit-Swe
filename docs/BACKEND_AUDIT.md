@@ -231,6 +231,27 @@ fallbacks. This was fixed in the Phase 4 deployment.
   `news_updates` rows can still surface in Latest News within the 7-day
   freshness window.
 
+## Full disease scan details sync (2027-01-01)
+
+- **Schema:** added nullable longtext column `recordDetails` to live
+  `agrilink.disease_detections` with the additive, idempotent script
+  `tool/setup_disease_scan_details.sh`. The table kept its existing 13 columns,
+  permissions, indexes and all 84 rows (row total verified before and after);
+  no destructive changes or row rewrites were performed.
+- **Client write/read:** `ScanSyncService` uploads the locally saved
+  `ScanRecordDetails` snapshot (knowledge hits, medication guidance and
+  suggested product/shop snapshots) as JSON in `recordDetails`.
+  `DiseaseDetectionsRepository.create` writes it on create and, on a 409 for
+  the deterministic scan row id, updates the existing row in place so retries
+  and legacy rows pick up the full snapshot. `listForUser` now returns
+  `ScanRecord`s and parses `recordDetails` string/map payloads; missing or
+  malformed values fall back to a null details payload (detection-only UI)
+  without dropping the scan.
+- **Resync:** `ScanHistory.updateDetails` rewrites the local snapshot and
+  marks the scan pending while keeping its remote id. `refreshSuggestions`
+  requests a scans sync after updating local details, so the existing cloud
+  row is updated through the 409 path; offline devices retry later.
+
 ## What this means for the plan
 
 1. Keep `knowledge_*` and `rate_limits` admin-only; do not open table

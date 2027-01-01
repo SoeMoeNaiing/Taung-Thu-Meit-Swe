@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import '../backend/public_api_models.dart';
 import 'disease_data_service.dart';
 import 'knowledge_search.dart';
@@ -85,4 +87,21 @@ class ScanRecordDetails {
     if (suggestions != null)
       'suggestions': [for (final item in suggestions!) item.toSnapshotJson()],
   };
+
+  /// Parses a stored map or JSON-encoded longtext payload. Malformed or
+  /// missing data returns `null` so older scans keep their detection-only view.
+  static ScanRecordDetails? tryParse(Object? raw) {
+    try {
+      if (raw is Map) {
+        return ScanRecordDetails.fromJson(Map<String, dynamic>.from(raw));
+      }
+      if (raw is String && raw.trim().isNotEmpty) {
+        final decoded = jsonDecode(raw);
+        if (decoded is Map) {
+          return ScanRecordDetails.fromJson(Map<String, dynamic>.from(decoded));
+        }
+      }
+    } catch (_) {}
+    return null;
+  }
 }

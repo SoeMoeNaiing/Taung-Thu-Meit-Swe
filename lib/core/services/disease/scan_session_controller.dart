@@ -507,6 +507,9 @@ class ScanSessionController extends Notifier<ScanSessionState> {
             );
         if (updated && ref.mounted) {
           ref.invalidate(localScansProvider);
+          try {
+            ref.read(syncHooksProvider).request(const SyncRequest(scans: true));
+          } catch (_) {}
         }
       } catch (_) {
         // The scan result stays visible even if refreshing its saved copy fails.

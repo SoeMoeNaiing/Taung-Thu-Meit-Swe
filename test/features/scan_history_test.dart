@@ -107,7 +107,7 @@ void main() {
       await photo.delete();
       final history = ScanHistory(root: dir);
       expect(await history.read('b'), isEmpty);
-      final scans = combineScans(await history.read('a'), [result]);
+      final scans = combineScans(await history.read('a'), [ScanRecord(result)]);
       expect(scans, hasLength(1));
       expect(scans.single.result.symptoms, ['Spots']);
       expect(scans.single.result.treatment, result.treatment);
@@ -213,6 +213,21 @@ void main() {
     expect(record.result.disease, 'Leaf spot');
     expect(record.result.treatment, 'Recorded advice');
     expect(await record.photo!.readAsBytes(), [9, 8, 7]);
+
+    // A legacy local scan can borrow full details from its cloud row while
+    // keeping the local photo and metadata.
+    final combined = combineScans(
+      [record],
+      [ScanRecord(record.result, null, null, details)],
+    );
+    expect(combined, hasLength(1));
+    expect(combined.single.photo, isNotNull);
+    expect(combined.single.metadata, same(record.metadata));
+    expect(combined.single.details?.knowledge?.query, 'Leaf spot');
+    expect(
+      combined.single.details?.suggestions?.single.product.name,
+      'Fungicide Plus',
+    );
   });
   testWidgets('pending scans show an offline pill and pending summary', (
     tester,
@@ -356,5 +371,54 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump();
     }
+  });
+
+  testWidgets('cloud-only scan detail shows saved full result', (tester) async {
+    final details = _savedDetails();
+    await tester.binding.setSurfaceSize(const Size(360, 800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          localScansProvider.overrideWith((_) async => const <ScanRecord>[]),
+          cloudScansProvider.overrideWith(
+            (_) async => [ScanRecord(result, null, null, details)],
+          ),
+          userObservationsStreamProvider.overrideWith(
+            (_) => Stream.value(const []),
+          ),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.light(languageCode: 'en'),
+          locale: const Locale('en'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: const ObservationsScreen(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('Rice · Leaf spot'), findsOneWidget);
+
+    await tester.tap(find.text('Rice · Leaf spot'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.byType(DiseaseResultCard), findsOneWidget);
+    expect(find.text('Recorded advice'), findsOneWidget);
+
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('knowledge_hit_doc_saved')),
+      240,
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(KnowledgeEvidenceCard), findsOneWidget);
+
+    await tester.scrollUntilVisible(find.text('Fungicide Plus'), 240);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.byType(SuggestionsSection), findsOneWidget);
+    expect(find.text('Fungicide Plus'), findsOneWidget);
+    expect(find.text('Buy'), findsNothing);
   });
 }

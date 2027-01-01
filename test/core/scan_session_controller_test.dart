@@ -931,6 +931,7 @@ void main() {
       expect(saved.details?.knowledge?.hits, hasLength(1));
       expect(saved.details?.guidance, isNotEmpty);
       expect(saved.details?.suggestions, isNull);
+      expect(h.requests.where((request) => request.scans), hasLength(1));
 
       dataService.fail = false;
       dataService.result = [suggestion];
@@ -944,13 +945,15 @@ void main() {
       expect(dataService.calls, 2);
       expect(dataService.receivedHits.last, hasLength(1));
 
-      // Retry success updates the previously saved snapshot.
+      // Retry success updates the previously saved snapshot and requests a
+      // cloud resync of the refreshed details.
       saved = (await h.history.read('farmer-1')).single;
       expect(saved.details?.knowledge?.hits, hasLength(1));
       expect(saved.details?.guidance, isNotEmpty);
       expect(saved.details?.suggestions, hasLength(1));
       expect(saved.details?.suggestions?.single.product.name, 'Fungicide Plus');
       expect(saved.details?.suggestions?.single.shop?.name, 'Taungoo Agro');
+      expect(h.requests.where((request) => request.scans), hasLength(2));
     },
   );
 

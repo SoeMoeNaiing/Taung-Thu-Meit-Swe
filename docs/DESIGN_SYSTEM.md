@@ -495,9 +495,14 @@ semantic text tokens.
   `recordDetails` snapshot (knowledge hits, guidance, suggested product/shop
   snapshots) plus the raw AI response. Knowledge or product lookup failures
   still complete and save what was retrieved; failed suggestions are stored
-  as `null` while a successful empty lookup is `[]`. Retrying suggestions
-  rewrites the saved snapshot, and older scan files without `recordDetails`
-  remain readable with the detection-only fallback.
+  as `null` while a successful empty lookup is `[]`. Synced cloud rows store
+  the same JSON snapshot in the nullable `disease_detections.recordDetails`
+  column, and cloud history parses it back while legacy rows without the
+  column value fall back to detection-only. Retrying suggestions rewrites the
+  saved snapshot, marks the scan pending with its remote id retained, and
+  requests a scan resync so the cloud row updates in place (409 retry path).
+  Older local and cloud scans without `recordDetails` remain readable with
+  the detection-only fallback.
 
 ## Offline AI downloads
 

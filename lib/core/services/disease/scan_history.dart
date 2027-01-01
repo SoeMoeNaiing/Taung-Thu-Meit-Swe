@@ -10,50 +10,10 @@ import 'package:path_provider/path_provider.dart';
 import '../ai/disease_detector.dart';
 import '../auth/session_provider.dart';
 import 'disease_detections_repository.dart';
+import 'scan_record.dart';
 import 'scan_record_details.dart';
 
-class ScanSyncMetadata {
-  const ScanSyncMetadata({
-    required this.localKey,
-    this.remoteId,
-    this.synced = false,
-    this.imageName = '',
-  });
-
-  final String localKey;
-  final String? remoteId;
-  final bool synced;
-  final String imageName;
-
-  bool get isPending => !synced;
-
-  factory ScanSyncMetadata.fromJson(Map<String, dynamic> json) {
-    final rawRemote = (json['remoteId'] as String?)?.trim();
-    return ScanSyncMetadata(
-      localKey: (json['localKey'] as String?) ?? '',
-      remoteId: rawRemote == null || rawRemote.isEmpty ? null : rawRemote,
-      synced: json['synced'] == true,
-      imageName: (json['imageName'] as String?) ?? '',
-    );
-  }
-
-  Map<String, dynamic> toJson() => {
-    'localKey': localKey,
-    if (remoteId != null && remoteId!.isNotEmpty) 'remoteId': remoteId,
-    'synced': synced,
-    'imageName': imageName,
-  };
-}
-
-class ScanRecord {
-  const ScanRecord(this.result, [this.photo, this.metadata, this.details]);
-  final DiseaseDetection result;
-  final File? photo;
-  final ScanSyncMetadata? metadata;
-  final ScanRecordDetails? details;
-
-  bool get isPending => metadata?.isPending ?? false;
-}
+export 'scan_record.dart';
 
 class ScanHistory {
   const ScanHistory({this.root});
@@ -117,6 +77,20 @@ class ScanHistory {
       } else {
         data['recordDetails'] = details.toJson();
       }
+      // The cloud row may already exist with the previous snapshot. Mark the
+      // scan pending (keeping any remote id) so the next scan sync updates it.
+      final rawSync = data['_sync'];
+      if (rawSync is Map) {
+        final current = ScanSyncMetadata.fromJson(
+          Map<String, dynamic>.from(rawSync),
+        );
+        data['_sync'] = ScanSyncMetadata(
+          localKey: current.localKey.isEmpty ? localKey : current.localKey,
+          remoteId: current.remoteId,
+          synced: false,
+          imageName: current.imageName,
+        ).toJson();
+      }
       final temp = await File(p.join(dir.path, '$localKey.tmp'))
           .writeAsString(jsonEncode(data), flush: true);
       await temp.rename(file.path);
@@ -146,28 +120,7 @@ class ScanHistory {
         final metadata = rawSync is Map
             ? ScanSyncMetadata.fromJson(Map<String, dynamic>.from(rawSync))
             : null;
-        ScanRecordDetails? details;
-        final rawDetails = data['recordDetails'];
-        if (rawDetails is Map) {
-          try {
-            details = ScanRecordDetails.fromJson(
-              Map<String, dynamic>.from(rawDetails),
-            );
-          } catch (_) {
-            details = null;
-          }
-        } else if (rawDetails is String && rawDetails.trim().isNotEmpty) {
-          try {
-            final decoded = jsonDecode(rawDetails);
-            if (decoded is Map) {
-              details = ScanRecordDetails.fromJson(
-                Map<String, dynamic>.from(decoded),
-              );
-            }
-          } catch (_) {
-            details = null;
-          }
-        }
+        final details = ScanRecordDetails.tryParse(data['recordDetails']);
         scans.add(
           ScanRecord(
             result,
@@ -229,20 +182,37 @@ class ScanHistory {
   }
 }
 
-List<ScanRecord> combineScans(
-  List<ScanRecord> local,
-  List<DiseaseDetection> cloud,
-) {
+List<ScanRecord> combineScans(List<ScanRecord> local, List<ScanRecord> cloud) {
   // Appwrite may truncate the device timestamp to milliseconds.
-  final saved = local
-      .map((s) => s.result.createdAt.millisecondsSinceEpoch)
-      .toSet();
-  return [
-    ...local,
-    for (final result in cloud)
-      if (saved.add(result.createdAt.millisecondsSinceEpoch))
-        ScanRecord(result),
-  ]..sort((a, b) => b.result.createdAt.compareTo(a.result.createdAt));
+  final cloudByMillis = <int, ScanRecord>{
+    for (final record in cloud)
+      record.result.createdAt.millisecondsSinceEpoch: record,
+  };
+  final saved = <int>{};
+  final combined = <ScanRecord>[];
+  for (final record in local) {
+    final millis = record.result.createdAt.millisecondsSinceEpoch;
+    saved.add(millis);
+    final remote = cloudByMillis[millis];
+    if (record.details == null && remote?.details != null) {
+      combined.add(
+        ScanRecord(
+          record.result,
+          record.photo,
+          record.metadata,
+          remote!.details,
+        ),
+      );
+    } else {
+      combined.add(record);
+    }
+  }
+  for (final record in cloud) {
+    final millis = record.result.createdAt.millisecondsSinceEpoch;
+    if (saved.add(millis)) combined.add(record);
+  }
+  combined.sort((a, b) => b.result.createdAt.compareTo(a.result.createdAt));
+  return combined;
 }
 
 final scanHistoryProvider = Provider((ref) => const ScanHistory());
@@ -250,10 +220,8 @@ final localScansProvider = FutureProvider.autoDispose(
   (ref) =>
       ref.watch(scanHistoryProvider).read(ref.watch(currentUserIdProvider)),
 );
-final cloudScansProvider = FutureProvider.autoDispose<List<DiseaseDetection>>((
-  ref,
-) {
-  final completer = Completer<List<DiseaseDetection>>();
+final cloudScansProvider = FutureProvider.autoDispose<List<ScanRecord>>((ref) {
+  final completer = Completer<List<ScanRecord>>();
   final timer = Timer(const Duration(seconds: 12), () {
     if (!completer.isCompleted) {
       completer.completeError(TimeoutException('Cloud scan history timed out'));

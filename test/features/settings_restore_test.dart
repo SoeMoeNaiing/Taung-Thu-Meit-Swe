@@ -5,7 +5,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:taung_thu_meit_swe/core/i18n/locale_controller.dart';
-import 'package:taung_thu_meit_swe/core/services/ai/disease_detector.dart';
 import 'package:taung_thu_meit_swe/core/services/auth/session_provider.dart';
 import 'package:taung_thu_meit_swe/core/services/database/app_database.dart';
 import 'package:taung_thu_meit_swe/core/services/disease/scan_history.dart';
@@ -123,7 +122,7 @@ Future<void> _pumpSettings(
         }),
         cloudScansProvider.overrideWith((ref) async {
           counts.cloudScans++;
-          return const <DiseaseDetection>[];
+          return const <ScanRecord>[];
         }),
         listingsProvider.overrideWith((ref) async {
           counts.listings++;

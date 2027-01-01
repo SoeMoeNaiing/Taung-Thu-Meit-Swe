@@ -9,10 +9,7 @@ import 'scan_history.dart';
 /// finished syncing). Each local scan maps to a deterministic Appwrite row id
 /// so retries never duplicate a scan.
 class ScanSyncService {
-  ScanSyncService({
-    required this.tablesDb,
-    this.history = const ScanHistory(),
-  });
+  ScanSyncService({required this.tablesDb, this.history = const ScanHistory()});
 
   final TablesDB tablesDb;
   final ScanHistory history;
@@ -32,6 +29,7 @@ class ScanSyncService {
         userId: userId,
         imageName: imageName,
         localKey: metadata.localKey,
+        details: record.details,
       );
       await history.markSynced(userId, metadata.localKey, remoteId: remoteId);
       synced++;
