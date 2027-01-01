@@ -3,6 +3,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/i18n/l10n_ext.dart';
+import '../../core/services/backend/announcement_read_state.dart';
 import '../../core/services/backend/announcements_repository.dart';
 import '../../core/services/backend/news_repository.dart';
 import '../../core/services/backend/public_api_models.dart';
@@ -38,19 +39,33 @@ class NewsFeedScreen extends StatefulWidget {
 class _NewsFeedScreenState extends State<NewsFeedScreen>
     with SingleTickerProviderStateMixin {
   late final TabController _tabController;
+  late int _activeTabIndex;
 
   @override
   void initState() {
     super.initState();
+    _activeTabIndex = widget.initialTab.index;
     _tabController = TabController(
       length: NewsFeedTab.values.length,
       initialIndex: widget.initialTab.index,
       vsync: this,
     );
+    _tabController.addListener(_handleTabChanged);
+  }
+
+  void _handleTabChanged() {
+    final next = _tabController.index;
+    if (next == _activeTabIndex) return;
+    if (!mounted) {
+      _activeTabIndex = next;
+      return;
+    }
+    setState(() => _activeTabIndex = next);
   }
 
   @override
   void dispose() {
+    _tabController.removeListener(_handleTabChanged);
     _tabController.dispose();
     super.dispose();
   }
@@ -124,10 +139,13 @@ class _NewsFeedScreenState extends State<NewsFeedScreen>
               child: TabBarView(
                 key: const Key('news_feed_tab_view'),
                 controller: _tabController,
-                children: const [
-                  _LatestNewsTab(),
-                  _NewsTab(),
-                  _AnnouncementsTab(),
+                children: [
+                  const _LatestNewsTab(),
+                  const _NewsTab(),
+                  _AnnouncementsTab(
+                    isActive:
+                        _activeTabIndex == NewsFeedTab.announcements.index,
+                  ),
                 ],
               ),
             ),
@@ -290,12 +308,46 @@ class _NewsTab extends ConsumerWidget {
   }
 }
 
-class _AnnouncementsTab extends ConsumerWidget {
-  const _AnnouncementsTab();
+class _AnnouncementsTab extends ConsumerStatefulWidget {
+  const _AnnouncementsTab({required this.isActive});
+
+  final bool isActive;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_AnnouncementsTab> createState() => _AnnouncementsTabState();
+}
+
+class _AnnouncementsTabState extends ConsumerState<_AnnouncementsTab> {
+  bool _markScheduled = false;
+
+  void _scheduleMarkRead(List<Announcement> active) {
+    if (!widget.isActive || _markScheduled) return;
+    final ids = active
+        .map((announcement) => announcement.id)
+        .where((id) => id.isNotEmpty)
+        .toList(growable: false);
+    if (ids.isEmpty) return;
+    _markScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      _markScheduled = false;
+      if (!mounted || !widget.isActive) return;
+      final existing = ref.read(announcementReadIdsProvider);
+      if (ids.every(existing.contains)) return;
+      try {
+        await ref.read(announcementReadIdsProvider.notifier).markRead(ids);
+      } catch (_) {
+        // Best-effort read tracking must never break the announcements list.
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final async = ref.watch(announcementsProvider);
+    final loaded = async.asData?.value;
+    if (widget.isActive && loaded != null) {
+      _scheduleMarkRead(_activeAnnouncements(loaded));
+    }
     Future<void> refresh() =>
         _refreshFeed(ref, news: false, announcements: true);
 

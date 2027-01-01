@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:taung_thu_meit_swe/core/i18n/locale_controller.dart';
 import 'package:taung_thu_meit_swe/core/models/weather_snapshot.dart';
+import 'package:taung_thu_meit_swe/core/services/backend/announcement_read_state.dart';
 import 'package:taung_thu_meit_swe/core/services/backend/announcements_repository.dart';
 import 'package:taung_thu_meit_swe/core/services/backend/public_api_models.dart';
 import 'package:taung_thu_meit_swe/core/services/shops/nearby_shops_service.dart';
@@ -79,6 +80,7 @@ Future<void> _pumpHome(
   WidgetTester tester, {
   String localeCode = 'en',
   List<Announcement> announcements = const [],
+  List<String> readAnnouncementIds = const [],
 }) async {
   tester.view.physicalSize = const Size(360, 800);
   tester.view.devicePixelRatio = 1.0;
@@ -94,6 +96,8 @@ Future<void> _pumpHome(
     'farm_location_town_id_v1': 'taungoo',
     'farm_location_lat_v1': 18.942134,
     'farm_location_lng_v1': 96.4378,
+    if (readAnnouncementIds.isNotEmpty)
+      announcementReadIdsPrefsKey('local-guest'): readAnnouncementIds,
   });
   final prefs = await SharedPreferences.getInstance();
   await tester.pumpWidget(
@@ -203,14 +207,40 @@ void main() {
         isFalse,
       );
 
+      final prefs = await SharedPreferences.getInstance();
+      final readIds = prefs.getStringList(
+        announcementReadIdsPrefsKey('local-guest'),
+      );
+      expect(readIds, isNotNull);
+      expect(readIds, containsAll(['a1', 'a2', 'a3']));
+      expect(readIds, isNot(contains('a4')));
+      expect(readIds, isNot(contains('a5')));
+
       await tester.tap(find.byType(FarmBackButton));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       expect(find.byKey(const Key('news_feed_screen')), findsNothing);
       expect(find.byKey(const Key('announcements_screen')), findsNothing);
       expect(find.byKey(const Key('home_announcements_card')), findsOneWidget);
+      expect(find.byKey(const Key('home_announcements_badge')), findsNothing);
     },
   );
+
+  testWidgets('Home badge counts only unread announcements', (tester) async {
+    await _pumpHome(
+      tester,
+      announcements: [_taungooAlert, _taungooIrrigation],
+      readAnnouncementIds: const ['a1'],
+    );
+    expect(tester.takeException(), isNull);
+
+    final badge = find.byKey(const Key('home_announcements_badge'));
+    expect(badge, findsOneWidget);
+    expect(
+      find.descendant(of: badge, matching: find.text('1')),
+      findsOneWidget,
+    );
+  });
 
   testWidgets(
     'Home shortcut stays visible with badge hidden when no active local announcement matches',

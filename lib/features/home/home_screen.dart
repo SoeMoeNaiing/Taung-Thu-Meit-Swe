@@ -9,6 +9,7 @@ import 'package:taung_thu_meit_swe/l10n/app_localizations.dart';
 
 import '../../core/i18n/l10n_ext.dart';
 import '../../core/i18n/locale_controller.dart';
+import '../../core/services/backend/announcement_read_state.dart';
 import '../../core/services/backend/announcements_repository.dart';
 import '../../core/services/disease/scan_session_controller.dart';
 import '../../core/services/location/device_location_service.dart';
@@ -1232,10 +1233,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       locationState.location,
       isMyanmar: isMyanmar,
     );
-    // Announcements are best-effort: the badge counts active notices that
-    // match this farm's location. Never block Home on the network.
+    // Announcements are best-effort: the badge counts active, unread notices
+    // that match this farm's location. Never block Home on the network.
     final announcementsAsync = ref.watch(announcementsProvider);
     final announcementsRepository = ref.watch(announcementsRepositoryProvider);
+    final readAnnouncementIds = ref.watch(announcementReadIdsProvider);
     final locationCandidates = announcementLocationCandidates(
       locationState.location,
     );
@@ -1244,7 +1246,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         (announcementsAsync.asData?.value ??
                 announcementsRepository.cachedActive())
             .where(
-              (a) => a.isActiveAt(now) && a.matchesLocation(locationCandidates),
+              (a) =>
+                  a.isActiveAt(now) &&
+                  a.matchesLocation(locationCandidates) &&
+                  !readAnnouncementIds.contains(a.id),
             )
             .toList(growable: false);
     final announcementBadgeCount = activeAnnouncements.length;
